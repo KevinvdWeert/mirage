@@ -153,7 +153,7 @@ function parseFindingMarkdown(content: string, filename: string): Finding {
     id: filename.replace(".md", ""),
     title,
     severity: severity || "unspecified",
-    description: description || "No description available.",
+    description: description || body.replace(/^\s*# .*\n/, "").trim() || "No description available.",
     evidence: evidence || "No evidence recorded.",
     attackVector: attackVector || "Unknown",
     affectedAssets,
@@ -199,11 +199,10 @@ export async function GET(
       const findingsDir = path.join(wsPath, "findings");
       const files = await fs.readdir(findingsDir);
       for (const file of files.sort()) {
-        if (file.startsWith("FIND-") && file.endsWith(".md")) {
-          const content = await fs.readFile(
-            path.join(findingsDir, file),
-            "utf-8"
-          );
+        if (!file.endsWith(".md")) continue;
+        const content = await fs.readFile(path.join(findingsDir, file), "utf-8");
+        // Drafts are named after their severity, so the document type decides.
+        if (file.startsWith("FIND-") || parseFrontmatter(content).metadata.document_type === "finding") {
           findings.push(parseFindingMarkdown(content, file));
         }
       }

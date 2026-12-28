@@ -4,7 +4,7 @@ For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 
 Audience: a commercial product or downstream framework that embeds
-Decepticon — e.g., a dashboard, a B2B API service, or a research
+Mirage — e.g., a dashboard, a B2B API service, or a research
 toolkit. Library consumers compose agents, override middleware, and
 ship custom plugins layered on top of the OSS stack.
 

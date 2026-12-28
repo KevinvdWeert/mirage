@@ -1,22 +1,22 @@
 # External agents — Claude Code, Codex, OpenClaw & Hermes
 
-Decepticon ships an **engagement MCP server** so external agent runtimes can
+Mirage ships an **engagement MCP server** so external agent runtimes can
 discover and observe engagements, launch a background run, send follow-up
 messages, inspect state, and cancel runs. The installed CLI also manages
 services, local Blue Cell sensors, plugin bundles, and the web dashboard.
 Plugin bundle listing and runtime toggling are also exposed through MCP;
 service and sensor lifecycle remain CLI operations.
 
-This makes Decepticon usable from Claude Code, Codex,
+This makes Mirage usable from Claude Code, Codex,
 [OpenClaw](https://github.com/openclaw/openclaw), and
 [Hermes](https://github.com/NousResearch/hermes-agent).
 
 ```
-Coding agent  ──MCP stdio──▶  decepticon mcp serve  ──container exec──▶  Decepticon server
+Coding agent  ──MCP stdio──▶  mirage cli mcp serve  ──container exec──▶  Mirage server
 ```
 
 The bridge is a thin control plane. The red-team work runs inside the
-Decepticon LangGraph server. The MCP layer translates tool calls into
+Mirage LangGraph server. The MCP layer translates tool calls into
 LangGraph runs (`decepticon.mcp_server`) and reads persisted transcript/state.
 Its current findings tool only reads `graph.json` and does not expose the
 canonical `findings/FIND-*.md` or `report/` artifacts.
@@ -51,37 +51,37 @@ services remains an interactive CLI operation.
 
 ## 1. Claude Code and Codex with the installed CLI
 
-The installed `decepticon` launcher can expose MCP tools through the running
+The installed `mirage cli` launcher can expose MCP tools through the running
 LangGraph container. This uses the same LangGraph instance as the interactive
 CLI, with no separate Python installation on the host. Start the stack with
-`decepticon start` first. `decepticon mcp serve` is a stdio server
+`mirage cli start` first. `mirage cli mcp serve` is a stdio server
 for coding agents; do not run it in an interactive terminal expecting a prompt.
 
 Register the launcher with either coding agent:
 
 ```bash
 # Claude Code: user scope makes it available across projects.
-claude mcp add --scope user decepticon -- decepticon mcp serve
+claude mcp add --scope user decepticon -- mirage cli mcp serve
 
 # Codex: MCP server configuration is shared by the CLI and IDE extension.
-codex mcp add decepticon -- decepticon mcp serve
+codex mcp add decepticon -- mirage cli mcp serve
 ```
 
-The command after `--` must resolve to the installed launcher. If `decepticon`
+The command after `--` must resolve to the installed launcher. If `mirage cli`
 is not on the coding agent's `PATH`, substitute its absolute path. Check the
 registration with `claude mcp get decepticon` or `codex mcp get decepticon`,
-then ask the agent to list Decepticon graphs before starting an engagement.
+then ask the agent to list Mirage graphs before starting an engagement.
 The launcher keeps MCP stdout reserved for JSON-RPC and sends runtime errors
 to stderr. A missing install or stopped stack produces an MCP startup error;
-run `decepticon onboard` or `decepticon start`, respectively.
+run `mirage cli onboard` or `mirage cli start`, respectively.
 
-Install the [Decepticon Agent Skill](../../skills/decepticon/SKILL.md)
+Install the [Mirage Agent Skill](../../skills/decepticon/SKILL.md)
 to teach either coding agent how to wrap the installed CLI. MCP is optional;
 the skill uses CLI diagnostics, transcript replay, and interactive sessions first.
 A released launcher installs the version-matched skill with:
 
 ```bash
-decepticon skill install
+mirage cli skill install
 # Or choose one: --client claude | --client codex
 ```
 
@@ -105,10 +105,10 @@ The MCP tool can then observe the CLI thread through
 ## 2. Python package or source checkout
 
 ```bash
-# Install Decepticon with the MCP server extra
+# Install Mirage with the MCP server extra
 pip install 'decepticon[mcp]'        # or: uv sync --extra mcp
 
-# Start the Decepticon LangGraph server (one of):
+# Start the Mirage LangGraph server (one of):
 langgraph dev                        # dev server on http://localhost:2024
 # or the Docker stack — see docs/deployment
 
@@ -138,12 +138,12 @@ openclaw mcp set decepticon '{
 }'
 
 # Install the agent skill (clone the repo first, then point at the skill dir)
-openclaw skills install ./Decepticon/skills/decepticon --as decepticon --global
+openclaw skills install ./mirage/skills/decepticon --as decepticon --global
 openclaw gateway restart
 ```
 
 Now message your OpenClaw agent (dashboard or any connected channel, e.g.
-Telegram for phone): *"Start a Decepticon recon engagement against
+Telegram for phone): *"Start a Mirage recon engagement against
 `https://test.example.com` — scope only that host — then watch it and summarise
 findings."* The agent calls `decepticon_start_engagement`, polls
 `decepticon_transcript`, and reports findings.
@@ -163,7 +163,7 @@ mcp_servers:
 
 ```bash
 # Install the skill for Hermes (copy the skill folder into Hermes' skills dir)
-cp -r ./Decepticon/skills/decepticon ~/.hermes/skills/red-teaming/decepticon
+cp -r ./mirage/skills/decepticon ~/.hermes/skills/red-teaming/decepticon
 ```
 
 Restart Hermes; the `decepticon` skill and `decepticon_*` tools become available.
@@ -171,7 +171,7 @@ Restart Hermes; the `decepticon` skill and `decepticon_*` tools become available
 ### The bundled skill
 
 The conventional `skills/<name>/SKILL.md` path makes the CLI wrapper
-discoverable by skill tooling. Runtime knowledge used inside Decepticon lives
+discoverable by skill tooling. Runtime knowledge used inside Mirage lives
 separately under `packages/decepticon/decepticon/skills/` and uses Skillogy;
 it is not installed into the host coding agent by this command.
 
@@ -241,7 +241,7 @@ Point the agent's MCP client at `http://<bridge-host>:8765/mcp`. Loopback
 
 ## Authorization
 
-Engagements run under Decepticon's Rules-of-Engagement enforcement. The calling
+Engagements run under Mirage's Rules-of-Engagement enforcement. The calling
 agent **must** pass scope (in / out of scope) in the `instruction` argument and
 only target assets the operator is authorized to test. See the bundled
 `skills/decepticon/SKILL.md` for the agent-facing contract.

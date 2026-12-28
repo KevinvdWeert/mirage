@@ -133,7 +133,7 @@ See [update-channels.md](docs/update-channels.md) for implemented behavior:
 - Pre-releases are explicitly installed and advance neither final channel.
 - Update checks offer **Update now / Skip**, with Skip selected. Non-interactive
   startup does not install automatically. Users can explicitly run
-  `decepticon update --channel latest`. Switching channels does not downgrade.
+  `mirage cli update --channel latest`. Switching channels does not downgrade.
 - Install matching launcher, images and configuration. Document migrations,
   backup/rollback compatibility and supported prior versions when applicable;
   ordinary compatible updates must not require deleting credentials or volumes.

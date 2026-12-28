@@ -13,7 +13,7 @@ Deep Agents 0.7.32 and OpenShell SDK 0.1.5. A live stock OpenShell 0.1.5 Gateway
 also passed execute and exact empty/binary file round trips through that adapter.
 Use that upstream surface when only those operations are needed.
 
-Decepticon additionally consumes named tmux sessions, persistent cwd/environment,
+Mirage additionally consumes named tmux sessions, persistent cwd/environment,
 interactive input, background jobs, completion notifications and incremental
 session logs. The upstream adapter does not provide those contracts. This PR
 adds an opt-in `OpenShellSandbox` transport for the existing session service,
@@ -45,7 +45,7 @@ deliberately does not enable pipe-pane logging for the generic `/workspace` root
 ## Verified locally, 2026-10-27
 
 The runtime fixture uses stock OpenShell 0.1.5, the local host's ABI 7 kernel and
-a disposable reference container based on an immutable Decepticon sandbox image.
+a disposable reference container based on an immutable Mirage sandbox image.
 The loopback development Gateway uses unauthenticated plaintext locally, solely
 for these disposable tests. This is not the production authentication design.
 Test HTTP servers are fixture-owned listeners, never engagement targets.

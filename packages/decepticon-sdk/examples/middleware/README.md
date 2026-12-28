@@ -1,6 +1,6 @@
 # decepticon-example-middleware
 
-A Decepticon plugin (middleware) scaffolded by ``decepticon-sdk plugin new``.
+A Mirage plugin (middleware) scaffolded by ``decepticon-sdk plugin new``.
 
 ## Build + install
 

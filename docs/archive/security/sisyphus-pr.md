@@ -16,7 +16,7 @@
 | 3 | feat(safety): UntrustedOutputMiddleware | +1138 | 7 | +38 |
 | 4 | feat(safety): RoE enforcement + HMAC-chained audit log | +1329 | 8 | +40 |
 | 5 | fix(security): cross-engagement Neo4j leak + hardcoded creds + verify=False | +94 | 3 | — |
-| 6 | feat(neo4j): per-engagement scoping + Decepticon self-threat-model | +487 | 5 | +33 |
+| 6 | feat(neo4j): per-engagement scoping + Mirage self-threat-model | +487 | 5 | +33 |
 | 7 | feat(sandbox): minimum-cap hardening + per-engagement isolation design | +280 | 2 | — |
 | 8 | feat(agents): add Phisher, MobileOperator, WirelessOperator | +1148 | 15 | — |
 | 9 | feat(blue_cell): runtime Offensive Vaccine loop — tap + Sigma matcher | +976 | 7 | +12 |
@@ -122,7 +122,7 @@ to the six tiers but discovered during the audit pass:
    the global HTTP session with `verify=False`. Now defaults to ON;
    CTF runs opt out via `DECEPTICON_HTTP_VERIFY_TLS=true`.
 
-### Tier 4b — Per-engagement Neo4j scoping + Decepticon self-threat-model (commit 6)
+### Tier 4b — Per-engagement Neo4j scoping + Mirage self-threat-model (commit 6)
 
 `decepticon.tools.research._engagement_scope`: context-var based
 active-engagement getter/setter. `EngagementContextMiddleware`
@@ -134,7 +134,7 @@ every write. The web `engagements/[id]/graph` route's
 `WHERE n.engagement = $engagement` filter now returns real data
 instead of empty.
 
-[docs/security/decepticon-threat-model.md](../../security/decepticon-threat-model.md) —
+[docs/security/mirage-threat-model.md](../../security/mirage-threat-model.md) —
 full STRIDE walk: three trust planes, four bridges, per-asset tables
 covering Neo4j, LiteLLM, Sandbox, LangGraph, Web dashboard, Plugin
 author surface. Five highest-impact compromise chains ranked by
@@ -250,4 +250,4 @@ re-enable prior behavior:
 - [ ] Verify Tier 3 sandbox hardening: `docker exec decepticon-sandbox cat /proc/1/status | grep CapEff` should show a tiny set, NOT 0x000001ffffffffff.
 - [ ] Verify Tier 5 agents: `python -c "from decepticon_core.contracts.slots import SLOTS_PER_ROLE; print('phisher' in SLOTS_PER_ROLE, 'mobile_operator' in SLOTS_PER_ROLE, 'wireless_operator' in SLOTS_PER_ROLE)"` should print `True True True`.
 - [ ] Check that `clients/web/src/app/api/engagements/[id]/graph/route.ts` no longer falls back to public default password.
-- [ ] Confirm `docs/security/decepticon-threat-model.md` accurately describes the deployment.
+- [ ] Confirm `docs/security/mirage-threat-model.md` accurately describes the deployment.

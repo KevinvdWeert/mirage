@@ -2,7 +2,7 @@
 
 - Status: 분석 (설계 입력)
 - Date: 2026-10-23
-- 목적: Decepticon 안의 Blue 계열을 **하나도 빠짐없이** 해부하고, AutoBot의
+- 목적: Mirage 안의 Blue 계열을 **하나도 빠짐없이** 해부하고, AutoBot의
   의도(= 사용자 환경에 꽂는 **SIEM급 디펜스 시스템**, **로그 커버리지를
   플러그인으로 추가**, **에이전트가 모든 이벤트 열람**, 최종 **탐지 → 조사 →
   대응(detect → investigate → respond)**)에 맞춰 무엇을 떼고 무엇을 고쳐야
@@ -29,7 +29,7 @@
 | 저장 | 센서 SQLite(정규화 이벤트) + 모니터 SQLite(인시던트) | Knowledge Graph (`DetectionFired` 노드) |
 | 산출 | 인시던트·알림·증거 열람 | MTTD, detection-gap, SIEM push |
 | 에이전트 | read-only Blue agent (센서 HTTP 툴) | Red 파이프라인의 Defender/Patcher |
-| **귀속** | **AutoBot (이번 분리 대상)** | **Cybertron (후속) — Decepticon 잔류** |
+| **귀속** | **AutoBot (이번 분리 대상)** | **Cybertron (후속) — Mirage 잔류** |
 
 이 구분이 분리선의 근거다. 사용자가 말한 "SIEM급, 커버리지 플러그인,
 에이전트가 모든 이벤트 열람"은 **전적으로 System B**다.
@@ -190,7 +190,7 @@ receiver/monitor가 설치 가능한 모듈이 아니라 예제 스크립트.
 (telemetry-design.md:50 "shipped graph does not inherit additive plugin tools").
 → AutoBot에선 커버리지 adapter가 **소스별 조회 툴**을 기여할 수 있게(opt-in).
 
-### 3.8 결합점(Decepticon이 Blue를 끌어쓰는 곳) — 분리 시 끊기
+### 3.8 결합점(Mirage이 Blue를 끌어쓰는 곳) — 분리 시 끊기
 `graph_registry.py`(STANDARD_GRAPHS에 blue_cell), `langgraph.json`,
 `agents/__init__.py`, `agents/build.py:447`, `tools/__init__.py:13`
 (DEFENSE_TOOLS 하드 import), `mcp_server/server.py`(register_blue_tools 무조건).
@@ -278,7 +278,7 @@ CoverageAdapter (entry-point group: "autobot.coverage")
 - 관련 테스트
 - §3 하드코딩을 커버리지 플러그인 계약으로, 응답을 response adapter 계약으로 전환
 
-**Decepticon 잔류 → 추후 Cybertron (System A orchestration):**
+**Mirage 잔류 → 추후 Cybertron (System A orchestration):**
 - `blue_cell/tap.py`(Red 샌드박스 로그 소비), `tools/defense/blue_cell.py`
   (`blue_cell_scan` → KG `DetectionFired`·MTTD·gap), `tools/defense/tools.py`
   (vaccine가 룰을 생성→push 오케스트레이션), `tools/defense/brief.py`(Defense Brief),

@@ -5,7 +5,7 @@ and aggregate PluginBundle; earlier removal targets were not executed at 2.0.0.
 Use canonical imports in new integrations and follow [RELEASE.md](../../RELEASE.md)
 for current compatibility policy.
 
-The Decepticon OSS package split into three coordinated wheels in the
+The Mirage OSS package split into three coordinated wheels in the
 post-0.0.x cycle. The redesign is documented in full at
 [the current extension contract](../design/extension-contract.md);
 this guide is the consumer-facing migration list.

@@ -1,6 +1,6 @@
 # decepticon-example-skill
 
-A Decepticon plugin (skill) scaffolded by ``decepticon-sdk plugin new``.
+A Mirage plugin (skill) scaffolded by ``decepticon-sdk plugin new``.
 
 ## Build + install
 

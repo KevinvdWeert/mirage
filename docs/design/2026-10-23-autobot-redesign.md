@@ -21,7 +21,7 @@
 
 ## 0. 실행 갱신 — 레포 이전 결정 (2026-10-26, 사용자 승인)
 
-### 0.1 Phase 1에서 착지한 것 (Decepticon, 전부 머지·라이브 검증 완료)
+### 0.1 Phase 1에서 착지한 것 (Mirage, 전부 머지·라이브 검증 완료)
 
 | 작업 | PR | 본 문서 대응 |
 |---|---|---|
@@ -46,16 +46,16 @@ bootstrap jsonl 룰 포맷은 Sigma 부분집합 계약이므로 룰팩 이동�
 
 **자산 분류**:
 
-| 자산 | 이전 | 잔류(Decepticon) |
+| 자산 | 이전 | 잔류(Mirage) |
 |---|---|---|
 | core 계약(OCSF·EventStore·Coverage 프로토콜) | — | ✅ 잔류(공유 계약 홈, §9 경계 절) |
 | `packages/autobot` WIP(OpenSearch 스토어·coverage 플러그인·Sigma 탐지·triage 경계, 23파일 2커밋 — 최신 main 대비 stale) | ✅ 2a | |
 | `examples/blue-local-sensor/` 센서 스택(receiver·monitor·compose·Caddyfile — 오늘 완성형) | ✅ 2b | |
 | `blue_cell` 패키지(rule_match·tap·engagement_config)·`blue_sensor_*` 도구·blue_cell 에이전트·LangGraph 연결 | ✅ 2b/2c | |
 | 연산자 표면(TUI `/blue`·알림 훅 — URL 기반, 제품 불문) | | ✅ 잔류(씬 클라이언트) |
-| engagement 생성 blue 블록(`blue.json` 상호운용) | | ✅ 잔류(Decepticon engagement ⇄ AutoBot 센서 연결 고리) |
+| engagement 생성 blue 블록(`blue.json` 상호운용) | | ✅ 잔류(Mirage engagement ⇄ AutoBot 센서 연결 고리) |
 
-**핵심 공백**: WIP는 데이터 평면만 보유. watch·조사·decision 분류가 Decepticon LangGraph
+**핵심 공백**: WIP는 데이터 평면만 보유. watch·조사·decision 분류가 Mirage LangGraph
 서버(blue_cell)에 HTTP 의존 — **온전 이전의 조건은 AutoBot 자체 에이전트 런타임**(blue-only
 그래프+도구+서버)이며, 이것이 2b의 최대 공사다.
 
@@ -67,7 +67,7 @@ bootstrap jsonl 룰 포맷은 Sigma 부분집합 계약이므로 룰팩 이동�
 - **2b — 런타임 이전**: 센서 스택 → AutoBot `examples/local-sensor`; **blue-only LangGraph
   에이전트 서버**(blue_cell 프롬프트·도구·그래프 이전) — 모니터의 `AGENT_URL`이 AutoBot
   서버를 가리킴. 오늘의 라이브 검증 하네스(stub 에이전트+PTY TUI)로 전 단계 재검증.
-- **2c — Decepticon 정리**: `blue_cell` 패키지·`blue_sensor_*` 도구·blue_cell 에이전트·
+- **2c — Mirage 정리**: `blue_cell` 패키지·`blue_sensor_*` 도구·blue_cell 에이전트·
   그래프 등록 제거(§11.1 #9·#10의 플러그인 게이팅을 **제거형**으로 실행), TUI·engagement
   blue 블록은 URL 기반 상호운용으로 잔류, 문서 피벗. 하위호환: receiver 질의 API·센서툴
   계약은 §9b대로 유지.
@@ -76,19 +76,19 @@ bootstrap jsonl 룰 포맷은 Sigma 부분집합 계약이므로 룰팩 이동�
 PTY TUI 구동)을 재실행한다 — 단위 테스트만으로는 engagement 스코프 compose 보간 같은
 통합 결함을 잡지 못한다(#1107 교훈).
 
-### 0.5 이전 후에도 Decepticon TUI/CLI에서 Blue 사용은 보장된다 (두 경로)
+### 0.5 이전 후에도 Mirage TUI/CLI에서 Blue 사용은 보장된다 (두 경로)
 
 1. **URL 클라이언트 경로(임포트 불필요)** — TUI `/blue` 명령·알림 훅·blue 대화가 전부
    URL 기반(`BLUE_MONITOR_URL`, 에이전트 서버 URL). AutoBot 스택이 어느 호스트에 있든
-   동작하며, 이 클라이언트 코드는 2c 이후에도 Decepticon에 잔류한다.
+   동작하며, 이 클라이언트 코드는 2c 이후에도 Mirage에 잔류한다.
 2. **import 경로 — `decepticon[blue]` extra(§9 계획)** — 같은 파이썬 환경에 `autobot`
-   패키지 설치 시 entry-point로 blue_cell 그래프·도구가 Decepticon 서버에 등록되어
+   패키지 설치 시 entry-point로 blue_cell 그래프·도구가 Mirage 서버에 등록되어
    설치만으로 오늘과 동일한 TUI blue 모드가 동작한다. 2c의 플러그인 게이팅(§11.1
    #9·#10)은 제거가 아니라 이 extra 경로로 흡수된다(§0.4).
 
 2c 이후 상태 매트릭스: `decepticon` 단독 = red만(blue 모드 진입 시 capability probe가
 "`decepticon[blue]` 설치 또는 AutoBot URL 지정"을 안내); `decepticon[blue]` = blue_cell
-그래프가 Decepticon 서버에 등록되어 완전 동작; `decepticon` + 원격 AutoBot URL = 원격 blue
+그래프가 Mirage 서버에 등록되어 완전 동작; `decepticon` + 원격 AutoBot URL = 원격 blue
 (blue 전용 에이전트 base URL 설정은 2b에서 확정할 항목). 이 보장은 이전 작업의 수용 기준에
 포함된다 — 어느 단계에서도 오늘의 TUI blue UX가 기능 저하 없이 유지되어야 한다.
 
@@ -405,8 +405,8 @@ rate limit + never-touch deny-list + break-glass kill-switch. **G4는 자율에�
 ## 9. 생태계·패키징 적합 (extension-contract 준수)
 
 - `autobot` 패키지는 `decepticon-core`만 필수 의존 → Red 없이 단독.
-- `decepticon[blue]` extra로 Decepticon이 AutoBot을 선택 동봉(entry-point 자동
-  발견) → "Decepticon만 설치해도 Blue 사용 가능" 충족.
+- `decepticon[blue]` extra로 Mirage이 AutoBot을 선택 동봉(entry-point 자동
+  발견) → "Mirage만 설치해도 Blue 사용 가능" 충족.
 - **core 경계 (현재 vs 추후):** 지금은 blue 계약(OCSF event·EventStoreProtocol·
   CoverageAdapterProtocol)을 실용상 `decepticon-core`에 뒀다(no-runtime-deps·단일
   계약 홈). 그러나 이들은 red가 쓰지 않는 **blue 전용**이므로, **추후 autobot(또는
@@ -419,7 +419,7 @@ rate limit + never-touch deny-list + break-glass kill-switch. **G4는 자율에�
 - 소유권 레이어 준수: capability core(에이전트 롤·프롬프트) / reusable knowledge
   (SKILL.md) / business workflow(WORKFLOW.md: 탐지→조사→대응 프로세스) / client
   adapter(CLI·Web). Cybertron이 이 WORKFLOW를 **위에서 조율**.
-- Cybertron은 AutoBot(방어) + Decepticon(공격)을 소비해 purple 루프 오케스트레이션.
+- Cybertron은 AutoBot(방어) + Mirage(공격)을 소비해 purple 루프 오케스트레이션.
 
 ---
 
@@ -473,7 +473,7 @@ rate limit + never-touch deny-list + break-glass kill-switch. **G4는 자율에�
   스토어 질의·탐지·알림을 **MCP tool 서버**로 래핑(에이전트가 구동). SQLite
   receiver 하위호환 유지하다 retire. `autobot` 패키지 추출(core 의존,
   entry-points), 룰엔진·어댑터 프로토콜 core 승격.
-- **Phase 3** — AutoBot 레포 이관 + PyPI 배포. Decepticon in-tree Blue 제거.
+- **Phase 3** — AutoBot 레포 이관 + PyPI 배포. Mirage in-tree Blue 제거.
   클라이언트 capability 게이팅. ClickHouse 대안 백엔드 PoC(대용량 배포용).
   Wazuh ingest-from 어댑터.
 - **Phase 4 (최종)** — 대응 레이어: ResponseAdapter(push-to SIEM/EDR) + G0/G1

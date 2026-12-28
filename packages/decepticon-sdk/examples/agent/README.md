@@ -1,6 +1,6 @@
 # decepticon-example-agent
 
-A Decepticon plugin (agent) scaffolded by ``decepticon-sdk plugin new``.
+A Mirage plugin (agent) scaffolded by ``decepticon-sdk plugin new``.
 
 ## Build + install
 

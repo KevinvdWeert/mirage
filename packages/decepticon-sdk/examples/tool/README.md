@@ -1,6 +1,6 @@
 # decepticon-example-tool
 
-A Decepticon plugin (tool) scaffolded by ``decepticon-sdk plugin new``.
+A Mirage plugin (tool) scaffolded by ``decepticon-sdk plugin new``.
 
 ## Build + install
 

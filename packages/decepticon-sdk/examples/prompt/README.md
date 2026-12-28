@@ -1,6 +1,6 @@
 # decepticon-example-prompt
 
-A Decepticon plugin (prompt) scaffolded by ``decepticon-sdk plugin new``.
+A Mirage plugin (prompt) scaffolded by ``decepticon-sdk plugin new``.
 
 ## Build + install
 

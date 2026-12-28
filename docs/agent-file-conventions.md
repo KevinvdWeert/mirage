@@ -1,11 +1,11 @@
 # Agent File & Reporting Conventions
 
-> How Decepticon's agents write to disk, hand work off to each other, and
+> How Mirage's agents write to disk, hand work off to each other, and
 > report back to the orchestrator. For process and authorization ownership,
 > use the [extension contract](design/extension-contract.md). Live objective
 > schemas and pinned workflow artifacts govern each execution.
 
-Decepticon's multi-agent loop is **file-mediated, not memory-mediated**.
+Mirage's multi-agent loop is **file-mediated, not memory-mediated**.
 Each specialist agent is spawned with a fresh context window (no parent
 transcript), does its work, writes its results to agreed-upon paths in the
 engagement workspace, and returns a short summary. The orchestrator reads

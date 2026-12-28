@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Expand, FileSearch, Files as FilesIcon, Folder, LayoutDashboard, ListChecks, PanelLeft, PanelRight, Plus, Settings, Shrink, SquarePen, SquareTerminal, Users, X, type LucideIcon } from "lucide-react";
@@ -13,6 +13,11 @@ import { Composer } from "./composer";
 import { FileCard, Files, FileView, FindingCard, Findings, FindingView, ObjectiveView, Plan, PlanGraph, Specialists, SpecialistView, Terminal, type Finding, type WorkspaceFile } from "./panels";
 import { useWorkspace } from "./use-workspace";
 import "./workspace.css";
+
+interface Desktop { chooseEngagement(): Promise<void> }
+const never = () => () => {};
+/** The bridge of the desktop app; null in a browser. */
+const useDesktop = () => useSyncExternalStore(never, () => (window as { mirage?: Desktop }).mirage ?? null, () => null);
 
 interface Engagement { id: string; name: string; targetValue: string }
 type TabKind = "terminal" | "plan" | "objective" | "specialists" | "specialist" | "findings" | "finding" | "files" | "file";
@@ -69,6 +74,7 @@ export function Workspace({ engagementId }: { engagementId: string }) {
   const [active, setActive] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [adding, setAdding] = useState(false);
+  const desktop = useDesktop();
   const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -94,7 +100,7 @@ export function Workspace({ engagementId }: { engagementId: string }) {
   const objectives = useMemo(() => view?.objectives ?? [], [view]);
   const specialists = useMemo(() => items.filter((item): item is SpecialistItem => item.kind === "specialist"), [items]);
   const commands = useMemo(() => terminalEntries(items), [items]);
-  const reports = useMemo(() => artifacts.files.filter((file) => file.name.endsWith(".md") && (file.folder === "report" || (file.folder === "findings" && !file.name.startsWith("FIND-")))), [artifacts]);
+  const reports = useMemo(() => artifacts.files.filter((file) => file.name.endsWith(".md") && (file.folder === "report" || (file.folder === "findings" && !artifacts.findings.some((finding) => `${finding.id}.md` === file.name)))), [artifacts]);
 
   const go = useCallback((id: string | null) => router.replace(id ? `${pathname}?c=${id}` : pathname, { scroll: false }), [pathname, router]);
 
@@ -216,6 +222,7 @@ export function Workspace({ engagementId }: { engagementId: string }) {
                 <AgentAvatar agent="decepticon" size={72} />
                 <h1>{mode === "plan" ? "What do you want to test?" : "What should the agent do?"}</h1>
                 <p>{status.blocked ?? (mode === "red" && !status.scopeReady ? "Red needs an enforced scope first. Switch to Plan to define it." : "The run starts when you send your first instruction.")}</p>
+                {status.blocked && desktop && <button type="button" className="ws-pill" onClick={() => void desktop.chooseEngagement()}>Switch engagement</button>}
               </div>
             )
           } />

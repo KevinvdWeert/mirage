@@ -15,7 +15,7 @@ another port owner's containers nor this installation's volumes are removed.
 A repeated bind race is retried, bounded to 32 recoveries per start. Unsupported
 or hardcoded overrides return an actionable error without changing their config.
 
-Measured on WSL with the real Docker daemon: an existing unrelated Decepticon
+Measured on WSL with the real Docker daemon: an existing unrelated Mirage
 stack held `127.0.0.1:7474`. The test used a disposable Compose project and a
 Python HTTP service inside the existing immutable 1.6.0 agent image to isolate
 port plumbing. The daemon rejected 7474; the launcher selected 7475, saved it,

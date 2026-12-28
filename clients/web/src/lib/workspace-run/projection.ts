@@ -43,6 +43,8 @@ export interface Projection {
   openedAt: number;
   messages: Message[];
   partial: Message | null;
+  /** Live messages written by the coordinator itself. */
+  own: Set<string>;
   events: Map<string, SpecialistEvent>;
   times: Map<string, number | undefined>;
   sawValues: boolean;
@@ -64,8 +66,8 @@ export function clip(text: string, limit = TEXT_LIMIT): string {
  */
 export function unwrapOutput(text: string): string {
   return text
-    .replace(/^<UNTRUSTED_TOOL_OUTPUT [^\n]*>\n/, "")
-    .replace(/\n?<\/UNTRUSTED_TOOL_OUTPUT>\s*$/, "")
+    .replace(/^<UNTRUSTED_TOOL_OUTPUT\b[^\n>]*>\n/i, "")
+    .replace(/\n?<\/UNTRUSTED_TOOL_OUTPUT>\s*$/i, "")
     .replace(/\n?\[DCPTN_STATUS incomplete\]\s*$/, "")
     .replace(/(?:(?:^|\n)\[cwd: [^\n]*\])?(^|\n)\[DCPTN_COMPLETE exit=(\d+)\]\s*$/, (_match, start: string, code: string) => (code === "0" ? "" : `${start}[exit ${code}]`));
 }
@@ -151,6 +153,7 @@ export function createProjection(state: unknown, openedAt: number): Projection {
     openedAt,
     messages: parseMessages(values.messages),
     partial: null,
+    own: new Set(),
     events: new Map(),
     times: new Map(),
     sawValues: false,
@@ -195,9 +198,17 @@ export function applyEvent(projection: Projection, event: { id?: string; event: 
     if (Array.isArray(event.data.objectives)) projection.objectives = parseObjectives(event.data.objectives);
     for (const entry of list(event.data.subagent_transcripts)) addEvent(projection, entry);
     if (projection.partial && messages.some((message) => message.id === projection.partial?.id)) projection.partial = null;
+  } else if (name === "messages/metadata" && isDict(event.data)) {
+    for (const [id, entry] of Object.entries(event.data)) {
+      const metadata = isDict(entry) && isDict(entry.metadata) ? entry.metadata : entry;
+      // Specialists stream on the same channel; only their nested checkpoint
+      // namespace tells their text apart from the coordinator's.
+      const checkpoint = isDict(metadata) ? metadata.langgraph_checkpoint_ns : undefined;
+      if (typeof checkpoint === "string" && !checkpoint.includes("|")) projection.own.add(id);
+    }
   } else if ((name === "messages/partial" || name === "messages/complete") && !replayed) {
     const message = parseMessages(event.data).at(-1);
-    if (message?.type === "ai" && !projection.messages.some((known) => known.id === message.id)) projection.partial = message;
+    if (message?.type === "ai" && projection.own.has(message.id) && !projection.messages.some((known) => known.id === message.id)) projection.partial = message;
   }
 }
 

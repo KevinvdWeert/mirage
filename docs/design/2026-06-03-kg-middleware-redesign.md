@@ -1,4 +1,4 @@
-# Decepticon: KG Middleware Redesign — Design Spec
+# Mirage: KG Middleware Redesign — Design Spec
 
 - **Date:** 2026-06-03
 - **Status:** Drafted, pending review
@@ -12,7 +12,7 @@
 
 ## 1. TL;DR
 
-Replace Decepticon's broken standalone `kg_*` `@tool` decorators with a **`KGMiddleware`** class that owns the Neo4j store, builds the agent-facing tool surface, and handles the lifecycle. The middleware mirrors the existing `OPPLANMiddleware` pattern:
+Replace Mirage's broken standalone `kg_*` `@tool` decorators with a **`KGMiddleware`** class that owns the Neo4j store, builds the agent-facing tool surface, and handles the lifecycle. The middleware mirrors the existing `OPPLANMiddleware` pattern:
 
 ```python
 class KGMiddleware(AgentMiddleware):

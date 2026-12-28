@@ -1,5 +1,9 @@
 # Security Policy
 
+> Mirage is a private edition. Report problems in the parts it adds (`desktop/`, the workspace in `clients/web/` and
+> `scripts/`) to the owner of this repository. The policy below is that of
+> [Decepticon](https://github.com/BitterSecurity/Decepticon) and covers the agents and the backend.
+
 ## Supported Versions
 
 Security updates are provided for the current release line only. The latest
@@ -15,7 +19,7 @@ lines no longer receive security fixes.
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-If you discover a security vulnerability in Decepticon, please report it
+If you discover a security vulnerability in Mirage, please report it
 responsibly:
 
 1. **GitHub Security Advisories** (preferred): Use [GitHub's private
@@ -52,28 +56,28 @@ We follow a coordinated disclosure process:
 
 **In scope:**
 
-- The Decepticon codebase in this repository (agent logic, orchestration,
+- The Mirage codebase in this repository (agent logic, orchestration,
   sandboxing, credential handling, insecure default configurations).
-- The autonomous Decepticon agent itself, including its behavior and
+- The autonomous Mirage agent itself, including its behavior and
   guardrails.
 - Docker container security issues (privilege escalation, network isolation
   bypass).
-- Dependency vulnerabilities that directly affect Decepticon.
+- Dependency vulnerabilities that directly affect Mirage.
 
 **Out of scope:**
 
-- Target systems that Decepticon is designed to test against — that is its
+- Target systems that Mirage is designed to test against — that is its
   intended purpose, not a vulnerability.
 - General security best practices or hardening suggestions (open a regular
   issue instead).
-- Vulnerabilities in third-party services not bundled with Decepticon.
+- Vulnerabilities in third-party services not bundled with Mirage.
 
 ## Safe Harbor
 
 We support good-faith security research and will not pursue or support legal
 action against researchers who, in good faith, discover and report
 vulnerabilities in accordance with this policy. This safe harbor explicitly
-covers testing the **autonomous Decepticon agent itself** — probing its
+covers testing the **autonomous Mirage agent itself** — probing its
 behavior and guardrails in good faith is authorized and will not be pursued
 legally, provided you stay within the rules below.
 
@@ -94,7 +98,7 @@ reporting channels above.
 
 ## Responsible Use
 
-Decepticon is an offensive security tool designed for **authorized** red team
+Mirage is an offensive security tool designed for **authorized** red team
 engagements only. Users are responsible for ensuring they have proper
-authorization before using Decepticon against any target. See the
+authorization before using Mirage against any target. See the
 [LICENSE](LICENSE) for terms of use.

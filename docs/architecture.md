@@ -98,9 +98,9 @@ Egress provisioning is a separate best-effort mechanism; inspect applied policy
 and failures instead of assuming a parser refusal proves network confinement.
 See [RoE enforcement](security/roe-machine-enforcement.md),
 [security controls](security/security-controls.md) and the
-[threat model](security/decepticon-threat-model.md).
+[threat model](security/mirage-threat-model.md).
 
-Use `decepticon status --json`, `decepticon doctor --json`, and
-`decepticon kg-health` for service, installation and graph diagnostics. The last
+Use `mirage cli status --json`, `mirage cli doctor --json`, and
+`mirage cli kg-health` for service, installation and graph diagnostics. The last
 command reports backend identity, graph revision/stats or an error; it does not
 measure graph disk size or index health. See [CLI reference](cli-reference.md).

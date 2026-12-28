@@ -1,6 +1,6 @@
-# Contributing to Decepticon
+# Contributing to Mirage
 
-Thank you for your interest in contributing to Decepticon! Whether you're a security researcher, AI engineer, or documentation enthusiast, we welcome your contributions.
+Thank you for your interest in contributing to Mirage! Whether you're a security researcher, AI engineer, or documentation enthusiast, we welcome your contributions.
 
 ## Getting Started
 
@@ -17,8 +17,8 @@ Thank you for your interest in contributing to Decepticon! Whether you're a secu
 # The benchmark suite uses git submodules (xbow-validation-benchmarks,
 # MHBench). Clone with --recursive to fetch them; they are optional —
 # the main tool builds and runs without them.
-git clone --recursive https://github.com/BitterSecurity/Decepticon.git
-cd Decepticon
+git clone --recursive https://github.com/KevinvdWeert/mirage.git
+cd mirage
 
 # Start with hot-reload (builds Docker images + watches for source changes)
 make dev
@@ -80,7 +80,7 @@ Use the [Feature Request](https://github.com/BitterSecurity/Decepticon/issues/ne
 
 ```
 packages/            Python core, framework, and SDK packages
-clients/launcher/    Go launcher (installed decepticon command)
+clients/launcher/    Go launcher (installed mirage command)
 clients/cli/         Ink.js terminal UI (TypeScript)
 clients/shared/      Shared TypeScript streaming support
 clients/web/         Optional Next.js dashboard

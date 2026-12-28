@@ -1,6 +1,6 @@
-# Working Together on Decepticon
+# Working Together on Mirage
 
-This document describes how we collaborate day-to-day on the Decepticon OSS
+This document describes how we collaborate day-to-day on the Mirage OSS
 repository — branch strategy, code-review flow, what triggers maintainer
 review, how releases are gated, and the anti-patterns we have learned to
 avoid. It complements:
@@ -18,7 +18,7 @@ onward are reference for when something specific comes up.
 
 ## 1. Operating Model in One Paragraph
 
-Decepticon is developed on a **single trunk (`main`)** using **GitHub
+Mirage is developed on a **single trunk (`main`)** using **GitHub
 Flow** — short-lived feature branches, pull requests into `main`, no
 permanent `dev` / `staging` / `release-x` branches. Contributors with
 write access can self-merge their PRs once the required CI status check

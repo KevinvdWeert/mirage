@@ -1,6 +1,6 @@
 # Makefile Reference
 
-The Makefile is for **local development and pre-release verification**. Build targets use your local checkout; operations/test targets can act on already-running services. End users install via `curl | bash` and run `decepticon` — they don't use `make`.
+The Makefile is for **local development and pre-release verification**. Build targets use your local checkout; operations/test targets can act on already-running services. End users install via `curl | bash` and run `mirage cli` — they don't use `make`.
 
 Run `make help` for a quick summary. Full reference below.
 
@@ -87,7 +87,7 @@ To regenerate just the Prisma client (without a full build): `cd clients/web && 
 |--------|-------------|
 | `make status` | Show running service status (`docker compose ps`) |
 | `make logs [SVC=service]` | Follow logs (default: `langgraph`). Override: `make logs SVC=litellm` |
-| `make health` | KG backend + Neo4j health checks, plus Web when it is running (broader than `decepticon kg-health`, which only checks the KG) |
+| `make health` | KG backend + Neo4j health checks, plus Web when it is running (broader than `mirage cli kg-health`, which only checks the KG) |
 | `make clean` | Full teardown: stop services, remove volumes, **and remove `.dogfood/`**. Use this when you want the next `make dogfood` to start from a fresh onboard wizard. |
 
 ---

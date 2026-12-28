@@ -18,7 +18,7 @@ To change the bar, open an ADR. No branch rule enforces that — see
 ## The Karpathy Four
 
 These four principles are the default behavioral contract for **every**
-Decepticon contribution, trivial or complex. They override any habit
+Mirage contribution, trivial or complex. They override any habit
 toward speed, breadth, or overcomplication. Bias: **caution over speed**.
 
 ### 1. Think Before Coding
@@ -406,7 +406,7 @@ The complement of the banned list. The reviewer is looking for these:
 - **Every public function has explicit type annotations**, including
   return type. `-> None` when nothing is returned.
 - **Every exception raised is a named class** that subclasses a
-  Decepticon base error (`DecepticonError` or a domain-specific child).
+  Mirage base error (`DecepticonError` or a domain-specific child).
 - **Every fix PR's branch has a failing-test commit followed by a
   passing-test commit.** Don't squash locally; the maintainer wants
   to see the bug reproduced. CI will squash on merge.

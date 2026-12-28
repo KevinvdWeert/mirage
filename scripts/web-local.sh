@@ -60,9 +60,9 @@ NEO4J_HTTP_PORT="$(read_env NEO4J_HTTP_PORT 7474)"
 WEB_PORT="${WEB_PORT:-$(read_env WEB_PORT 3000)}"
 
 docker exec "$POSTGRES_CONTAINER" pg_isready -U decepticon -q 2>/dev/null \
-  || die "$POSTGRES_CONTAINER is not ready. Start it first with: mirage cli"
+  || die "$POSTGRES_CONTAINER is not ready. Start the agents with: mirage backend NAME"
 port_in_use "$LANGGRAPH_PORT" \
-  || die "LangGraph is not listening on port $LANGGRAPH_PORT. Start it first with: mirage cli"
+  || die "LangGraph is not listening on port $LANGGRAPH_PORT. Start the agents with: mirage backend NAME"
 if port_in_use "$WEB_PORT"; then
   die "port $WEB_PORT is already in use. Set WEB_PORT to another port"
 fi

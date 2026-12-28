@@ -5,7 +5,7 @@
 
 ## Why this is the first line of defense
 
-Decepticon's agents read attacker-influenceable bytes on every
+Mirage's agents read attacker-influenceable bytes on every
 iteration: HTTP response bodies, service banners, file contents
 captured during recon, output of compromised hosts. Any one of those
 streams can carry an indirect-prompt-injection payload that says

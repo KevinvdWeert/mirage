@@ -1,47 +1,50 @@
-# Web Dashboard
+# The Mirage app and workspace
 
-The web dashboard is an open-source (Apache 2.0) browser-based control plane for managing engagements. It runs alongside the terminal CLI — use whichever interface fits your workflow.
+The app is a desktop window around the workspace: a local web server that shows what the agents do and starts, answers,
+stops and resumes runs. The terminal client works on the same conversations, so you can use either.
 
-**Stack**: Next.js 16 · React 19 · PostgreSQL (Prisma) · Neo4j · React Flow · Tailwind CSS v4
+**Stack**: Electron · Next.js 16 · React 19 · PostgreSQL (Prisma) · Neo4j · React Flow · Tailwind CSS v4
 
 ---
 
-## Running the Dashboard
+## Running it
 
-**End users:**
 ```bash
-decepticon                    # starts the core stack + drops into the terminal CLI
+make install-desktop      # once; run it again after moving the repository
+mirage                    # open the app
+mirage --browser          # use the browser instead
 ```
 
-The dashboard is **dynamic-spawn** (v1.1.8+): it does NOT come up on `decepticon start`. Bring it up from inside the CLI with the `/web` slash command, then open <http://localhost:3000>:
-
-| CLI command | Effect |
+| Command | Effect |
 |---|---|
-| `/web` (or `/web up`) | `docker compose --profile web up -d web` against the host daemon |
-| `/web down` (or `/web stop`) | stops the container; preserves it so the next `/web up` is fast |
-| `/web url` | prints `http://localhost:${WEB_PORT}` without touching docker |
-| `/dashboard` | alias for `/web` |
+| `mirage backend NAME` | Start the agents for an engagement. Refuses while a run is active, unless you add `--force` |
+| `mirage engagements` | List the engagements |
+| `mirage stop` | Stop the workspace. The backend and its runs continue |
+| `mirage restart` | Stop and start again, rebuilding when the code changed |
+| `mirage status`, `mirage logs` | Show what runs, or follow the workspace log |
+| `mirage cli stop` | Stop the whole backend, including active runs |
 
-Open the dashboard URL in a browser. The deprecated Electron wrapper is not a
-separate supported dashboard workflow; its retirement is tracked in
-[#1133](https://github.com/BitterSecurity/Decepticon/pull/1133).
+The backend works on one engagement at a time. In the app, use **Mirage > Switch engagement** (Ctrl+E) or the button in
+the workspace of another engagement.
 
-Headless operators (no CLI, e.g. CI) can drive the same lifecycle from the host shell:
-```bash
-docker compose -p decepticon --profile web up -d --no-build web
-```
+Closing the window never stops a run. The app stops the workspace server only when it started that server itself.
 
-**Contributors (full stack with hot-reload):**
-```bash
-make dev
-```
-Builds and starts every service with source-sync hot-reload. The web service still requires the `web` profile to be active — e.g. `COMPOSE_PROFILES=web make dev` — or bring it up after the fact with `/web up`. Open <http://localhost:3000>.
+### How it is protected
 
-**Contributors (local Next.js dev server):**
-```bash
-make web-dev
-```
-Runs the Next.js dev server locally on the host while infra (postgres, neo4j, litellm, langgraph, sandbox) stays in Docker. Faster web iteration than `make dev`.
+- The server listens on 127.0.0.1 only, and refuses to start runs for requests from another site.
+- The window shows the local workspace only; other links open in your browser.
+- Pages have no access to Node.js, the camera or the microphone.
+
+### Memory
+
+Every window shares one connection to a run, because the backend rebuilds the whole run in memory for each connection.
+`mirage backend` also raises the limit of the backend from 2 GB to 4 GB: at the limit it is killed, and the
+conversation falls back to its last save.
+
+### Containers and development
+
+The upstream image still offers the dashboard from the terminal client with `/web`. For development, `make web-dev`
+runs the Next.js server on the host, and `make dev` the full stack with hot reload.
 
 ---
 
@@ -51,7 +54,7 @@ Runs the Next.js dev server locally on the host while infra (postgres, neo4j, li
 
 Create an engagement with one target and authorization reference. Choose Red
 for direct execution, Plan for optional Soundwave planning, or Blue for local
-sensor investigation. The current direct-scope form accepts:
+sensor investigation in the terminal client; the workspace shows Blue conversations but does not start them. The current direct-scope form accepts:
 
 | Type | Example |
 |------|---------|
@@ -73,7 +76,7 @@ Once an engagement is running, the dashboard streams all agent events via Server
 
 ### Findings Viewer
 
-Parses `FIND-NNN.md` reports from `workspace/findings/` and presents them in a structured view:
+Parses reports from `workspace/findings/` that are named `FIND-NNN.md` or marked `document_type: finding`, and presents them in a structured view:
 - Severity filter (CRITICAL / HIGH / MEDIUM / LOW / INFO)
 - Per-finding detail: description, evidence, CVSS, CWE, MITRE technique
 - Remediation recommendation

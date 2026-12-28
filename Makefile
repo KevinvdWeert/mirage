@@ -78,6 +78,7 @@ help:
 	@echo "  make cli-dev      CLI locally + backend hot-reload"
 	@echo "  make web-dev      Web (Next.js) locally + backend hot-reload"
 	@echo "  make install-command  Install the mirage command in ~/.local/bin"
+	@echo "  make install-desktop  Install the Mirage desktop app for this user"
 	@echo "  make web-local    Web natively on Linux against the installed, running stack"
 	@echo ""
 	@echo "Quality gates (PR readiness):"
@@ -195,6 +196,10 @@ install-command:
 	@mkdir -p "$(HOME)/.local/bin"
 	@ln -sfn "$(CURDIR)/scripts/mirage" "$(HOME)/.local/bin/mirage"
 	@echo "Installed. Start the workspace with: mirage"
+
+.PHONY: install-desktop
+install-desktop: install-command
+	./scripts/install-desktop.sh
 
 .PHONY: web-local
 web-local:

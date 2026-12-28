@@ -1,8 +1,8 @@
 # Models
 
-Decepticon routes every LLM call through a [LiteLLM](https://github.com/BerriAI/litellm) proxy that abstracts Anthropic, OpenAI, Google, MiniMax, DeepSeek, xAI, Mistral, OpenRouter, Nvidia NIM, **local Ollama**, **self-hosted vLLM**, plus six subscription OAuth handlers (Claude Code / ChatGPT / Gemini Advanced / Copilot Pro / SuperGrok / Perplexity Pro) behind a single endpoint. The model assigned to each agent — and the model that takes over when the primary fails — is computed at startup from your **credentials inventory** plus the active **profile**.
+Mirage routes every LLM call through a [LiteLLM](https://github.com/BerriAI/litellm) proxy that abstracts Anthropic, OpenAI, Google, MiniMax, DeepSeek, xAI, Mistral, OpenRouter, Nvidia NIM, **local Ollama**, **self-hosted vLLM**, plus six subscription OAuth handlers (Claude Code / ChatGPT / Gemini Advanced / Copilot Pro / SuperGrok / Perplexity Pro) behind a single endpoint. The model assigned to each agent — and the model that takes over when the primary fails — is computed at startup from your **credentials inventory** plus the active **profile**.
 
-You don't pick agent-by-agent models manually. You tell Decepticon which credentials you have, in what order of preference; it builds the chain.
+You don't pick agent-by-agent models manually. You tell Mirage which credentials you have, in what order of preference; it builds the chain.
 
 ---
 
@@ -16,7 +16,7 @@ Three orthogonal axes:
 | **AuthMethod** | API: `anthropic_api` / `openai_api` / `google_api` / `minimax_api` / `deepseek_api` / `xai_api` / `mistral_api` / `openrouter_api` / `nvidia_api`<br/>OAuth: `anthropic_oauth` / `openai_oauth` / `google_oauth` / `copilot_oauth` / `grok_oauth` / `perplexity_oauth`<br/>Local: `ollama_local` | Your credentials inventory |
 | **Profile** | `eco` / `max` / `test`                                                                                 | `DECEPTICON_MODEL_PROFILE` |
 
-For each agent, Decepticon resolves a tier (from the profile) and walks your AuthMethod priority list, emitting the model identifier that method provides at that tier. The first hit is the primary; **every remaining hit is queued as a fallback in priority order**. langchain's `ModelFallbackMiddleware` walks the queue on primary failure, trying each method in turn until one succeeds.
+For each agent, Mirage resolves a tier (from the profile) and walks your AuthMethod priority list, emitting the model identifier that method provides at that tier. The first hit is the primary; **every remaining hit is queued as a fallback in priority order**. langchain's `ModelFallbackMiddleware` walks the queue on primary failure, trying each method in turn until one succeeds.
 
 ### Tier × AuthMethod matrix
 
@@ -41,7 +41,7 @@ For each agent, Decepticon resolves a tier (from the profile) and walks your Aut
 
 `ollama_local` collapses across tiers — local GPUs typically run a single model — and the slug is whatever you pulled (e.g. `qwen3-coder:30b`). When a method has no model at the requested tier (MiniMax LOW, Mistral LOW, ...), the resolver skips it and continues with the next method in your priority list.
 
-The matrix above lists the primary tier-mapped providers. Decepticon resolves the same tier × AuthMethod chain for additional providers not shown above: managed cloud platforms (AWS Bedrock, GCP Vertex AI, Azure OpenAI), further direct APIs (Groq, Together, Fireworks, Cohere, Moonshot, Z.ai, DashScope, Cerebras, Xiaomi MiMo, Baidu Qianfan), multi-vendor gateways (GitHub Models, Hugging Face, OpenCode, Vercel AI Gateway, Cloudflare AI Gateway, Venice, NanoGPT, Synthetic, ZenMux), and local / self-hosted OpenAI-compatible servers (vLLM, Ollama Cloud, LM Studio, llama.cpp, and custom endpoints). `AuthMethod` and `METHOD_MODELS` in `packages/decepticon-core/decepticon_core/types/llm.py` are the authoritative source for the full provider list and each provider's tier→model mapping.
+The matrix above lists the primary tier-mapped providers. Mirage resolves the same tier × AuthMethod chain for additional providers not shown above: managed cloud platforms (AWS Bedrock, GCP Vertex AI, Azure OpenAI), further direct APIs (Groq, Together, Fireworks, Cohere, Moonshot, Z.ai, DashScope, Cerebras, Xiaomi MiMo, Baidu Qianfan), multi-vendor gateways (GitHub Models, Hugging Face, OpenCode, Vercel AI Gateway, Cloudflare AI Gateway, Venice, NanoGPT, Synthetic, ZenMux), and local / self-hosted OpenAI-compatible servers (vLLM, Ollama Cloud, LM Studio, llama.cpp, and custom endpoints). `AuthMethod` and `METHOD_MODELS` in `packages/decepticon-core/decepticon_core/types/llm.py` are the authoritative source for the full provider list and each provider's tier→model mapping.
 
 ### Current direct API models (2026-10-04)
 
@@ -59,7 +59,7 @@ For example, set `DECEPTICON_MODEL_DECEPTICON=openai/gpt-6.1-sol` and supply
 `OPENAI_API_KEY`. The GPT-6 routes use the Responses API for agent tool calls.
 These direct API IDs do not imply availability on ChatGPT, Claude Code, Gemini,
 or Grok subscriptions. Existing tier defaults remain in place until their
-cost and reliability are evaluated on Decepticon workloads.
+cost and reliability are evaluated on Mirage workloads.
 
 ---
 
@@ -89,7 +89,7 @@ For development / CI. Forces every agent to the cheapest tier (Haiku-class).
 
 ## Credentials inventory
 
-Your inventory is built at startup from environment variables, written by `decepticon onboard`.
+Your inventory is built at startup from environment variables, written by `mirage cli onboard`.
 
 ```bash
 # Priority order (first = preferred). When unset, the factory's built-in
@@ -207,11 +207,11 @@ run three different models simultaneously. The `ollama_chat/` provider
 routes to Ollama's `/api/chat` endpoint, the only one that supports
 tool/function calling — the legacy `ollama/` provider hits
 `/api/generate` and is rejected at LiteLLM-config-merge time because
-Decepticon agents always emit tool calls.
+Mirage agents always emit tool calls.
 
 Two probes guard the wiring end-to-end:
 
-1. **`decepticon onboard`** — the wizard hits `/api/tags` and
+1. **`mirage cli onboard`** — the wizard hits `/api/tags` and
    `/api/show` on the host, filters to models that report `tools` in
    their capabilities, and presents only that list as the
    `OLLAMA_MODEL` choice. If Ollama is unreachable or has no
@@ -222,7 +222,7 @@ Two probes guard the wiring end-to-end:
    inside the container, the only place that can detect
    `OLLAMA_HOST=127.0.0.1`-only bindings (which look fine to the
    wizard's host probe but are invisible from the container). Every
-   diagnostic appears in `decepticon logs litellm` prefixed with
+   diagnostic appears in `mirage cli logs litellm` prefixed with
    `[decepticon ollama]`.
 
 ### Local Ollama + cloud fallback

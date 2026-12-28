@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { ClipboardList, FileWarning, FolderOpen, Clock, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -76,7 +75,6 @@ export default function TimelinePage() {
 
       <Card>
         <CardContent className="p-0">
-          <ScrollArea className="h-[calc(100vh-14rem)]">
             <div className="divide-y divide-border/50">
               {events.length === 0 ? (
                 <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
@@ -110,7 +108,6 @@ export default function TimelinePage() {
                 })
               )}
             </div>
-          </ScrollArea>
         </CardContent>
       </Card>
     </div>

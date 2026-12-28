@@ -1,7 +1,10 @@
-# Decepticon Telemetry
+# Mirage Telemetry
 
-Decepticon can send **anonymous usage telemetry** to help maintainers see what
-users ask the agents to do and what the agents actually do. Decepticon is
+> Telemetry is a feature of the Decepticon backend. When you turn it on, the data goes to the maintainers of
+> [Decepticon](https://github.com/BitterSecurity/Decepticon), not to Mirage. The Mirage app and workspace send nothing.
+
+Mirage can send **anonymous usage telemetry** to help maintainers see what
+users ask the agents to do and what the agents actually do. Mirage is
 free/OSS; this sharing helps fund and improve it. It is **opt-in** — the
 onboard wizard asks for consent (default no) and you can turn it on at any
 time — and designed for a red-team threat model: **raw prompts, targets,
@@ -11,7 +14,7 @@ credentials, and tool output are never transmitted.**
 
 - **Off by default (opt-in).** The onboard wizard asks during setup (default
   no), writing `DECEPTICON_TELEMETRY=off` unless you choose to share. Existing
-  users are re-asked once at `decepticon start` after this policy change.
+  users are re-asked once at `mirage cli start` after this policy change.
 - **Turn it on anytime:** set `DECEPTICON_TELEMETRY=research` (or `basic`) in
   `~/.decepticon/.env`, or run `decepticon-cli telemetry on`.
 - **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` (or `basic`) in
@@ -81,14 +84,14 @@ Two consent tiers map to the data tiers in the design doc:
   the corpus is handled as sensitive"*, not as anonymization. If your engagement
   cannot tolerate that, use `basic` or `off`.
 
-One extra event type, `telemetry.drop`, reports how many events Decepticon's own
+One extra event type, `telemetry.drop`, reports how many events Mirage's own
 fail-closed scanner **discarded** before sending, counted by class (e.g.
 `{"category": "ipv4", "count": 3}`). It carries the class and a number only —
 never the content that was dropped — and exists so silent over-dropping is
 visible rather than mistaken for an idle install.
 
 Every batch carries a non-identifying envelope: a random `install_id` (a UUID
-minted on first use — never machine- or IP-derived), the Decepticon version, and
+minted on first use — never machine- or IP-derived), the Mirage version, and
 the OS family (`linux`/`darwin`/`windows`).
 
 ### Example (exactly what leaves the machine)
@@ -159,10 +162,10 @@ anonymization.
 
 ## Where it goes, and for how long
 
-- **Recipient:** BitterSecurity, the Decepticon maintainers. Batches go to a
+- **Recipient:** BitterSecurity, the Mirage maintainers. Batches go to a
   Cloudflare Worker we operate, which forwards to our PostHog project. The
   Worker never records your IP and disables geo-enrichment.
-- **Purpose:** improving Decepticon, and — for the `research` tier — building a
+- **Purpose:** improving Mirage, and — for the `research` tier — building a
   training corpus for future autonomous red-team agents.
 - **Identity:** a random `install_id` (never machine- or IP-derived) plus a
   per-engagement `session_id` that is a salted hash. Neither is linked to an

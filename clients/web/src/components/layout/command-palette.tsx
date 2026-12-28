@@ -39,7 +39,7 @@ export function CommandPalette() {
 
   const commands: CommandItem[] = [
     // Global
-    { id: "home", label: "Go to Dashboard", shortcut: "G D", icon: LayoutDashboard, action: () => router.push("/dashboard"), section: "Navigation" },
+    { id: "home", label: "Go to dashboard", shortcut: "G D", icon: LayoutDashboard, action: () => router.push("/dashboard"), section: "Navigation" },
     { id: "engagements", label: "Go to Engagements", shortcut: "G E", icon: Crosshair, action: () => router.push("/engagements"), section: "Navigation" },
     { id: "settings", label: "Go to Settings", icon: Settings, action: () => router.push("/settings"), section: "Navigation" },
     { id: "graph", label: "Go to Attack Graph", icon: Network, action: () => router.push("/graph"), section: "Navigation" },

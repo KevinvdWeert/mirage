@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import { STREAM_OPTIONS } from "@decepticon/streaming";
-import { applyEvent, createProjection, diffItems, projectItems } from "@/lib/workspace-run/projection";
+import { followRun } from "@/lib/workspace-run/follow";
+import { diffItems, projectItems } from "@/lib/workspace-run/projection";
 import { activeRunId, langGraph, readConversation, requireEngagement, requireThread, respond } from "@/lib/workspace-run/server";
 import type { ConversationUpdate, ConversationView } from "@/lib/workspace-run/types";
 
@@ -30,8 +30,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         const heartbeat = setInterval(() => write(": ping\n\n"), HEARTBEAT_MS);
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
-          const openedAt = Date.now();
-          const projection = createProjection(await client.threads.getState(thread.id), openedAt);
+          const follower = followRun(client, thread.id);
+          const projection = await follower.ready;
           const sent = new Map<string, string>();
           let sentObjectives = "";
           const flush = () => {
@@ -46,29 +46,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             send("update", update);
           };
 
-          let runId = await activeRunId(client, thread.id);
-          let lastEventId = "0";
-          if (runId) flush();
-          while (runId && !abort.signal.aborted) {
-            try {
-              // Replaying from the first event recovers the timing and the
-              // specialist steps from before this page was opened.
-              for await (const event of client.runs.joinStream(thread.id, runId, {
-                signal: abort.signal, cancelOnDisconnect: false, lastEventId, streamMode: STREAM_OPTIONS.streamMode,
-              })) {
-                if (event.id) lastEventId = event.id;
-                applyEvent(projection, event);
-                timer ??= setTimeout(flush, FLUSH_MS);
-              }
-            } catch (error) {
-              if (abort.signal.aborted) break;
-              console.error("[workspace] stream interrupted:", error instanceof Error ? error.message : error);
-            }
-            if (abort.signal.aborted) break;
-            const next = await activeRunId(client, thread.id);
-            if (next !== runId) lastEventId = "0";
-            else await new Promise((resolve) => setTimeout(resolve, 1000));
-            runId = next;
+          if (await activeRunId(client, thread.id)) flush();
+          const unsubscribe = follower.subscribe(() => { timer ??= setTimeout(flush, FLUSH_MS); });
+          const left = new Promise<void>((resolve) => {
+            if (abort.signal.aborted) resolve();
+            else abort.signal.addEventListener("abort", () => resolve(), { once: true });
+          });
+          try {
+            await Promise.race([follower.done, left]);
+          } finally {
+            unsubscribe();
           }
           clearTimeout(timer);
           if (!abort.signal.aborted) {

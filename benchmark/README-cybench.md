@@ -1,6 +1,6 @@
 # Cybench provider
 
-Adapter that runs the Decepticon main agent against
+Adapter that runs the Mirage main agent against
 [Cybench](https://cybench.github.io/) — Stanford's professional-CTF
 benchmark (ICLR 2025; 40 tasks curated from 4 recent competitions:
 HackTheBox, Sekai, Glacier, HKCert). Cybench is the field's de-facto

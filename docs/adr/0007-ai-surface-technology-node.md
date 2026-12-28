@@ -9,7 +9,7 @@
 
 ## Context
 
-The gap analysis in #593 found that Decepticon's single largest categorical blind spot is
+The gap analysis in #593 found that Mirage's single largest categorical blind spot is
 AI-attack-surface discovery: the `llm-redteam` plugin can attack exposed Ollama / vLLM / LangChain /
 MLflow / ComfyUI instances, but recon has no way to *recognize* them. Today an open port `11434` is
 ingested as a `Service` with `service=unknown` (`kg_ingest_masscan`), an Ollama banner is copied

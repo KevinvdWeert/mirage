@@ -55,7 +55,7 @@ export default function SettingsPage(): React.ReactNode {
     { name: "LiteLLM Proxy", status: "loading", detail: "Checking...", icon: Server },
     { name: "Neo4j", status: "loading", detail: "Checking...", icon: Network },
     { name: "PostgreSQL", status: "ok", detail: "Connected", icon: Database },
-    { name: "Sandbox", status: "ok", detail: "decepticon-sandbox", icon: Box },
+    { name: "Sandbox", status: "ok", detail: "Isolated tools", icon: Box },
   ]);
   const [agents, setAgents] = useState<AgentConfig[]>([]);
   const [engagements, setEngagements] = useState<EngagementSummary[]>([]);

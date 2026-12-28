@@ -1,12 +1,12 @@
 # Terminal-Bench 2.1
 
-This adapter measures Decepticon's production bash harness against
+This adapter measures Mirage's production bash harness against
 [Terminal-Bench 2.1](https://www.tbench.ai/docs/run-terminal-bench-2-1).
-Harbor owns task provisioning and verification. Decepticon owns the model loop,
+Harbor owns task provisioning and verification. Mirage owns the model loop,
 system prompt, and terminal tool surface.
 
 The adapter intentionally imports the same four `BASH_TOOLS` objects and
-`BASH_PROMPT` used by Decepticon agents. It also builds the model through
+`BASH_PROMPT` used by Mirage agents. It also builds the model through
 `LLMFactory` and writes the existing runtime JSONL record. The only benchmark-
 specific execution component is `HarborSandboxAdapter`, which translates the
 Harbor environment API into the sandbox protocol expected by those bash tools.
@@ -15,7 +15,7 @@ Use the Make target from the repository root; it preserves that root on
 `PYTHONPATH` when Harbor changes into each trial directory.
 The canonical Harbor entry is
 `benchmark.terminal_bench:DecepticonTerminalBenchAgent`. Its package initializer
-sets Decepticon's single-component import guard before importing the agent,
+sets Mirage's single-component import guard before importing the agent,
 preventing the unrelated 16-agent graph from entering the run. The obsolete
 root-level compatibility module has been removed. Update saved Harbor job
 configs from `decepticon_tbench_agent:DecepticonTerminalBenchAgent` to
@@ -24,12 +24,12 @@ configs from `decepticon_tbench_agent:DecepticonTerminalBenchAgent` to
 ## Prerequisites
 
 - Docker
-- A reachable Decepticon LiteLLM proxy, normally `http://localhost:4000`
-- Provider credentials already configured through Decepticon
+- A reachable Mirage LiteLLM proxy, normally `http://localhost:4000`
+- Provider credentials already configured through Mirage
 - Development dependencies installed with `uv sync --dev`
 
 Harbor is a root development dependency because it is benchmark infrastructure,
-not a dependency of any published Decepticon package.
+not a dependency of any published Mirage package.
 
 ## Smoke run
 
@@ -68,7 +68,7 @@ Every successful agent run includes:
 ```text
 agent/
   trajectory.json             # ATIF-v1.7, consumed by leaderboard submission
-  decepticon-runtime.jsonl    # Decepticon model/tool record
+  decepticon-runtime.jsonl    # Mirage model/tool record
 ```
 
 `trajectory.json` identifies the tool surface as
@@ -99,7 +99,7 @@ API-equivalent cost estimates.
 ## Measurement boundary
 
 This benchmark measures a fresh, single-purpose terminal agent. It does not run
-the 16-agent Decepticon orchestrator, OPPLAN approval, knowledge graph, or Red
+the 16-agent Mirage orchestrator, OPPLAN approval, knowledge graph, or Red
 Team engagement middleware. Those systems would change the question from “how
 well does our bash harness operate a terminal?” to “how well does the complete
 red-team product solve general tasks?”

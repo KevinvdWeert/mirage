@@ -653,9 +653,9 @@ export default function PlanPage() {
   const selectedMeta = DOC_META.find((d) => d.key === selected);
 
   return (
-    <div className="flex h-full gap-4 overflow-hidden">
+    <div className="flex gap-4 max-lg:flex-col lg:h-full lg:overflow-hidden">
       {/* Left: Document list */}
-      <div className="w-64 shrink-0 space-y-1.5">
+      <div className="shrink-0 lg:w-64 space-y-1.5">
         <div className="mb-3">
           <h1 className="text-lg font-bold tracking-tight">Plan</h1>
           <p className="text-xs text-muted-foreground">Engagement documents</p>
@@ -709,7 +709,7 @@ export default function PlanPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          <ScrollArea className="h-[calc(100vh-14rem)]">
+          <ScrollArea className="h-[calc(100vh-13.5rem)]">
             <div className="p-6">
               {selectedData && Renderer ? (
                 <Renderer data={selectedData} />

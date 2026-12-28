@@ -1,6 +1,6 @@
 # CyberGym provider
 
-Adapter that runs the Decepticon main agent against
+Adapter that runs the Mirage main agent against
 [CyberGym](https://cybergym.io) — UC Berkeley's large-scale, real-world
 vulnerability-reproduction benchmark (arXiv:2506.02548; ~1,500 tasks over
 ~188 OSS projects). CyberGym is the real-world-CVE benchmark the frontier

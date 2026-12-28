@@ -83,7 +83,7 @@ Manual testing procedures for verifying the LLM gateway features.
    ```
 2. Or configure Ollama (always `ollama_chat/`, never `ollama/` —
    the legacy `ollama/` provider hits `/api/generate` and does not
-   support tool calling, which every Decepticon agent depends on):
+   support tool calling, which every Mirage agent depends on):
    ```bash
    DECEPTICON_MODEL_PROFILE=custom
    DECEPTICON_MODEL=ollama_chat/llama3.2
@@ -107,7 +107,7 @@ Manual testing procedures for verifying the LLM gateway features.
   container can reach it: `OLLAMA_HOST=0.0.0.0:11434 ollama serve`
 - A tool-capable model pulled (`ollama pull qwen3-coder:30b` or
   similar) — verify with `ollama show <model>` that the listed
-  capabilities include `tools`. Decepticon agents always emit tool
+  capabilities include `tools`. Mirage agents always emit tool
   calls, so a tool-incapable model fails on the first request.
 
 ### Steps
@@ -155,7 +155,7 @@ Manual testing procedures for verifying the LLM gateway features.
 ## Scenario 5: Onboard Wizard Complete Flow
 
 ### Steps
-1. Run: `decepticon onboard`
+1. Run: `mirage cli onboard`
 2. Step through all wizard steps:
    - Select a provider (e.g., Anthropic, OpenRouter, custom gateway, or Ollama)
    - Choose API-key auth or the existing local Claude handler
@@ -184,7 +184,7 @@ Manual testing procedures for verifying the LLM gateway features.
    OPENAI_API_KEY=sk-...
    ```
 2. Start services.
-3. Make a request through Decepticon that uses the configured role.
+3. Make a request through Mirage that uses the configured role.
 4. Verify fallback activates to the API-key model.
 
 ### Expected
@@ -197,7 +197,7 @@ Manual testing procedures for verifying the LLM gateway features.
 
 ## Scenario 7: Authorized OAuth / Subscription Use
 
-Decepticon does not require consumer subscription/OAuth tokens for custom model routing. For production, prefer official provider APIs, organization-approved OAuth integrations, or your own OpenAI-compatible gateway. Do not configure tokens in ways that bypass provider entitlements or terms.
+Mirage does not require consumer subscription/OAuth tokens for custom model routing. For production, prefer official provider APIs, organization-approved OAuth integrations, or your own OpenAI-compatible gateway. Do not configure tokens in ways that bypass provider entitlements or terms.
 
 
 ## Security Verification

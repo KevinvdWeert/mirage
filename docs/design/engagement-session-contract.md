@@ -36,19 +36,19 @@ proxy assumptions; exposing them remotely requires authenticated transport.
 
 | Operation | OSS launcher/TUI | MCP / LangGraph boundary |
 | --- | --- | --- |
-| List | `decepticon engagements`; `/sessions` lists scoped threads | `decepticon_list_engagements`; scoped thread search |
-| Prepare/start | `decepticon start`; `start --background` prepares services and engagement without opening the TUI | `decepticon_start_engagement` starts an actual run and returns its handle |
-| Attach | `decepticon attach <name> --continue` or `--resume=THREAD_ID` | Read the selected thread and join an active run; explicit resume starts its next turn |
-| Observe | `decepticon logs --engagement <name>`; TUI transcript | `decepticon_transcript(after_index, limit)`; `decepticon_watch`; resumable SSE |
+| List | `mirage cli engagements`; `/sessions` lists scoped threads | `decepticon_list_engagements`; scoped thread search |
+| Prepare/start | `mirage cli start`; `start --background` prepares services and engagement without opening the TUI | `decepticon_start_engagement` starts an actual run and returns its handle |
+| Attach | `mirage cli attach <name> --continue` or `--resume=THREAD_ID` | Read the selected thread and join an active run; explicit resume starts its next turn |
+| Observe | `mirage cli logs --engagement <name>`; TUI transcript | `decepticon_transcript(after_index, limit)`; `decepticon_watch`; resumable SSE |
 | Message | TUI submit / structured question answer | `decepticon_send_message`; existing thread run input/command |
-| Cancel | `decepticon cancel <name|thread-id>` | `decepticon_cancel_engagement`; cancel the active run on that thread |
+| Cancel | `mirage cli cancel <name|thread-id>` | `decepticon_cancel_engagement`; cancel the active run on that thread |
 
 Preparation is not execution. Background launcher startup does not imply an
 agent has started attacking. Attach/observe do not create a duplicate run or
 replay the original prompt. A client resolves the current run ID before cancel;
 "no active run" is an ordinary result. Cancel/detach never delete conversation
 state, workspace files, credentials or database volumes. Stack shutdown remains
-the separate `decepticon stop` operation.
+the separate `mirage cli stop` operation.
 
 Plan, Red and Blue retain separate threads within the same engagement. A client
 preserves the selected assistant and workflow pin on resume. Red requires a

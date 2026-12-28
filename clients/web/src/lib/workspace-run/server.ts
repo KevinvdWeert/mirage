@@ -61,6 +61,12 @@ export async function activeRunId(client: Client, threadId: string): Promise<str
   return runs.find((run) => run.status === "running" || run.status === "pending")?.run_id ?? null;
 }
 
+/** A backend that crashed during a run leaves its thread marked busy forever. */
+export async function settledStatus<T extends string>(client: Client, threadId: string, status: T): Promise<T | "busy" | "interrupted"> {
+  if (status !== "busy") return status;
+  return await activeRunId(client, threadId) ? "busy" : "interrupted";
+}
+
 export async function readConversation(client: Client, threadId: string): Promise<ConversationView & { state: unknown }> {
   const [state, runId] = await Promise.all([client.threads.getState(threadId), activeRunId(client, threadId)]);
   const running = runId !== null;

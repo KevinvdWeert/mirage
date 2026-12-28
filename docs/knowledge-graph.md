@@ -1,6 +1,6 @@
 # Knowledge graph
 
-Decepticon's attack graph uses the typed models in
+Mirage's attack graph uses the typed models in
 [decepticon_core.types.kg](../packages/decepticon-core/decepticon_core/types/kg.py)
 and Neo4j-backed stores. A tool or specialist must actually record an
 observation; an engagement transcript does not automatically populate every
@@ -64,7 +64,7 @@ readable by every ingestion function.
 ## Diagnostics
 
 ```bash
-decepticon kg-health
+mirage cli kg-health
 ```
 
 The launcher runs `python -m decepticon.tools.research.health` in the LangGraph

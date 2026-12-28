@@ -8,7 +8,7 @@
 
 ## Problem recap
 
-Two `docker-compose.yml` files participate in the running Decepticon stack:
+Two `docker-compose.yml` files participate in the running Mirage stack:
 
 | Path | Purpose | Owner |
 |---|---|---|
@@ -23,7 +23,7 @@ The issue catalogues seven concerns. Walking the current `main` (commit at the t
 |---|----------|------------|---------------|
 | 1 | CRITICAL | Override placement ambiguity — overrides in `~/.decepticon/` are silently ignored when running from the repo dir | **Still real.** The override file at the repo root is auto-merged by Compose any time `docker compose up` is run from the repo. A user who follows OSS docs and edits `~/.decepticon/docker-compose.override.yml` (a path that doesn't exist in the install) will see no effect; a contributor who edits the repo `docker-compose.override.yml` will affect dev runs but not OSS-style runs. The semantics depend on `cwd`, which is implicit and surprising. |
 | 2 | CRITICAL | 7 host port collisions (4000, 5432, 7474, 7687, 2024, 3000, 3003) prevent dual-stack | **Partial.** Of the seven, 5 ports (`LITELLM_PORT`, `POSTGRES_PORT`, `LANGGRAPH_PORT`, `WEB_PORT`, `TERMINAL_PORT`) are now env-overridable with sensible defaults. **Neo4j's `7474` and `7687` are still hardcoded** — fixed in this proposal's companion patch (see "Companion patch" below). |
-| 3 | CRITICAL | All 8 services have hardcoded `container_name`, blocking dual-stack | **Still real.** Every service still pins `container_name: decepticon-<svc>`. Removing those is a behaviour change for downstream tooling that targets containers by exact name (the launcher binary's `decepticon logs`/`stop` use them; user docs and runbooks reference them). Best resolved as part of the architectural decision below, not piecemeal. |
+| 3 | CRITICAL | All 8 services have hardcoded `container_name`, blocking dual-stack | **Still real.** Every service still pins `container_name: decepticon-<svc>`. Removing those is a behaviour change for downstream tooling that targets containers by exact name (the launcher binary's `mirage cli logs`/`stop` use them; user docs and runbooks reference them). Best resolved as part of the architectural decision below, not piecemeal. |
 | 4 | HIGH | Entrypoint divergence — dev override changes entrypoint to `/patched/init.sh langgraph dev …` | **Already addressed.** The current `docker-compose.override.yml` (23 lines) only adds `./skills:/skills:ro` for the sandbox. There is no entrypoint override. |
 | 5 | HIGH | `DECEPTICON_WORKSPACE_PATH=/workspace` set only in dev override; OSS sandbox missing it | **Already addressed.** The base `docker-compose.yml`'s `sandbox` service binds `${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}` to `/workspace`. The env var is implicit through the bind mount, not a separate declaration. |
 | 6 | MEDIUM | Healthcheck compatibility risk between dev `langgraph dev` and prod `langgraph` server | **Already addressed.** Same reason as #4 — the override no longer changes the entrypoint, so the prod healthcheck (`/ok`) applies in both modes. |
@@ -79,7 +79,7 @@ Plus the matching `.env.example` entries with the same defaults. Existing instal
 
 #### D. Address the container_name collision (CRITICAL #3) — phased
 
-The launcher binary references containers by exact name (`decepticon logs <svc>`, `decepticon stop`, `decepticon status`). Dropping `container_name` would break those. Two options:
+The launcher binary references containers by exact name (`mirage cli logs <svc>`, `mirage cli stop`, `mirage cli status`). Dropping `container_name` would break those. Two options:
 
 - **D1** (recommended): keep `container_name` for the OSS install, but parameterize via Compose project name. `decepticon-${COMPOSE_PROJECT_NAME:-default}-postgres` etc. Default `COMPOSE_PROJECT_NAME=default` reproduces today's names.
 - **D2**: drop `container_name` entirely, teach the launcher to resolve services by Compose label (`com.docker.compose.service=postgres`). This is a larger launcher change.

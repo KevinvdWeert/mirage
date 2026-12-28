@@ -1,6 +1,6 @@
 # Blue TUI live verification — 2026-10-26
 
-The real Decepticon TUI process (Ink REPL, `clients/cli` built bundle, driven
+The real Mirage TUI process (Ink REPL, `clients/cli` built bundle, driven
 through a PTY) was exercised against the Blue command surface — previous
 verification had covered the sensor stack and the headless CLI, but not the
 interactive surface itself.

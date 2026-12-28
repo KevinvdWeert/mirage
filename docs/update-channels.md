@@ -3,7 +3,7 @@
 Maintainer versioning, publication gates and incident handling are defined in
 [RELEASE.md](../RELEASE.md). This page describes channel resolution behavior.
 
-Decepticon publishes two update channels, modeled on
+Mirage publishes two update channels, modeled on
 [Claude Code's release channels](https://code.claude.com/docs/en/setup#configure-release-channel).
 **Both channels deliver only _final_ releases** (never pre-releases /
 betas). The difference is a **bake/soak delay**, not pre-release inclusion.
@@ -38,8 +38,8 @@ Three ways to set it:
 - **At install** — `curl -fsSL https://decepticon.red/install | CHANNEL=stable bash`
   opts into the delayed channel; omit `CHANNEL` for the latest final release.
 - **In `.env`** — `DECEPTICON_CHANNEL=stable|latest`. The launch-time
-  self-update and `decepticon update` both honor it.
-- **Per command** — `decepticon update --channel latest` (one run only).
+  self-update and `mirage cli update` both honor it.
+- **Per command** — `mirage cli update --channel latest` (one run only).
 
 Pinning an exact version still wins over the channel: `curl -fsSL
 https://decepticon.red/install | VERSION=1.2.0 bash` (install) or
@@ -47,7 +47,7 @@ https://decepticon.red/install | VERSION=1.2.0 bash` (install) or
 
 ## How it works
 
-On `decepticon` or `decepticon start`, a strictly newer release on the selected
+On `mirage cli` or `mirage cli start`, a strictly newer release on the selected
 channel offers **1. Update now** and **2. Skip**. **Skip is selected by default**;
 press Enter to continue with the installed version. Skipping does not apply
 update changes to the launcher, configuration, or Docker images. Update now
@@ -62,9 +62,9 @@ a notice for newer releases and never install an update.
 Unset `AUTO_UPDATE`, `prompt`, and legacy `true` / `1` / `yes` / `on` values all
 require this choice. `AUTO_UPDATE=false` (also `0` / `no` / `off`) disables
 the check; `--no-update` disables it for one launch. Explicit
-`decepticon update` remains available.
+`mirage cli update` remains available.
 
-- **Launcher self-update / `decepticon update`** (`internal/updater`):
+- **Launcher self-update / `mirage cli update`** (`internal/updater`):
   - `latest` → GitHub `…/releases/latest` (newest final; the endpoint
     already excludes pre-releases and drafts).
   - `stable` → lists `…/releases` and picks the newest **final** whose

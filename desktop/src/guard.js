@@ -1,0 +1,40 @@
+"use strict";
+
+/** The workspace runs on this computer only; anything else is a web page. */
+function isWorkspaceUrl(value, origin) {
+  if (!origin) return false;
+  try {
+    return new URL(value).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+/** Links that may be handed to the default browser. */
+function isExternalUrl(value) {
+  try {
+    return ["https:", "http:"].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/** Engagements are folder names; the same rule as the workspace itself. */
+function isEngagementName(value) {
+  return typeof value === "string" && /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(value);
+}
+
+/** The local address in the output of the mirage command, or null. */
+function workspaceOrigin(output) {
+  const match = /^Mirage is running: (http:\/\/(?:localhost|127\.0\.0\.1):\d+)\s*$/m.exec(output);
+  return match ? match[1] : null;
+}
+
+/** The last useful line of a failed command, without its program prefix. */
+function failureMessage(output) {
+  const lines = output.split("\n").map((line) => line.replace(/\u001b\[[0-9;]*m/g, "").trim()).filter(Boolean);
+  const line = lines.findLast((entry) => /ERROR:/.test(entry)) ?? lines.at(-1) ?? "Mirage could not start.";
+  return line.replace(/^\[web-local\]\s*/, "").replace(/^ERROR:\s*/, "").replace(/^mirage:\s*/, "");
+}
+
+module.exports = { failureMessage, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin };

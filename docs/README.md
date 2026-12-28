@@ -5,7 +5,7 @@ verification records describe their own revision; they are not installation
 instructions or evidence that a change has shipped. Released behavior is recorded
 in the root [CHAGELOG.md](../CHAGELOG.md).
 
-## Use Decepticon
+## Use Mirage
 
 | Task | Guide |
 | --- | --- |
@@ -55,7 +55,7 @@ Business processes use `WORKFLOW.md` under the framework workflow catalog.
 | `docs/` | Guides, decisions, research, and verification records |
 
 The deprecated Electron shell has been retired. Start the terminal with
-`decepticon start`; open the optional dashboard with `/web` inside the terminal.
+`mirage cli start`; open the optional dashboard with `/web` inside the terminal.
 Host Desktop integration contracts in the launcher are separate from that
 retired Electron package and remain supported.
 

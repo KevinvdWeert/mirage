@@ -2,7 +2,7 @@
 
 The defensive runtime and local sensor moved to
 [BitterSecurity/AutoBot](https://github.com/BitterSecurity/AutoBot). Current
-Decepticon source retains operator/client integration, not a built-in
+Mirage source retains operator/client integration, not a built-in
 `decepticon.agents.standard.blue_cell` factory or local sensor implementation.
 
 ## Installation and graph ownership
@@ -10,7 +10,7 @@ Decepticon source retains operator/client integration, not a built-in
 `decepticon[blue]` declares the optional `bs-autobot` dependency. AutoBot supplies
 its agent graph through plugin entry points; `/mode blue` selects `autobot`.
 Graph discovery must find that installed graph before a client can use it.
-The base Decepticon installation alone is not evidence that Blue is available.
+The base Mirage installation alone is not evidence that Blue is available.
 
 The Compose LangGraph startup has an opt-in `DECEPTICON_ENABLE_BLUE=1` branch
 that installs AutoBot and rebuilds the graph manifest. This is a startup install

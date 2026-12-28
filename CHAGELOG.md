@@ -15,6 +15,17 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Mirage desktop app (no PR yet): `make install-desktop` installs an Electron app for Linux with a menu entry,
+  notifications and an engagement chooser. `mirage` opens it, `mirage backend NAME` starts the agents without the terminal
+  client and refuses while a run is active.
+- Proposed backend load fix (no PR yet): all windows share one connection per run instead of replaying it for each page,
+  the engagement pages no longer open a hidden connection, and the backend memory limit is raised to 4 GB. A thread left
+  busy by a crashed backend is no longer polled without pause.
+- Proposed single style (no PR yet): the dashboard and all other pages use the workspace style. The embedded web terminal
+  page and its agent canvas are removed; the workspace replaced them. Findings are recognised by document type, so
+  drafts named after their severity are listed.
+- Proposed documentation rename (no PR yet): guides, design notes and READMEs use the name Mirage. Version history,
+  licence notices and technical names are unchanged.
 - Proposed rename to Mirage (no PR yet): the web app and README carry the new name, and the new `mirage`
   command (`make install-command`) starts, stops and shows the workspace as a user service; `mirage cli` opens the
   existing terminal client. Internal `decepticon` names are unchanged for compatibility with the installed backend.

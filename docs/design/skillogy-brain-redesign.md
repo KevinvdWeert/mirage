@@ -108,7 +108,7 @@ This corpus is the input to the graph. Phase 0 cleans it.
 
 A code audit of `deepagents.middleware.skills.SkillsMiddleware` (base) + `decepticon.middleware.skills.SkillsMiddleware` (override) + `decepticon.tools.skills.build_load_skill_tool` was performed against the same 251-file corpus. Findings drive the slim `:Skill` schema in §5.2:
 
-| Frontmatter field | Files | deepagents parses? | Decepticon middleware reads? | Reaches system prompt? | Verdict |
+| Frontmatter field | Files | deepagents parses? | Mirage middleware reads? | Reaches system prompt? | Verdict |
 |---|---|---|---|---|---|
 | `name` | 251 | ✅ | ✅ | ✅ | ACTIVE |
 | `description` | 251 | ✅ | ✅ | ✅ | ACTIVE |
@@ -116,7 +116,7 @@ A code audit of `deepagents.middleware.skills.SkillsMiddleware` (base) + `decept
 | `metadata.when_to_use` | 195 | ✅ stored | ✅ as `triggers:` line | ✅ | ACTIVE |
 | `metadata.mitre_attack` | 186 | ✅ stored | ✅ as inline tags | ✅ | ACTIVE |
 | `metadata.tags` | 145 | ✅ stored | ❌ | ❌ | stored but unread (promoted to `:Tag` edges in v0.2) |
-| `allowed-tools` | 138 | ✅ stored | ❌ — Decepticon override replaces base prompt entirely | ❌ | **VESTIGIAL — dropped** |
+| `allowed-tools` | 138 | ✅ stored | ❌ — Mirage override replaces base prompt entirely | ❌ | **VESTIGIAL — dropped** |
 | `metadata.aatmf_tactic` | 15 | ❌ | ❌ | ❌ | raw preserve only |
 | `metadata.upstream_ref` | 14 | ❌ | ❌ | ❌ | raw preserve only |
 | `metadata.kind` | 4 | ❌ | ❌ | ❌ | **DEAD — dropped** (offensive vs reporting now inferred from path) |
@@ -125,10 +125,10 @@ A code audit of `deepagents.middleware.skills.SkillsMiddleware` (base) + `decept
 
 Two findings change the design vs. the 2026-05-28 v0.1 draft:
 
-1. **Decepticon's `SkillsMiddleware` overrides `_format_skills_list` and `SKILLS_SYSTEM_PROMPT` from the deepagents base**, so any frontmatter the base parses but the override doesn't re-read is invisible to the agent. `allowed-tools` falls into this trap.
+1. **Mirage's `SkillsMiddleware` overrides `_format_skills_list` and `SKILLS_SYSTEM_PROMPT` from the deepagents base**, so any frontmatter the base parses but the override doesn't re-read is invisible to the agent. `allowed-tools` falls into this trap.
 2. **`SkillogyMiddleware` is built fresh on `langchain.agents.middleware.AgentMiddleware`**, not subclassed from `deepagents.middleware.skills.SkillsMiddleware`. We are not inheriting its frontmatter parsing decisions or its `SkillMetadata` shape — the graph is the canonical schema, with raw frontmatter preserved on the node for round-trip.
 
-`workflow.md` auto-load (current Decepticon middleware reads `<source>/workflow.md` into `state.workflow_content`) is **preserved as agent-boot context** — orthogonal to the skill graph and load-bearing for agent loop behavior. Originally planned to remain in `SkillogyMiddleware` (see §5.10); the v0.2.2 amendment relocates it to `PromptBuilder` so the workflow body sits inside the static cache prefix and the middleware owns no filesystem behavior. See "Amendment v0.2.2" at the top of this document.
+`workflow.md` auto-load (current Mirage middleware reads `<source>/workflow.md` into `state.workflow_content`) is **preserved as agent-boot context** — orthogonal to the skill graph and load-bearing for agent loop behavior. Originally planned to remain in `SkillogyMiddleware` (see §5.10); the v0.2.2 amendment relocates it to `PromptBuilder` so the workflow body sits inside the static cache prefix and the middleware owns no filesystem behavior. See "Amendment v0.2.2" at the top of this document.
 
 ---
 
@@ -167,7 +167,7 @@ Two findings change the design vs. the 2026-05-28 v0.1 draft:
 
 - `SKILL.md` format. Frontmatter and body remain author-facing.
 - The 16 specialist agents and the orchestrator. Code is unmodified except for the middleware swap.
-- Neo4j infrastructure. Decepticon already runs Neo4j (attack graph + KG). The skill graph adds new labels in the same database.
+- Neo4j infrastructure. Mirage already runs Neo4j (attack graph + KG). The skill graph adds new labels in the same database.
 - Plugin SDK contract. `decepticon-sdk` plugin authors continue shipping skills as files; their files participate in the build like any others.
 
 ---
@@ -321,7 +321,7 @@ metadata:
 ```
 
 **Fields removed by Phase 0 cleanup** (audit-confirmed dead in production — see §1.3):
-- `allowed-tools` — never read by Decepticon middleware; tool dispatch is not skill-gated.
+- `allowed-tools` — never read by Mirage middleware; tool dispatch is not skill-gated.
 - `metadata.kind` — only 4 occurrences; offensive vs reporting is inferred from path.
 - `metadata.safety_critical`, `metadata.gated_by_conops` — 1 occurrence each; gating placeholders not in production.
 
@@ -403,7 +403,7 @@ The schema is slim by design. Every field listed is either (a) used by the curre
 ```
 
 **Explicitly NOT included** (vestigial in production):
-- `allowed_tools` — `deepagents.middleware.skills.SkillsMiddleware` parses it, but the Decepticon override replaces the base system prompt entirely without using it, and no tool dispatch logic enforces it. 138 frontmatter occurrences but 0 production code paths consume them.
+- `allowed_tools` — `deepagents.middleware.skills.SkillsMiddleware` parses it, but the Mirage override replaces the base system prompt entirely without using it, and no tool dispatch logic enforces it. 138 frontmatter occurrences but 0 production code paths consume them.
 - `kind` — only 4 of 251 files declare it; no production code branches on it. Whether a skill is offensive vs reporting is inferred from path (`/skills/*/reporting/` and `/skills/*/analyst/` are non-offensive). The R3 validation rule (§5.9) uses path inference, not the `kind` field.
 - `safety_critical`, `gated_by_conops` — 1 file each, aspirational gating placeholders from the 2026-05-28 v0.1 spec. Re-introduce only when gating is a concrete shippable requirement.
 
@@ -627,7 +627,7 @@ R1–R6 fail the build; W1 is informational on the PR diff comment.
 
 `SkillogyMiddleware` extends `langchain.agents.middleware.AgentMiddleware` directly — **not** a subclass of `deepagents.middleware.skills.SkillsMiddleware`. The graph is the canonical schema; we do not inherit deepagents' frontmatter parsing, `SkillMetadata` TypedDict, or three-stage progressive disclosure scheme.
 
-Two responsibilities orthogonal to the graph are preserved from the current Decepticon `SkillsMiddleware`:
+Two responsibilities orthogonal to the graph are preserved from the current Mirage `SkillsMiddleware`:
 
 1. **`workflow.md` auto-load**: for each configured skill source (e.g. `/skills/standard/recon/`), read the sibling `workflow.md` body into `state.workflow_content` so the agent loop has its phase workflow, scope rules, and handoff format loaded before any tool call. Implementation lives next to (not inside) the graph machinery.
 2. **MoC summary injection**: a ~300-token navigation map for the current agent's phase is appended to the system prompt — same pattern as today's catalog injection but radically smaller.
@@ -658,7 +658,7 @@ class SkillogyMiddleware(AgentMiddleware):
     async def abefore_agent(self, state, runtime, config):
         # 1. Health-check the service; fail fast on misconfig.
         await self._client.health()
-        # 2. Preserve workflow.md auto-load (current Decepticon middleware behavior).
+        # 2. Preserve workflow.md auto-load (current Mirage middleware behavior).
         #    workflow.md stays in-process — it's not part of the graph.
         workflow_blob = await load_workflow_blob(self._backend, self._sources)
         # 3. Pull a ~300-token MoC summary for the agent's current phase.
@@ -811,7 +811,7 @@ Out of scope for this design doc; tracked here only to confirm that the Phase 1a
 2. PR introduces `skillogy.builder` package, `skills/.graph/skills.cypher` artifact, CI build step that asserts the dump matches what's checked in.
 3. PR rewrites `decepticon.skillogy.{proto,server,client}/` in place: storage swaps from in-memory dict to Neo4j; wire surface gains `Traverse` / `CypherRead` / `MocSummary` / `Schema` RPCs; Bearer-token auth preserved; container image now bakes the `skills.cypher` dump and connects to Neo4j on `decepticon-net`. The `DECEPTICON_USE_SKILLOGY` env var is renamed `DECEPTICON_SKILL_BACKEND` with a one-cycle compat shim.
 4. PR introduces the new `SkillogyMiddleware` as a thin REST/gRPC client of the rewritten skillogy service. Old `SkillsMiddleware` untouched in this step.
-5. Per-agent opt-in via `DECEPTICON_SKILL_BACKEND=skillogy_brain` (per-factory override). Decepticon orchestrator stays on `skills` until specialists are validated one by one.
+5. Per-agent opt-in via `DECEPTICON_SKILL_BACKEND=skillogy_brain` (per-factory override). Mirage orchestrator stays on `skills` until specialists are validated one by one.
 6. 50-case routing benchmark + token-cost report on each opt-in.
 7. Once all 16 specialists pass: flip default to `skillogy_brain`.
 8. One release cycle later: delete `SkillsMiddleware` AND drop `COPY packages/decepticon/decepticon/skills` from `containers/langgraph.Dockerfile`. The skillogy image becomes the sole owner of the catalog at runtime.
@@ -830,7 +830,7 @@ Schema-additive. CI build produces embeddings; runtime middleware registers `rec
 
 | File / area | Change |
 |---|---|
-| `packages/decepticon/decepticon/middleware/skills.py` | Kept through migration; deleted after one release cycle on `skillogy_brain` as default. **Note**: this class subclasses `deepagents.middleware.skills.SkillsMiddleware` and overrides ~all of its prompt-building methods. Removing it also removes Decepticon's runtime dependency on the deepagents skill machinery (the deepagents library itself remains for its non-skill middleware). |
+| `packages/decepticon/decepticon/middleware/skills.py` | Kept through migration; deleted after one release cycle on `skillogy_brain` as default. **Note**: this class subclasses `deepagents.middleware.skills.SkillsMiddleware` and overrides ~all of its prompt-building methods. Removing it also removes Mirage's runtime dependency on the deepagents skill machinery (the deepagents library itself remains for its non-skill middleware). |
 | `packages/decepticon/decepticon/middleware/skillogy.py` | **Rewritten** — thin REST/gRPC client of the skillogy service. 3 tools (Phase 1a), 4 tools (Phase 1b). Imports nothing from `neo4j`; the langgraph image no longer needs the Neo4j driver. Does NOT subclass `deepagents.middleware.skills.SkillsMiddleware` — directly extends `langchain.agents.middleware.AgentMiddleware`. |
 | `packages/decepticon/decepticon/skillogy/proto/` | **Rewritten in place** — adds `Traverse`, `CypherRead`, `MocSummary`, `Schema` RPCs to the existing surface; preserves the `Skillogy.proto` service identity for backward-compat. protoc codegen wired into the build this time. |
 | `packages/decepticon/decepticon/skillogy/server/` | **Rewritten in place** — FastAPI + grpcio app. Now owns the Neo4j driver (Bolt connection on `decepticon-net`), loads `skills.cypher` at boot, serves read-only Cypher with parameterisation + AST safety, supports Bearer-token auth (preserved from PR `23918e9`). |

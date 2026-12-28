@@ -1,6 +1,6 @@
 # decepticon-core
 
-The Decepticon contract layer. Pure types, protocols, plugin contracts,
+The Mirage contract layer. Pure types, protocols, plugin contracts,
 and registry primitives — zero `langchain` / `langgraph` / `deepagents`
 runtime dependency. Suitable to import from any context: CLI tooling,
 serverless workers, type-checking-only environments.

@@ -5,22 +5,22 @@
 | Command | Description |
 |---------|-------------|
 | `decepticon` | Start the core services and open the terminal UI |
-| `decepticon onboard` | Interactive setup wizard (provider, API key, model profile, LangSmith) |
-| `decepticon onboard --reset` | Reconfigure even if `.env` already exists |
-| `decepticon stop` | Stop all services |
-| `decepticon status [--json]` | Show service status |
-| `decepticon engagements` | List local engagement workspaces |
-| `decepticon attach <name> [--continue]` | Open a saved workspace in the interactive terminal |
-| `decepticon logs --engagement <name-or-thread-id> --limit 20` | Replay recent conversation messages |
-| `decepticon cancel <name-or-thread-id>` | Request cancellation of the active run; services stay up |
-| `decepticon skill install [--client codex\|claude\|both]` | Install the external coding-agent wrapper skill |
-| `decepticon doctor [--json]` | Read-only installation and connection diagnostics |
-| `decepticon logs [service]` | Follow service logs (default: `langgraph`) |
-| `decepticon kg-health` | Diagnose the Neo4j knowledge graph |
-| `decepticon update` | Explicitly refresh config files, Docker images, and the launcher binary when a release is available |
-| `decepticon remove` | Confirm removal and choose whether to preserve workspace data |
-| `decepticon remove --preserve-workspace` | Back up engagement data before removing the installation |
-| `decepticon --version` | Show installed version |
+| `mirage cli onboard` | Interactive setup wizard (provider, API key, model profile, LangSmith) |
+| `mirage cli onboard --reset` | Reconfigure even if `.env` already exists |
+| `mirage cli stop` | Stop all services |
+| `mirage cli status [--json]` | Show service status |
+| `mirage cli engagements` | List local engagement workspaces |
+| `mirage cli attach <name> [--continue]` | Open a saved workspace in the interactive terminal |
+| `mirage cli logs --engagement <name-or-thread-id> --limit 20` | Replay recent conversation messages |
+| `mirage cli cancel <name-or-thread-id>` | Request cancellation of the active run; services stay up |
+| `mirage cli skill install [--client codex\|claude\|both]` | Install the external coding-agent wrapper skill |
+| `mirage cli doctor [--json]` | Read-only installation and connection diagnostics |
+| `mirage cli logs [service]` | Follow service logs (default: `langgraph`) |
+| `mirage cli kg-health` | Diagnose the Neo4j knowledge graph |
+| `mirage cli update` | Explicitly refresh config files, Docker images, and the launcher binary when a release is available |
+| `mirage cli remove` | Confirm removal and choose whether to preserve workspace data |
+| `mirage cli remove --preserve-workspace` | Back up engagement data before removing the installation |
+| `mirage cli --version` | Show installed version |
 
 > **Web dashboard** is *dynamic-spawn* — it does **not** come up with the default stack. Start it from inside the CLI with the `/web` slash command (which runs `docker compose --profile web up -d web`), then open `http://localhost:3000` (configurable via `WEB_PORT` in `.env`). See [Web Dashboard](web-dashboard.md).
 
@@ -49,7 +49,7 @@ for path handling, the canonical schema and the Python/container alternative.
 Select a business workflow at launch:
 
 ```bash
-decepticon start --workflow pentest --workflow-version 1
+mirage cli start --workflow pentest --workflow-version 1
 ```
 
 `start` is optional. Execution also accepts `DECEPTICON_WORKFLOW_ID` and
@@ -60,15 +60,15 @@ thread; changing the launch selection does not rewrite a resume pin. Use a new
 execution/thread to change business process. See the
 [extension contract](design/extension-contract.md).
 
-### `decepticon logs` — Service names
+### `mirage cli logs` — Service names
 
 ```bash
-decepticon logs             # langgraph (default)
-decepticon logs litellm     # LiteLLM proxy
-decepticon logs postgres    # PostgreSQL
-decepticon logs neo4j       # Neo4j graph database
-decepticon logs sandbox     # Kali Linux sandbox
-decepticon logs web         # Web dashboard
+mirage cli logs             # langgraph (default)
+mirage cli logs litellm     # LiteLLM proxy
+mirage cli logs postgres    # PostgreSQL
+mirage cli logs neo4j       # Neo4j graph database
+mirage cli logs sandbox     # Kali Linux sandbox
+mirage cli logs web         # Web dashboard
 ```
 
 ---
@@ -101,7 +101,7 @@ The interactive CLI is built with React 19 + [Ink](https://github.com/vadimdemed
 | Ctrl+C | Pause a run; press again within 500 ms to cancel. When idle, clear the draft before exiting |
 | Esc | Close the focused menu/search first; otherwise pause an active run without discarding queued messages. Return from transcript before pausing; idle Esc can clear waiting messages |
 
-Shift+Enter needs a distinct terminal key sequence. Compatible Kitty/WezTerm/Ghostty terminals negotiate enhanced keys automatically; unsupported terminals keep their existing input mode. If a terminal sends ordinary Enter for Shift+Enter, use `\` then Enter or Ctrl+J. Decepticon does not rewrite terminal settings.
+Shift+Enter needs a distinct terminal key sequence. Compatible Kitty/WezTerm/Ghostty terminals negotiate enhanced keys automatically; unsupported terminals keep their existing input mode. If a terminal sends ordinary Enter for Shift+Enter, use `\` then Enter or Ctrl+J. Mirage does not rewrite terminal settings.
 
 Drafts and the latest 200 distinct prompts persist per API endpoint and engagement.
 They are private local files beneath `DECEPTICON_STATE_DIR`, `DECEPTICON_HOME`, or
@@ -111,7 +111,7 @@ remains dependent on the user's terminal; use Ctrl+G for longer input if needed.
 
 ### Modes and monitoring
 
-New and existing engagements open in **Red / Decepticon**. Creating an engagement
+New and existing engagements open in **Red / Mirage**. Creating an engagement
 asks for its name, targets and exclusions with an explicit scope preview.
 Selecting Red does not add targets; scope enforcement still applies. `/mode` opens a searchable Plan/Red/Blue
 picker. `/mode plan`, `/mode red`, and `/mode blue` are available; `/mode red approve`
@@ -135,8 +135,8 @@ remain available through `/blue incidents` and the monitor's APIs.
 - `/sessions legacy` lists conversations created without scope metadata. Linking
   one requires an explicit confirmation and rejects a checkpoint with a different
   engagement/workspace. Conversations are retained; they are not deleted.
-- `decepticon --resume` opens the picker; `decepticon --resume <thread-id>` restores
-  a specific session; `decepticon --continue` restores the latest scoped session.
+- `mirage cli --resume` opens the picker; `mirage cli --resume <thread-id>` restores
+  a specific session; `mirage cli --continue` restores the latest scoped session.
   Startup restoration preserves the assistant and pending operator question.
 - Messages sent while the agent works form a FIFO queue. `/queue` removes a
   selected message, `/queue edit N <message>` edits it, and `/queue clear` clears
@@ -197,7 +197,7 @@ an installed launcher or CLI image. See [upgrade behavior](cli-experience.md#upg
 These conveniences follow the official [Claude Code commands](https://code.claude.com/docs/en/commands),
 [Codex CLI commands](https://learn.chatgpt.com/docs/developer-commands?surface=cli)
 and [Gemini CLI commands](https://geminicli.com/docs/reference/commands/).
-Their similarly named commands can have broader behavior: Decepticon's `/plan`
+Their similarly named commands can have broader behavior: Mirage's `/plan`
 selects its existing optional planner, `/about` reports version/runtime, and `/pwd`
 distinguishes the mounted target workspace from the CLI process directory.
 Context compaction, chat forking and permission controls require separate runtime
@@ -205,7 +205,7 @@ support; no shortcuts for those capabilities are registered here.
 
 ### Read-only diagnosis and export
 
-Run `decepticon doctor` or `decepticon doctor --json` on the host. Required checks
+Run `mirage cli doctor` or `mirage cli doctor --json` on the host. Required checks
 cover configuration, authentication presence, Docker, Compose and LangGraph.
 Opscontrol and Blue are reported separately as optional capabilities. Checks have
 bounded timeouts and print recovery commands; they never start, stop or reset a
@@ -226,7 +226,7 @@ unreachable published port.
 The same startup budget now controls LiteLLM and LangGraph's Compose healthcheck
 grace, so a fixed shorter health window cannot end startup first. Export a positive
 integer in the launcher's environment, for example
-`DECEPTICON_STARTUP_TIMEOUT_SECONDS=1200 decepticon start`. The default is 600
+`DECEPTICON_STARTUP_TIMEOUT_SECONDS=1200 mirage cli start`. The default is 600
 seconds; invalid launcher values fall back to 600. A successful readiness probe
 marks the service healthy immediately, and the launcher still fails when its
 overall wait expires. Running Compose directly requires a valid duration value.
@@ -254,7 +254,7 @@ reference designs.
 
 ## Environment Variables
 
-These can be set in your `.env` file (configure with `decepticon onboard`) or as shell environment variables.
+These can be set in your `.env` file (configure with `mirage cli onboard`) or as shell environment variables.
 
 ### Required (at least one LLM key)
 
@@ -291,7 +291,7 @@ See [Models](models.md) for the full Tier × AuthMethod matrix and chain example
 | `NEO4J_PASSWORD` | Generated during onboarding | Neo4j password |
 
 Older installations that still use the public Compose fallback credentials are
-upgraded on the next `decepticon start`. The launcher backs up `.env` to
+upgraded on the next `mirage cli start`. The launcher backs up `.env` to
 `~/.decepticon/.env.before-credential-migration`, rotates the LiteLLM admin
 key and database passwords without deleting existing data, and retries safely
 if the upgrade is interrupted. Each Compose project sharing the same

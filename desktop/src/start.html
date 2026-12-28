@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'">
+<title>Mirage</title>
+<link rel="stylesheet" href="start.css">
+</head>
+<body>
+<main>
+  <img src="icon.png" alt="" width="64" height="64">
+  <h1>Mirage</h1>
+  <p id="message" role="status">Starting Mirage</p>
+  <div id="progress" aria-hidden="true"></div>
+  <p id="error" role="alert" hidden></p>
+  <div id="choices" hidden></div>
+  <button id="retry" type="button" hidden>Open the workspace</button>
+</main>
+<script src="start.js"></script>
+</body>
+</html>

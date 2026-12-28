@@ -3,7 +3,7 @@
 > Branch: `claude/decepticon-telemetry-research-5comvf` (2026-06-20).
 > Goal: give maintainers visibility into **what users ask the agents to do and
 > what the agents actually do**, without ever exfiltrating engagement-sensitive
-> content (targets, credentials, client data). Decepticon is a red-team test
+> content (targets, credentials, client data). Mirage is a red-team test
 > harness, so the privacy bar is higher than for a normal dev tool — prompts and
 > tool I/O routinely contain real target IPs, credentials, and client material
 > covered by NDA / Rules of Engagement.
@@ -27,7 +27,7 @@
 
 ## 1. Current state (what already exists)
 
-Decepticon already has the lower half of a telemetry stack — it is local and
+Mirage already has the lower half of a telemetry stack — it is local and
 deliberately content-free:
 
 | Layer | Location | Behavior |
@@ -146,7 +146,7 @@ After sanitization, with zero personal/client data:
 
 ## 6. Why not LangSmith as the collection channel?
 
-Decepticon is LangGraph+LangChain, so LangSmith auto-traces the full agent run
+Mirage is LangGraph+LangChain, so LangSmith auto-traces the full agent run
 with one env var (`LANGSMITH_TRACING=true`). Lowest *dev effort* — but wrong tool
 for *maintainer collection from OSS users*:
 
@@ -178,7 +178,7 @@ DECEPTICON_TELEMETRY_ENDPOINT=...         # users may self-route
 ```
 
 - Tiered consent (Tier A only / through B / later ③).
-- `decepticon telemetry status|off|preview` — **`preview` prints the exact
+- `mirage cli telemetry status|off|preview` — **`preview` prints the exact
   payload that would be sent** (transparency; cf. Go's transparent telemetry).
 - `TELEMETRY.md` documents every collected field, the redaction rules, and the
   endpoint.

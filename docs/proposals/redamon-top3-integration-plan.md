@@ -18,7 +18,7 @@ verification statement. File paths below were confirmed against the current `mai
 
 ## A. AI-surface discovery cluster (proposal items 1–4)
 
-**Why first:** closes Decepticon's single biggest categorical blind spot — the `llm-redteam` plugin
+**Why first:** closes Mirage's single biggest categorical blind spot — the `llm-redteam` plugin
 can attack Ollama/vLLM/LangChain/MLflow targets it currently cannot *find*. Pure-Python regex
 catalogs ported from `redamon/recon/helpers/ai_signal_catalog.py`; they drop into the existing
 `kg_ingest_*` fan-in in `packages/decepticon/decepticon/tools/research/tools.py`.
@@ -49,7 +49,7 @@ that gap is declared explicitly in the PR body per QUALITY_BAR §Wired-end-to-en
 **Why:** the biggest recon→exploit handoff gap for web. Turns a flat URL dump into vuln-class-tagged
 targets (`file_params`→LFI, `command_params`→RCE, `redirect_params`→SSRF) the chain planner can weight.
 Port **only** `redamon/recon/main_recon_modules/resource_enum/classification.py` — *not* Redamon's
-`ThreadPoolExecutor` scheduler (conflicts with Decepticon's bash-tmux/`task()` parallelism).
+`ThreadPoolExecutor` scheduler (conflicts with Mirage's bash-tmux/`task()` parallelism).
 
 | PR | Concern | Files (≈) | Tier | Gated? |
 |----|---------|-----------|------|--------|

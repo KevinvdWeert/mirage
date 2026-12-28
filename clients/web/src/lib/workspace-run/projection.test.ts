@@ -74,6 +74,12 @@ test("unfinished work is stopped once the run has ended", () => {
 
 test("live text becomes the final message instead of appearing twice", () => {
   const projection = createProjection({ values: { messages: [human("h1", "go")] } }, 0);
+  const announce = (id: string, checkpoint: string) =>
+    applyEvent(projection, { event: "messages/metadata", data: { [id]: { metadata: { langgraph_checkpoint_ns: checkpoint } } } });
+  announce("s1", "tools:1|model:2");
+  applyEvent(projection, { id: "9-0", event: "messages/partial", data: [{ id: "s1", type: "AIMessageChunk", content: "specialist report" }] });
+  assert.equal(projectItems(projection, true).length, 1);
+  announce("a1", "model:1");
   applyEvent(projection, { id: "10-0", event: "messages/partial", data: [{ id: "a1", type: "AIMessageChunk", content: "Hel" }] });
   assert.deepEqual(projectItems(projection, true).at(-1), { kind: "agent", id: "a1", text: "Hel", streaming: true });
   applyEvent(projection, { id: "11-0", event: "messages/partial|tools:1", data: [{ id: "x", type: "ai", content: "specialist text" }] });
@@ -125,6 +131,7 @@ test("tool output loses the wrapper meant for the model but keeps a failing exit
   assert.equal(unwrapOutput(wrap("total 8\n[cwd: /workspace]\n[DCPTN_COMPLETE exit=0]")), "total 8");
   assert.equal(unwrapOutput(wrap("nope\n[cwd: /workspace]\n[DCPTN_COMPLETE exit=2]")), "nope\n[exit 2]");
   assert.equal(unwrapOutput(wrap("[ERROR] busy\n[DCPTN_STATUS incomplete]")), "[ERROR] busy");
+  assert.equal(unwrapOutput("<untrusted_tool_output>\n[]\n</untrusted_tool_output>"), "[]");
   assert.equal(unwrapOutput("plain [cwd: x] text"), "plain [cwd: x] text");
   assert.equal(unwrapOutput(wrap("[cwd: /workspace]\n[DCPTN_COMPLETE exit=0]")), "");
 });

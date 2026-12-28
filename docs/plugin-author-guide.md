@@ -3,11 +3,11 @@
 For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 
-Audience: someone shipping a `pip install`-able Decepticon plugin —
+Audience: someone shipping a `pip install`-able Mirage plugin —
 custom tools, middleware, agents, callbacks, skills, or prompt
 fragments.
 
-The Decepticon framework is built around an extensible contract layer
+The Mirage framework is built around an extensible contract layer
 (`decepticon-core`) and an opinionated runtime (`decepticon`). Plugin
 authors interact only with the SDK package (`decepticon-sdk`), which
 re-exports the contract layer and ships scaffolding + test fakes.

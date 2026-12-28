@@ -9,7 +9,7 @@ The already-deprecated Electron shell in `clients/desktop/` is removed with its
 two npm scripts, workspace lock entries, Electron dependencies, CI path filter,
 three-OS test matrix, and aggregator dependency. The installed Go launcher's
 host Desktop integration contracts are a separate consumer surface and remain.
-Use `decepticon start` for the terminal and `/web` for the optional dashboard.
+Use `mirage cli start` for the terminal and `/web` for the optional dashboard.
 No retained source imports the retired Electron package.
 
 The root `decepticon_tbench_agent.py` shim is removed. Make and the full-run

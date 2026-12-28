@@ -33,7 +33,7 @@
 
 ## TL;DR
 
-Skillogy replaces Decepticon's flat, text-matching skill catalog with a **typed Neo4j knowledge graph** built at CI time and exposed to agents through five MCP-style tools. Skills, MITRE techniques, asset types, capabilities, agents, and Map-of-Concepts (MoC) categories become first-class graph nodes connected by typed edges. The LLM remains in autonomous control — it just calls a smarter set of tools.
+Skillogy replaces Mirage's flat, text-matching skill catalog with a **typed Neo4j knowledge graph** built at CI time and exposed to agents through five MCP-style tools. Skills, MITRE techniques, asset types, capabilities, agents, and Map-of-Concepts (MoC) categories become first-class graph nodes connected by typed edges. The LLM remains in autonomous control — it just calls a smarter set of tools.
 
 Skill source files (`SKILL.md`) are unchanged. They continue to be the ground truth and trust boundary; the graph is a **discovery layer** that points to them.
 
@@ -173,7 +173,7 @@ RoE seed ──────────────┤                    └ ma
                        └─────────────────────────────────────────┘
 ```
 
-Decepticon already runs Neo4j on `sandbox-net` for the attack graph (see [docs/knowledge-graph.md](../knowledge-graph.md) and [docs/design/attack-graph-schema.md](attack-graph-schema.md)). The skill graph adds new node labels in the same database and adds a small number of bridge edges between the two.
+Mirage already runs Neo4j on `sandbox-net` for the attack graph (see [docs/knowledge-graph.md](../knowledge-graph.md) and [docs/design/attack-graph-schema.md](attack-graph-schema.md)). The skill graph adds new node labels in the same database and adds a small number of bridge edges between the two.
 
 ---
 
@@ -192,7 +192,7 @@ Decepticon already runs Neo4j on `sandbox-net` for the attack graph (see [docs/k
 | `:Tool` | External tool referenced by a skill | `name` (e.g. `nmap`, `sqlmap`), `category`, `os[]` | frontmatter `allowed-tools` |
 | `:Phase` | Kill-chain phase | `name` (e.g. `reconnaissance`), `kill_chain_order`, `mitre_tactic`, `kind` (`offensive` / `meta`) | seed |
 | `:MoC` | Map-of-Concepts category for navigation / disclosure | `name` (e.g. `web-exploitation`), `description`, `parent_phase` | seed + computed |
-| `:Agent` | Decepticon specialist agent | `name` (e.g. `soundwave`, `recon`), `role`, `description`, `code_path` | seed |
+| `:Agent` | Mirage specialist agent | `name` (e.g. `soundwave`, `recon`), `role`, `description`, `code_path` | seed |
 | `:RoEConstraint` | Explicit Rules-of-Engagement constraint | `name` (e.g. `no-data-exfil`), `description` | seed |
 
 ### 4.2 Edge types
@@ -242,7 +242,7 @@ All inferred edges carry: `confidence` (0–1), `provenance`, `justification` (t
 ATT&CK v19 (April 2026) is the largest structural change in years and **must be handled correctly** by the STIX importer:
 
 1. **Defense Evasion split** — `TA0005` was renamed to **"Stealth"** (same STIX ID, new meaning). A new tactic `TA0112` "Defense Impairment" was introduced. STIX consumers that only look at IDs will silently mis-interpret skill mappings.
-2. **New AI-adversary techniques** (relevant to Decepticon itself, since Decepticon *is* an AI attacker):
+2. **New AI-adversary techniques** (relevant to Mirage itself, since Mirage *is* an AI attacker):
    - `T1682` — Query Public AI Services
    - `T1683` / `T1683.001` (Written Content) / `T1683.002` (A/V Content) — Generate Content
    - `T1588.007` — Obtain Capabilities: Artificial Intelligence
@@ -252,7 +252,7 @@ Mapping policy:
 - All MITRE IDs in `metadata.mitre_attack` MUST be `T\d{4}(\.\d{3})?` — never `TA0xxx`.
 - `:Skill {kind: 'offensive'}` MUST have `≥ 1` `IMPLEMENTS` edge after build (validator rule).
 - `:Skill {kind: 'reporting' | 'analytic'}` is exempt from MITRE mapping.
-- The framework itself (`:Agent {name: 'decepticon'}`) `OBTAINS` `:Capability {name: 'ai-provider-access', mitre: 'T1588.007'}` — captures the fact that Decepticon acquires AI capability as attack infrastructure.
+- The framework itself (`:Agent {name: 'decepticon'}`) `OBTAINS` `:Capability {name: 'ai-provider-access', mitre: 'T1588.007'}` — captures the fact that Mirage acquires AI capability as attack infrastructure.
 - Soundwave (`:Agent {name: 'soundwave'}`) `IMPLEMENTS` `:SubTechnique {id: 'T1683.001'}` — captures AI-generated planning artifacts authorizing social engineering.
 
 The STIX importer pins the bundle version explicitly:
@@ -429,9 +429,9 @@ packages/decepticon/decepticon/graph_builder/
 CLI:
 
 ```bash
-decepticon graph-build              # full build
-decepticon graph-build --validate   # validate without writing
-decepticon graph-build --diff       # show diff vs checked-in dump
+mirage cli graph-build              # full build
+mirage cli graph-build --validate   # validate without writing
+mirage cli graph-build --diff       # show diff vs checked-in dump
 ```
 
 ### 7.2 The 12 stages

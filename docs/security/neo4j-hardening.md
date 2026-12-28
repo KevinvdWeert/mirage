@@ -5,7 +5,7 @@
 
 ## TL;DR
 
-The Decepticon `neo4j` container hosts the engagement knowledge graph
+The Mirage `neo4j` container hosts the engagement knowledge graph
 and is **dual-homed across `sandbox-net` and `decepticon-net`** so the
 orchestrator on the management plane can read findings written by
 agents from inside the sandbox. That bridge is by design - but it also
@@ -194,7 +194,7 @@ sandbox lifecycle (`docs/security/sandbox-isolation.md`).
 
 ## Verifying the hardening
 
-Run inside the running stack (`make dev` or `decepticon`):
+Run inside the running stack (`make dev` or `mirage cli`):
 
 ```bash
 # Should succeed - allowlisted procedure

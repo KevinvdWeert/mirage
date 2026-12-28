@@ -7,7 +7,7 @@
 
 ## Context
 
-Decepticon receives contributions from human maintainers, write-access
+Mirage receives contributions from human maintainers, write-access
 collaborators, external forked-PR contributors, and a growing volume of
 AI-assisted PRs. With one full-time owner today (`@PurpleCHOIms`),
 manually reviewing every PR is not viable, and "every PR self-merges on

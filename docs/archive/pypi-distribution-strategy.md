@@ -8,7 +8,7 @@
 
 ## TL;DR
 
-A downstream product is **not a fork** of Decepticon — it is a
+A downstream product is **not a fork** of Mirage — it is a
 downstream Python package that depends on the OSS `decepticon` core and
 extends it through entry-point plugin groups (`decepticon.bundles`,
 `decepticon.subagents`, `decepticon.skills`, …). Today that downstream

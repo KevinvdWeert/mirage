@@ -1,6 +1,6 @@
 # decepticon-sdk
 
-The Decepticon plugin author entrypoint. Re-exports the `decepticon-core`
+The Mirage plugin author entrypoint. Re-exports the `decepticon-core`
 contracts, ships pytest fixtures, and provides a scaffolding CLI for
 creating new plugin packages.
 

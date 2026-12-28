@@ -48,16 +48,16 @@ OSS install targets and what we test against:
 | **Windows amd64** (Windows 10/11, native) | `windows/amd64` | Native. Install via `irm https://decepticon.red/install.ps1 \| iex` in PowerShell. Requires Docker Desktop. |
 | **Windows arm64** (Surface Pro X, ARM laptops) | `windows/arm64` | Native. Same PowerShell installer. |
 
-Native Windows is supported alongside WSL2 — choose whichever fits your toolchain. The Go launcher detects the OS during `decepticon onboard` and adapts its remediation hints (Docker Desktop install URL, daemon-not-running fix, missing Compose v2).
+Native Windows is supported alongside WSL2 — choose whichever fits your toolchain. The Go launcher detects the OS during `mirage cli onboard` and adapts its remediation hints (Docker Desktop install URL, daemon-not-running fix, missing Compose v2).
 
 ### WSL2 notes
 
-Decepticon runs end-to-end on WSL2 with two valid Docker setups:
+Mirage runs end-to-end on WSL2 with two valid Docker setups:
 
 1. **Docker Desktop with WSL2 backend** (the common path) — Docker Desktop registers `host.docker.internal` automatically.
-2. **Native Docker inside the WSL distro** (no Docker Desktop) — Decepticon's `docker-compose.yml` adds the `host.docker.internal:host-gateway` mapping itself, so containers reach the host either way.
+2. **Native Docker inside the WSL distro** (no Docker Desktop) — Mirage's `docker-compose.yml` adds the `host.docker.internal:host-gateway` mapping itself, so containers reach the host either way.
 
-The default `OLLAMA_API_BASE=http://host.docker.internal:11434` is the right value in **all** environments — including the case where Ollama runs *inside* the same WSL distro as Decepticon. From inside a container, `localhost` is the container itself, so it can never reach Ollama on the host. Use `host.docker.internal`.
+The default `OLLAMA_API_BASE=http://host.docker.internal:11434` is the right value in **all** environments — including the case where Ollama runs *inside* the same WSL distro as Mirage. From inside a container, `localhost` is the container itself, so it can never reach Ollama on the host. Use `host.docker.internal`.
 
 Ollama must additionally listen on all interfaces — the default `127.0.0.1` binding is invisible to containers. Launch it with:
 
@@ -66,14 +66,14 @@ OLLAMA_HOST=0.0.0.0:11434 ollama serve
 ```
 
 Other WSL caveats:
-- Install Decepticon under your WSL home (`~/.decepticon`), not on a Windows-mounted drive (`/mnt/c/...`) — bind-mounted I/O across the boundary is much slower.
+- Install Mirage under your WSL home (`~/.decepticon`), not on a Windows-mounted drive (`/mnt/c/...`) — bind-mounted I/O across the boundary is much slower.
 - WSL2 mirrored networking (Windows 11 22H2+) collapses the *Windows host ↔ WSL distro* split, but Docker bridge networks remain isolated. The `host.docker.internal` requirement still applies.
 
 #### WSL2 + Ollama troubleshooting flowchart
 
 If `OLLAMA_API_BASE=http://host.docker.internal:11434` is failing
 from the litellm container on WSL2, work through these checks in
-order. The `[decepticon ollama]` log lines in `decepticon logs
+order. The `[decepticon ollama]` log lines in `mirage cli logs
 litellm` will identify which class of failure you're hitting; this
 section names each class and its fix.
 
@@ -182,23 +182,28 @@ emits WSL2-specific guidance for every error class.
 
 ## Installation
 
-### One-Line Install
+### Install the backend and the app
 
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://decepticon.red/install | VERSION=2.2.2 bash   # the agent backend
+git clone https://github.com/KevinvdWeert/mirage.git
+cd mirage
+make install-desktop
 ```
 
-This downloads the `decepticon` CLI binary for your platform and places it in your PATH.
+The first line places the backend launcher in your PATH. The last one installs the Mirage app and the `mirage`
+command; `mirage cli` passes everything after it to the launcher. The app needs Linux and Node.js 22 or newer.
+The notes for other systems in this guide apply to the backend and its terminal client.
 
 ### Using Podman instead of Docker
 
-Decepticon detects Podman 4.4+ automatically. The launcher prefers Docker when both are available; set `DECEPTICON_CONTAINER_RUNTIME=podman` to force Podman:
+Mirage detects Podman 4.4+ automatically. The launcher prefers Docker when both are available; set `DECEPTICON_CONTAINER_RUNTIME=podman` to force Podman:
 
 ```bash
 # Linux (rootless Podman, recommended)
 systemctl --user enable --now podman.socket          # enable the API socket
 export DECEPTICON_CONTAINER_RUNTIME=podman           # force Podman selection
-decepticon start                                      # launcher detects + uses podman compose
+mirage cli start                                      # launcher detects + uses podman compose
 ```
 
 What the launcher handles for you:
@@ -214,7 +219,7 @@ Rootless Podman caveats:
 
 ```bash
 export DECEPTICON_CONTAINER_RUNTIME=nerdctl
-decepticon start
+mirage cli start
 ```
 
 Requires nerdctl ≥ 0.16 (built-in compose) and a running containerd (`containerd` or `Rancher Desktop` with the containerd engine).
@@ -229,29 +234,29 @@ launcher and every service image come from the current checkout (tag
 real `~/.decepticon` is untouched.
 
 ```bash
-git clone https://github.com/BitterSecurity/Decepticon.git
-cd Decepticon
+git clone https://github.com/KevinvdWeert/mirage.git
+cd mirage
 make dogfood
 ```
 
 ### Verify Installation
 
 ```bash
-decepticon version
+mirage cli version
 ```
 
 ---
 
 ## Authentication Methods
 
-Decepticon supports three authentication modes. Choose one during `decepticon onboard`.
+Mirage supports three authentication modes. Choose one during `mirage cli onboard`.
 
 ### API Keys
 
 Standard pay-per-token access through provider APIs. Set the appropriate environment variable for your provider.
 
 ```bash
-decepticon onboard
+mirage cli onboard
 # Select: API Key
 # Select: Your provider
 # Enter: Your API key
@@ -346,13 +351,13 @@ default fallback chain; pick a specific route at runtime with `/model`
 
 ### Local LLM (Ollama)
 
-Run Decepticon offline against a local Ollama server — no cloud API
+Run Mirage offline against a local Ollama server — no cloud API
 billing, no key.
 
 **Setup:**
 
 1. Install Ollama on your host: <https://ollama.com/download>.
-2. Pull a tool-capable model — Decepticon agents always call tools, so
+2. Pull a tool-capable model — Mirage agents always call tools, so
    the chosen model **must** advertise the `tools` capability. Known
    working families: Qwen3-Coder, Llama 3.3, DeepSeek-R1, Mistral
    Small 3, Hermes-3:
@@ -360,7 +365,7 @@ billing, no key.
    ollama pull qwen3-coder:30b
    ollama show qwen3-coder:30b   # capabilities should include "tools"
    ```
-3. Start the Ollama server bound to all interfaces so the Decepticon
+3. Start the Ollama server bound to all interfaces so the Mirage
    container can reach it (the default `127.0.0.1` binding only accepts
    host-side connections):
    ```bash
@@ -368,7 +373,7 @@ billing, no key.
    ```
    On systems where Ollama runs as a service (e.g. systemd), set
    `Environment=OLLAMA_HOST=0.0.0.0:11434` in the unit and restart it.
-4. Run `decepticon onboard` and pick **"Local LLM (Ollama)"**. The
+4. Run `mirage cli onboard` and pick **"Local LLM (Ollama)"**. The
    wizard prompts for:
    - `OLLAMA_API_BASE` — leave the default `http://host.docker.internal:11434`.
      This works on macOS, Linux, and WSL2 (with or without Docker
@@ -379,17 +384,17 @@ billing, no key.
    - `OLLAMA_MODEL` — the wizard probes your running Ollama at the
      default URL, lists every pulled model whose `/api/show`
      capabilities include `tools`, and presents that filtered list as
-     the only valid choice. You cannot type a tag manually: Decepticon
+     the only valid choice. You cannot type a tag manually: Mirage
      agents always emit tool calls, so a non-tool-capable model would
      break on the first request. If the wizard finds nothing
      tool-capable (or cannot reach Ollama), it refuses to write `.env`
      and prints the exact remediation steps.
-5. Run `decepticon`. A second probe inside the litellm container
+5. Run `mirage cli`. A second probe inside the litellm container
    re-verifies reachability and tool-capability after the stack starts
    — the in-wizard host probe can't tell whether Ollama is bound to
    `0.0.0.0` (visible to the container) versus `127.0.0.1` only
    (invisible). Either probe failing prints a clear diagnostic in
-   `decepticon logs litellm`.
+   `mirage cli logs litellm`.
 
 **How it works:**
 
@@ -397,7 +402,7 @@ billing, no key.
   startup (`config/litellm_dynamic_config.py`). No yaml edit needed.
 - `ollama_chat/` (not `ollama/`) routes to Ollama's `/api/chat`
   endpoint — the only one that supports tool/function calling, which
-  every Decepticon agent depends on.
+  every Mirage agent depends on.
 - The `ollama_local` AuthMethod collapses HIGH/MID/LOW tiers to the
   same model — local hardware can't usually run three different models
   in parallel. Mix with cloud providers if you want tier degradation:
@@ -450,10 +455,10 @@ cat ~/.claude/.credentials.json
 # Should contain claudeAiOauth.accessToken starting with sk-ant-oat01-
 ```
 
-3. Configure Decepticon to use OAuth:
+3. Configure Mirage to use OAuth:
 
 ```bash
-decepticon onboard
+mirage cli onboard
 # Select: Claude Sub
 # Select: Claude Code
 # Select: Profile (eco/max/test)
@@ -470,7 +475,7 @@ DECEPTICON_MODEL_PROFILE=eco
 4. Launch:
 
 ```bash
-decepticon
+mirage cli
 ```
 
 **How it works:**
@@ -510,10 +515,10 @@ Use your ChatGPT Pro, Plus, or Team subscription instead of OpenAI API billing.
 
 **Setup:**
 
-1. Configure Decepticon:
+1. Configure Mirage:
 
 ```bash
-decepticon onboard
+mirage cli onboard
 # Select: ChatGPT
 # Select: Profile (eco/max/test)
 ```
@@ -527,14 +532,14 @@ DECEPTICON_AUTH_CHATGPT=true
 2. Launch:
 
 ```bash
-decepticon
+mirage cli
 ```
 
 **How it works:**
 
-- Decepticon exposes ChatGPT subscription models as `auth/gpt-5.5`
+- Mirage exposes ChatGPT subscription models as `auth/gpt-5.5`
   and `auth/gpt-5.4`.
-- LiteLLM dynamic config maps those aliases through Decepticon's custom
+- LiteLLM dynamic config maps those aliases through Mirage's custom
   `auth/` handler (`codex_chatgpt_handler`) only when
   `DECEPTICON_AUTH_CHATGPT=true`.
 - `docker-compose.yml` mounts the host's Codex CLI credential file
@@ -685,7 +690,7 @@ and provider-side access. The catalog omits SaaS tenant and admin aliases.
 The existing tier defaults stay in place; select a current route with
 `/model <model-id>` or `DECEPTICON_MODEL_<ROLE>`.
 
-Set `DECEPTICON_MODEL` or `DECEPTICON_LITELLM_MODELS` and Decepticon auto-generates the LiteLLM route at container startup:
+Set `DECEPTICON_MODEL` or `DECEPTICON_LITELLM_MODELS` and Mirage auto-generates the LiteLLM route at container startup:
 
 ```bash
 DECEPTICON_MODEL_PROFILE=custom
@@ -754,24 +759,24 @@ See [Web Dashboard](web-dashboard.md) for the full feature reference.
 ### Core Commands
 
 ```bash
-decepticon                  # Launch the core stack + interactive CLI
-decepticon onboard          # Setup wizard (auth, provider, profile)
-decepticon onboard --reset  # Re-run setup from scratch
-decepticon stop             # Stop all services, keep data
-decepticon status           # Show running services
-decepticon logs [service]   # Follow service logs
-decepticon update           # Explicitly refresh config/images and upgrade when available
-decepticon remove           # Uninstall Decepticon completely
-decepticon --version        # Show installed version
+mirage cli                  # Launch the core stack + interactive CLI
+mirage cli onboard          # Setup wizard (auth, provider, profile)
+mirage cli onboard --reset  # Re-run setup from scratch
+mirage cli stop             # Stop all services, keep data
+mirage cli status           # Show running services
+mirage cli logs [service]   # Follow service logs
+mirage cli update           # Explicitly refresh config/images and upgrade when available
+mirage cli remove           # Uninstall Mirage completely
+mirage cli --version        # Show installed version
 ```
 
 ### Service Management
 
 ```bash
-decepticon logs litellm     # LiteLLM proxy logs
-decepticon logs langgraph   # LangGraph agent logs
-decepticon logs neo4j       # Knowledge graph logs
-decepticon kg-health        # Neo4j connection diagnostics
+mirage cli logs litellm     # LiteLLM proxy logs
+mirage cli logs langgraph   # LangGraph agent logs
+mirage cli logs neo4j       # Knowledge graph logs
+mirage cli kg-health        # Neo4j connection diagnostics
 ```
 
 See [CLI Reference](cli-reference.md) for the complete command list.
@@ -785,25 +790,22 @@ Complete walkthrough from zero to a running autonomous engagement, covering ever
 ### Step 1: Install the CLI
 
 ```bash
-# One-line install (Linux/macOS)
-curl -fsSL https://decepticon.red/install | bash
-
-# Or from source
-git clone https://github.com/BitterSecurity/Decepticon.git
-cd Decepticon
-make install
+curl -fsSL https://decepticon.red/install | VERSION=2.2.2 bash   # the agent backend
+git clone https://github.com/KevinvdWeert/mirage.git
+cd mirage
+make install-desktop
 ```
 
 Verify:
 
 ```bash
-decepticon version
+mirage cli version
 ```
 
 ### Step 2: Run the Setup Wizard
 
 ```bash
-decepticon onboard
+mirage cli onboard
 ```
 
 The wizard walks through 6 screens:
@@ -817,12 +819,12 @@ The wizard walks through 6 screens:
 | 5 | Profile | `eco` (balanced), `max` (performance), `test` (dev), `custom` (any model) |
 | 6 | Observability | Optional LangSmith tracing |
 
-Configuration saves to `~/.decepticon/.env`. Re-run anytime with `decepticon onboard --reset`.
+Configuration saves to `~/.decepticon/.env`. Re-run anytime with `mirage cli onboard --reset`.
 
 ### Step 3: Launch the Platform
 
 ```bash
-decepticon
+mirage cli
 ```
 
 This single command:
@@ -854,7 +856,7 @@ Once running, you have:
 **Option A — Terminal CLI:**
 
 ```bash
-# Decepticon shows the engagement picker after launch
+# Mirage shows the engagement picker after launch
 # Select "New engagement", enter its name, targets and exclusions
 # Review normalized scope and any selected discovery additions
 # Creation writes machine scope and opens Red; no separate approval command
@@ -885,10 +887,10 @@ requires none of these seven optional documents. See the
 ### Step 7: Autonomous Execution
 
 After operator approval of the current RoE and explicit Red selection,
-Decepticon can build the OPPLAN and begin execution:
+Mirage can build the OPPLAN and begin execution:
 
 ```
-Decepticon (Orchestrator)
+Mirage (Orchestrator)
 ├── Reads OPPLAN objectives
 ├── Dispatches to specialist agents:
 │   ├── Recon → port scan, service enum, OSINT
@@ -928,10 +930,10 @@ ls ~/.decepticon/workspace/<engagement>/findings/
 ls ~/.decepticon/workspace/<engagement>/plan/
 
 # Export knowledge graph
-decepticon logs neo4j
+mirage cli logs neo4j
 
 # Stop services (preserves data)
-decepticon stop
+mirage cli stop
 
 # Full reset (removes all data)
 cd ~/.decepticon && docker compose down -v
@@ -942,32 +944,32 @@ cd ~/.decepticon && docker compose down -v
 **Resume a previous engagement:**
 
 ```bash
-decepticon           # Shows engagement picker → select existing
+mirage cli           # Shows engagement picker → select existing
 # Or from CLI: /resume → select from session list
 ```
 
 **Switch model provider mid-session:**
 
 ```bash
-decepticon stop
+mirage cli stop
 # Edit ~/.decepticon/.env → change DECEPTICON_AUTH_PRIORITY, DECEPTICON_AUTH_* toggles, or API keys
-decepticon
+mirage cli
 ```
 
 **Check service health:**
 
 ```bash
-decepticon status       # Container status (docker compose ps)
-decepticon kg-health    # Knowledge graph diagnostics (LangGraph + Neo4j connection)
+mirage cli status       # Container status (docker compose ps)
+mirage cli kg-health    # Knowledge graph diagnostics (LangGraph + Neo4j connection)
 ```
 
 **View logs for specific service:**
 
 ```bash
-decepticon logs              # LangGraph (default)
-decepticon logs litellm      # LLM proxy
-decepticon logs neo4j        # Knowledge graph
-decepticon logs web          # Web dashboard
+mirage cli logs              # LangGraph (default)
+mirage cli logs litellm      # LLM proxy
+mirage cli logs neo4j        # Knowledge graph
+mirage cli logs web          # Web dashboard
 ```
 
 ---
@@ -1038,7 +1040,7 @@ cat ~/.claude/.credentials.json | python3 -c "import sys,json; d=json.load(sys.s
 
 **ChatGPT OAuth: missing or expired auth**
 
-The Decepticon `auth/` ChatGPT handler reads the Codex CLI credential
+The Mirage `auth/` ChatGPT handler reads the Codex CLI credential
 store at `~/.codex/auth.json`. If the file is missing or the refresh
 token is rejected, run `codex login` on the host and retry. The handler
 picks up the refreshed file automatically (no container restart needed).
@@ -1065,7 +1067,7 @@ Every container image is published multi-arch (linux/amd64 + linux/arm64), so th
 **Solution:** pull the latest config files:
 
 ```bash
-decepticon update
+mirage cli update
 ```
 
 If your host arch is *not* amd64 or arm64 (rare — armv7, ppc64le, ...), the manifest list won't match. Force the amd64 fallback by adding `platform: linux/amd64` under the `sandbox:` and `c2-sliver:` services in `~/.decepticon/docker-compose.yml` and enable "Use Rosetta for x86_64/amd64 emulation" in Docker Desktop settings (or QEMU on Linux).
@@ -1073,8 +1075,8 @@ If your host arch is *not* amd64 or arm64 (rare — armv7, ppc64le, ...), the ma
 **Services won't start:**
 
 ```bash
-decepticon status          # Which services are down?
-decepticon logs litellm    # Check LiteLLM for config errors
+mirage cli status          # Which services are down?
+mirage cli logs litellm    # Check LiteLLM for config errors
 docker compose ps          # Raw container status
 ```
 
@@ -1088,14 +1090,14 @@ docker compose exec litellm curl -s https://api.anthropic.com/v1/messages -I
 **Neo4j connection refused:**
 
 ```bash
-decepticon kg-health
+mirage cli kg-health
 ```
 
 ### Reset Everything
 
 ```bash
-decepticon stop
+mirage cli stop
 cd ~/.decepticon && docker compose down -v   # Remove all volumes
-decepticon onboard --reset                    # Re-run setup
-decepticon                                    # Fresh start
+mirage cli onboard --reset                    # Re-run setup
+mirage cli                                    # Fresh start
 ```

@@ -17,8 +17,8 @@ Contributions are welcome — whether you're a security researcher, AI engineer,
 **Prerequisites**: Docker, Docker Compose v2, and [uv](https://docs.astral.sh/uv/) (for Python tooling locally).
 
 ```bash
-git clone https://github.com/BitterSecurity/Decepticon.git
-cd Decepticon
+git clone https://github.com/KevinvdWeert/mirage.git
+cd mirage
 
 # Copy and configure environment
 cp .env.example .env
@@ -98,7 +98,7 @@ Minimum Python version: **3.13**
 
 ### Activating plugin bundles
 
-Decepticon defaults to the lean `standard` bundle. To activate additional
+Mirage defaults to the lean `standard` bundle. To activate additional
 bundles (e.g. the `plugins` bundle that ships `vulnresearch`), use the
 4-tier hierarchy (highest precedence wins):
 

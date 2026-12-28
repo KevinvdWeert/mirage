@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { notify } from "@/lib/notify";
 import type { ConversationUpdate, ConversationView, Item, RunMode, WorkspaceStatus } from "@/lib/workspace-run/types";
 
 const POLL_MS = 5000;
@@ -46,7 +47,9 @@ export function useWorkspace(engagementId: string, conversationId: string | null
     const events = new EventSource(`${base}/conversations/${id}/stream`);
     source.current = events;
     const items = new Map<string, Item>();
+    let watched = false;
     events.addEventListener("update", (event) => {
+      watched = true;
       const update = JSON.parse(event.data) as ConversationUpdate;
       for (const item of update.items) items.set(item.id, item);
       const ordered = update.order.flatMap((key) => items.get(key) ?? []);
@@ -61,6 +64,11 @@ export function useWorkspace(engagementId: string, conversationId: string | null
       setLoaded({ id, view });
       void refresh();
       if (view.running) follow(id);
+      else if (watched) {
+        const last = view.items.at(-1);
+        if (view.question) notify("The agent has a question", view.question.question);
+        else notify("The run has stopped", last?.kind === "agent" ? last.text : "Open Mirage to continue.");
+      }
     });
   }, [base, refresh]);
 

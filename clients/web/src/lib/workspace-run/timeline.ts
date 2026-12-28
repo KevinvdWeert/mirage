@@ -53,7 +53,7 @@ function humanize(name: string): string {
 }
 
 export function agentName(id: string): string {
-  return humanize(id) || "Specialist";
+  return id === "decepticon" ? "Mirage" : humanize(id) || "Specialist";
 }
 
 export function describeTool(step: ToolStep, objectives: Objective[] = []): { verb: string; detail: string } {

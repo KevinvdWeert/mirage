@@ -3,7 +3,7 @@
 > Branch: `feat/web-search-engine` (worktree). Supersedes #605 (ADR-0010) and
 > #650 (`web_search`) — both rewritten from scratch per maintainer decision
 > (2026-06-15). Precisely references `fivetaku/insane-search` for the engine,
-> but **inverts its governance** to fit Decepticon's RoE / network-isolation
+> but **inverts its governance** to fit Mirage's RoE / network-isolation
 > invariants.
 
 ## 0. Decisions locked
@@ -31,12 +31,12 @@ Transferable, already site-agnostic — port with attribution:
 - **Capability-matched executor** (`executor.py`): which browser tier for which
   WAF capability tag.
 - **No-Site-Name bias linter** (`bias_check.py`): CI gate forbidding hardcoded
-  site domains/brands/selectors in the engine. Maps 1:1 to Decepticon's
+  site domains/brands/selectors in the engine. Maps 1:1 to Mirage's
   generic-skill scoping rule.
 
-## 2. What we invert (Decepticon governance)
+## 2. What we invert (Mirage governance)
 
-| insane-search | Decepticon |
+| insane-search | Mirage |
 |---|---|
 | anti-allowlist "try everything" | every hop gated by `evaluate_target`, **fail-closed** |
 | in-process browser/curl | **runs inside the sandbox** (sandbox-net) |

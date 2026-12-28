@@ -248,5 +248,5 @@ docker inspect decepticon-sandbox --format '{{.HostConfig.PidsLimit}}'
 - [gVisor](https://gvisor.dev/)
 - [`docs/security/neo4j-hardening.md`](./neo4j-hardening.md) - the
   paired control for the management-plane bridge.
-- [`docs/security/decepticon-threat-model.md`](./decepticon-threat-model.md) -
+- [`docs/security/mirage-threat-model.md`](./mirage-threat-model.md) -
   STRIDE walk that ranks per-engagement isolation as the #2 follow-up.

@@ -1,6 +1,6 @@
 # decepticon-example-callback
 
-A Decepticon plugin (callback) scaffolded by ``decepticon-sdk plugin new``.
+A Mirage plugin (callback) scaffolded by ``decepticon-sdk plugin new``.
 
 ## Build + install
 

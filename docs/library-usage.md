@@ -1,15 +1,15 @@
-# Decepticon as a Library
+# Mirage as a Library
 
 For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 
-Decepticon is built on top of `langchain` / `langgraph` / `deepagents`
+Mirage is built on top of `langchain` / `langgraph` / `deepagents`
 and follows the same composition idiom: opinionated middleware + tools
 + prompts you can either consume pre-built or compose into something
 of your own. This document covers the three usage paths and the
 override surface plugin authors have access to.
 
-If you only run Decepticon via the bundled Docker stack and never
+If you only run Mirage via the bundled Docker stack and never
 touch the Python code, none of this applies — keep using `curl | bash`
 and the CLI launcher. This document is for commercial / research
 integrators building on top of the agent code.
@@ -80,8 +80,8 @@ Available kwargs on every factory:
 
 ### 3. Direct composition with `langchain.create_agent`
 
-For total control, import Decepticon's building blocks and assemble
-with langchain's generic agent constructor. Decepticon's factory is
+For total control, import Mirage's building blocks and assemble
+with langchain's generic agent constructor. Mirage's factory is
 bypassed entirely.
 
 ```python
@@ -127,12 +127,12 @@ agent = create_agent(
 ```
 
 This is the canonical path for commercial / research integrators who want
-to ship their own service on top of Decepticon's agent code.
+to ship their own service on top of Mirage's agent code.
 
 ### 3b. Plugin orchestrator with the OSS slot system (`build_middleware(slots=...)`)
 
 When a downstream product wants to ship a **new orchestrator agent
-type** (outside the built-in role set) but still wants Decepticon's slot
+type** (outside the built-in role set) but still wants Mirage's slot
 system, safety gate, and plugin-override pipeline, pass an explicit
 ``slots`` set to ``build_middleware``:
 
@@ -193,7 +193,7 @@ Three plugin-orchestrator escape hatches converge here:
 
 ## Declarative plugin overrides (`PluginBundle`)
 
-Plugin authors who pip-install on top of an existing Decepticon Docker
+Plugin authors who pip-install on top of an existing Mirage Docker
 image (rather than composing a service from scratch) ship a
 `PluginBundle` under the `decepticon.bundles` entry-point group.
 Factories discover and apply it automatically — no factory kwargs

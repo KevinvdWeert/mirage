@@ -1,6 +1,6 @@
 # Agents
 
-Decepticon combines stable specialist capabilities with selected business workflows. Decepticon owns execution OPPLAN, Soundwave is an optional standalone planner, and the optional Vulnresearch plugin retains its separate legacy pipeline. Blue Cell investigates local sensor evidence; the broader Offensive Vaccine loop remains planned. See the [extension contract](design/extension-contract.md). Each agent starts with a **fresh context window** per objective — no accumulated noise, no context degradation. Findings persist to disk (`workspace/`) and the knowledge graph, not agent memory.
+Mirage combines stable specialist capabilities with selected business workflows. Mirage owns execution OPPLAN, Soundwave is an optional standalone planner, and the optional Vulnresearch plugin retains its separate legacy pipeline. Blue Cell investigates local sensor evidence; the broader Offensive Vaccine loop remains planned. See the [extension contract](design/extension-contract.md). Each agent starts with a **fresh context window** per objective — no accumulated noise, no context degradation. Findings persist to disk (`workspace/`) and the knowledge graph, not agent memory.
 
 ---
 
@@ -10,9 +10,9 @@ Decepticon combines stable specialist capabilities with selected business workfl
 
 | Agent | Role |
 |-------|------|
-| **Decepticon** | Main red-team orchestrator. Reads the OPPLAN, dispatches objectives to specialist sub-agents, and tracks status transitions. Sub-agents: `recon`, `exploit`, `postexploit`, `analyst`, `reverser`, `contract_auditor`, `cloud_hunter`, `ad_operator`, `phisher`, `mobile_operator`, `wireless_operator`, `osint_operator`, `iot_operator`, `ics_operator`, `forensicator`, `supply_chain_operator`, `finding_verifier`, `finding_reporter`. |
+| **Mirage** | Main red-team orchestrator. Reads the OPPLAN, dispatches objectives to specialist sub-agents, and tracks status transitions. Sub-agents: `recon`, `exploit`, `postexploit`, `analyst`, `reverser`, `contract_auditor`, `cloud_hunter`, `ad_operator`, `phisher`, `mobile_operator`, `wireless_operator`, `osint_operator`, `iot_operator`, `ics_operator`, `forensicator`, `supply_chain_operator`, `finding_verifier`, `finding_reporter`. |
 | **Vulnresearch** | Vulnerability research orchestrator — runs the five-stage pipeline (`scanner → detector → verifier → patcher → exploiter`) with state passed between stages exclusively through the knowledge graph. |
-| **Soundwave** | Engagement planner. Standalone graph (not a sub-agent of Decepticon). Uses an optional planning workflow to discuss and prepare seven documents alongside the operator-provisioned, read-only RoE. Publication does not switch to Red. The execution orchestrator builds OPPLAN. |
+| **Soundwave** | Engagement planner. Standalone graph (not a sub-agent of Mirage). Uses an optional planning workflow to discuss and prepare seven documents alongside the operator-provisioned, read-only RoE. Publication does not switch to Red. The execution orchestrator builds OPPLAN. |
 
 ### Additional standard and optional graphs
 
@@ -22,7 +22,7 @@ Decepticon combines stable specialist capabilities with selected business workfl
   equivalent negative controls. `finding_reporter` writes the canonical report
   after verification; it has no shell tool.
 - Blue mode selects the external AutoBot `autobot` graph when its package and
-  sensor are configured. It is not a built-in Decepticon blue_cell factory.
+  sensor are configured. It is not a built-in Mirage blue_cell factory.
 
 The current [graph registry](../packages/decepticon/decepticon/graph_registry.py)
 and package entry points define availability; a fixed historical agent count is
@@ -116,7 +116,7 @@ Bash-executing agents and the orchestrator additionally get:
 |------------|------|---------|
 | `SkillsMiddleware` | `skills` | Loads `SKILL.md` frontmatter, filters by agent role, and injects matching skill descriptions into the system prompt. Full skill content is fetched on demand via the `load_skill` tool — `read_file` / `bash cat` **do not** resolve `/skills/*` (that tree is served in-process by a local `FilesystemBackend`, not the sandbox). |
 | `FilesystemMiddleware` | `filesystem` | Provides `read_file`, `write_file`, `edit_file`, `ls`, `glob`, `grep` tools backed by the sandbox filesystem. Execute is intentionally stripped — agents use the dedicated `bash` tool for command execution. |
-| `SubAgentMiddleware` | `subagent` | Allows orchestrators (Decepticon, Vulnresearch) to delegate objectives to specialist sub-agents via the `task()` tool. |
+| `SubAgentMiddleware` | `subagent` | Allows orchestrators (Mirage, Vulnresearch) to delegate objectives to specialist sub-agents via the `task()` tool. |
 | `OPPLANMiddleware` | `opplan` | Injects the current OPPLAN progress table into every LLM call and provides CRUD tools for objective management. |
 | `ModelOverrideMiddleware` | `model-override` | Session/per-objective model selection; included in the common tail slots. |
 | `ModelFallbackMiddleware` | `model-fallback` | Switches to a fallback model on provider outage, rate limit, or context overflow. Conditional — skipped when no fallback chain is configured. |
@@ -137,7 +137,7 @@ notifications, proxy-key overrides and model overrides on specialists.
 
 | Role family | Distinct slots/behavior |
 | --- | --- |
-| Decepticon | Engagement context, subagent dispatch, OPPLAN, optional HITL and opscontrol notifications |
+| Mirage | Engagement context, subagent dispatch, OPPLAN, optional HITL and opscontrol notifications |
 | Bash specialists | Engagement context, sandbox notifications and optional HITL |
 | Analyst, AD Operator, Contract Auditor | Bash specialist stack plus conditional KG middleware |
 | Soundwave and finding reporter | Engagement context without bash/HITL/sandbox notifications |

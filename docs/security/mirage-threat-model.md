@@ -1,7 +1,7 @@
-# Threat Model — Decepticon as a Target
+# Threat Model — Mirage as a Target
 
-> Decepticon is an autonomous offensive tool. That makes it a high-value
-> target. This document is the STRIDE walk of Decepticon's own attack
+> Mirage is an autonomous offensive tool. That makes it a high-value
+> target. This document is the STRIDE walk of Mirage's own attack
 > surface so operators, plugin authors, and multi-tenant deployers can reason
 > about compromise paths against the agent itself.
 
@@ -9,7 +9,7 @@
 
 Three trust planes:
 
-1. **Operator plane.** The human running Decepticon, their workstation,
+1. **Operator plane.** The human running Mirage, their workstation,
    their Claude/OpenAI/Codex OAuth tokens, the `.env` file with API
    keys.
 2. **Management plane.** Everything on `decepticon-net`: LangGraph,
@@ -173,7 +173,7 @@ Tracked in this PR's roadmap, in order of priority:
 This document does NOT cover:
 
 - **Target-side threat model**: that's the customer's domain.
-- **OpenAI/Anthropic/Google provider trust**: Decepticon trusts the upstream LLM providers' published security posture.
+- **OpenAI/Anthropic/Google provider trust**: Mirage trusts the upstream LLM providers' published security posture.
 - **Operator workstation hardening**: standard endpoint hygiene applies.
 - **Network ingress filtering** above what compose provides: deployers responsible for firewalling beyond `127.0.0.1:*` exposed ports.
 

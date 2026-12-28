@@ -32,7 +32,7 @@ export function Terminal({ entries, limit }: { entries: TerminalEntry[]; limit: 
       {entries.length > shown.length && limit > 10 && <div className="ws-terminal-empty">{entries.length - shown.length} earlier commands are in the conversation</div>}
       {shown.map((entry) => (
         <div key={entry.id}>
-          <div><span className="ws-prompt">{entry.agent}@sandbox$</span> {entry.command}</div>
+          <div><span className="ws-prompt">{entry.agent === "decepticon" ? "mirage" : entry.agent}@sandbox$</span> {entry.command}</div>
           {entry.output && <div className="ws-output" data-status={entry.status}>{entry.output}</div>}
           {entry.status === "running" && <span className="ws-caret" aria-label="Running" />}
         </div>

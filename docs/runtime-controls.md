@@ -4,7 +4,7 @@ The launcher accepts optional session overrides when starting or attaching to an
 engagement:
 
 ```sh
-decepticon attach example --model openai/gpt-5.5 \
+mirage cli attach example --model openai/gpt-5.5 \
   --fallback-model openai/gpt-5.4,anthropic/claude-sonnet-4-6 \
   --effort low --autocompact 32000
 ```
@@ -44,7 +44,7 @@ existing cached spend read, including usage below the warning threshold. Hard
 caps and untracked spend remain fail-closed and visible in the conversation.
 
 `/doctor` reports saved session controls alongside scoped checkpoint and workflow
-facts. `decepticon doctor --deep --engagement example` reports the configured role
+facts. `mirage cli doctor --deep --engagement example` reports the configured role
 model/fallback chains and budget configuration without exposing credentials.
 No controls means the existing defaults; no credential or conversation migration
 is required. Existing web terminals can observe the same runtime events; launcher

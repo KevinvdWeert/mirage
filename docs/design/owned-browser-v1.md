@@ -32,7 +32,7 @@ arbitrary URL, proxy environment or redirect is accepted. Windows/Docker needs
 a separately qualified owned forwarding transport; container loopback is not
 the Windows host. Until that exists, startup must reject that configuration.
 
-The launcher `decepticon serve --engagement <slug> --browser-descriptor <path>`
+The launcher `mirage cli serve --engagement <slug> --browser-descriptor <path>`
 accepts only a private regular file directly under the Local home's `run/`,
 with `transport: "unix"` and `endpoint: "http://127.0.0.1:1"`. The sibling
 `browser.sock` must exist. It adds read-only langgraph mounts, retaining the
@@ -49,7 +49,7 @@ start that exceeds it must obtain a fresh registration, never extend a token.
 
 ## API run lifecycle (proposed per-run directory mode)
 
-For an API server, prefer `decepticon serve --engagement <slug>
+For an API server, prefer `mirage cli serve --engagement <slug>
 --browser-registrations <local-home>/run/browser-runs`. Create that directory with
 mode 0700 before starting the server. The launcher mounts the entire dedicated
 directory read-only at `/run/decepticon/browser-runs`, only in langgraph. It needs

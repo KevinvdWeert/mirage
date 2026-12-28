@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { ShieldAlert, Check, X, Loader2, Pencil } from "lucide-react";
 
@@ -29,6 +30,7 @@ const POLL_INTERVAL_MS = 3000;
 
 export function ApprovalGate({ engagementId, className }: ApprovalGateProps) {
   const [requests, setRequests] = useState<ApprovalRequest[]>([]);
+  const announced = useRef(new Set<string>());
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -38,7 +40,13 @@ export function ApprovalGate({ engagementId, className }: ApprovalGateProps) {
         });
         if (!res.ok) return;
         const data = (await res.json()) as ApprovalRequest[];
-        setRequests(Array.isArray(data) ? data : []);
+        const open = Array.isArray(data) ? data : [];
+        setRequests(open);
+        for (const request of open) {
+          if (announced.current.has(request.request_id)) continue;
+          announced.current.add(request.request_id);
+          notify("The agent needs your approval", `${request.tool_name}: ${request.reason}`);
+        }
       } catch {
         // Transient — keep prior state, retry next tick.
       }

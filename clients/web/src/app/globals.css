@@ -2,6 +2,52 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* The scene is muted, so the status colours are too. Every shade that pages use
+   on dark surfaces maps to one tone per colour. */
+@theme {
+  --color-red-300: #f2a097;
+  --color-red-400: #f2a097;
+  --color-red-500: #f2a097;
+  --color-rose-300: #f2a097;
+  --color-rose-400: #f2a097;
+  --color-rose-500: #f2a097;
+  --color-orange-300: #f0b088;
+  --color-orange-400: #f0b088;
+  --color-orange-500: #f0b088;
+  --color-amber-300: #f3c48b;
+  --color-amber-400: #f3c48b;
+  --color-amber-500: #f3c48b;
+  --color-yellow-300: #ecd690;
+  --color-yellow-400: #ecd690;
+  --color-yellow-500: #ecd690;
+  --color-green-300: #a5dcc0;
+  --color-green-400: #a5dcc0;
+  --color-green-500: #a5dcc0;
+  --color-emerald-600: #3f7d62;
+  --color-emerald-700: #356b54;
+  --color-emerald-300: #a5dcc0;
+  --color-emerald-400: #a5dcc0;
+  --color-emerald-500: #a5dcc0;
+  --color-cyan-300: #9fd3d6;
+  --color-cyan-400: #9fd3d6;
+  --color-cyan-500: #9fd3d6;
+  --color-blue-300: #a9c8ea;
+  --color-blue-400: #a9c8ea;
+  --color-blue-500: #a9c8ea;
+  --color-violet-300: #c3b9e6;
+  --color-violet-400: #c3b9e6;
+  --color-violet-500: #c3b9e6;
+  --color-purple-300: #c3b9e6;
+  --color-purple-400: #c3b9e6;
+  --color-purple-500: #c3b9e6;
+  --color-slate-300: #b4bcc2;
+  --color-slate-400: #b4bcc2;
+  --color-slate-500: #b4bcc2;
+  --color-zinc-300: #b4bcc2;
+  --color-zinc-400: #b4bcc2;
+  --color-zinc-500: #b4bcc2;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -85,38 +131,31 @@
 }
 
 .dark {
-  /* Deep dark cybersecurity palette — inspired by Safe Security CTEM */
-  --background: oklch(0.105 0.01 260);
-  --foreground: oklch(0.97 0 0);
-  --card: oklch(0.155 0.01 260);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.155 0.01 260);
-  --popover-foreground: oklch(0.97 0 0);
-  --primary: oklch(0.65 0.2 280);
-  --primary-foreground: oklch(0.98 0 0);
-  --secondary: oklch(0.2 0.01 260);
-  --secondary-foreground: oklch(0.97 0 0);
-  --muted: oklch(0.2 0.01 260);
-  --muted-foreground: oklch(0.6 0 0);
-  --accent: oklch(0.22 0.015 260);
-  --accent-foreground: oklch(0.97 0 0);
-  --destructive: oklch(0.65 0.2 25);
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 10%);
-  --ring: oklch(0.65 0.2 280);
-  --chart-1: oklch(0.7 0.18 280);
-  --chart-2: oklch(0.65 0.2 160);
-  --chart-3: oklch(0.7 0.2 50);
-  --chart-4: oklch(0.65 0.2 25);
-  --chart-5: oklch(0.6 0.15 200);
-  --sidebar: oklch(0.12 0.01 260);
-  --sidebar-foreground: oklch(0.97 0 0);
-  --sidebar-primary: oklch(0.65 0.2 280);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.18 0.015 260);
-  --sidebar-accent-foreground: oklch(0.97 0 0);
-  --sidebar-border: oklch(1 0 0 / 6%);
-  --sidebar-ring: oklch(0.65 0.2 280);
+  /* Neutral glass over the night scene; shared by the workspace and every page. */
+  --background: #1b2022;
+  --foreground: rgb(255 255 255 / 0.93);
+  --card: rgb(38 39 40 / 0.72);
+  --card-foreground: rgb(255 255 255 / 0.93);
+  --popover: #2c3032;
+  --popover-foreground: rgb(255 255 255 / 0.93);
+  --primary: #d5e6e7;
+  --primary-foreground: #14201f;
+  --secondary: rgb(255 255 255 / 0.12);
+  --secondary-foreground: rgb(255 255 255 / 0.93);
+  --muted: rgb(255 255 255 / 0.09);
+  --muted-foreground: rgb(255 255 255 / 0.66);
+  --accent: rgb(255 255 255 / 0.1);
+  --accent-foreground: rgb(255 255 255 / 0.93);
+  --destructive: #f2a097;
+  --border: rgb(255 255 255 / 0.13);
+  --input: rgb(255 255 255 / 0.17);
+  --ring: #9fd3d6;
+  --chart-1: #9fd3d6;
+  --chart-2: #a5dcc0;
+  --chart-3: #f3c48b;
+  --chart-4: #f2a097;
+  --chart-5: #b9c3e6;
+  --radius: 0.85rem;
 }
 
 @layer base {
@@ -131,13 +170,13 @@
   }
 
   /* Custom scrollbar — thin, minimal, theme-aware */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(0 0 0 / 0.12) transparent;
-  }
-
-  .dark * {
-    scrollbar-color: rgba(255 255 255 / 0.08) transparent;
+  /* Chromium ignores the ::-webkit-scrollbar rules below, and draws arrow
+     buttons on Linux, as soon as these standard properties are set. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+    }
   }
 
   *::-webkit-scrollbar {
@@ -155,7 +194,7 @@
   }
 
   .dark *::-webkit-scrollbar-thumb {
-    background: rgba(255 255 255 / 0.08);
+    background: rgb(255 255 255 / 0.2);
   }
 
   *::-webkit-scrollbar-thumb:hover {
@@ -163,7 +202,7 @@
   }
 
   .dark *::-webkit-scrollbar-thumb:hover {
-    background: rgba(255 255 255 / 0.15);
+    background: rgb(255 255 255 / 0.34);
   }
 
   *::-webkit-scrollbar-corner {
