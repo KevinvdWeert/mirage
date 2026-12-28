@@ -47,7 +47,7 @@ export default function EngagementOverviewPage() {
         if (!active) return;
         if (!opplanRes.ok) {
           if (opplanRes.status === 404) {
-            router.replace(`/engagements/${id}/live?new=true`);
+            router.replace(`/workspace/${id}`);
             return;
           }
           // Other errors — show empty state
@@ -58,7 +58,7 @@ export default function EngagementOverviewPage() {
         if (!active) return;
         const objs: Objective[] = opplanData.objectives ?? [];
         if (objs.length === 0) {
-          router.replace(`/engagements/${id}/live?new=true`);
+          router.replace(`/workspace/${id}`);
           return;
         }
         setObjectives(objs);

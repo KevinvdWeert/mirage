@@ -29,7 +29,7 @@ export default function DashboardError({
             Try again
           </button>
           <Link
-            href="/"
+            href="/dashboard"
             className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-700"
           >
             Go home

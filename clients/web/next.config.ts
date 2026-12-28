@@ -3,6 +3,14 @@ import path from "node:path";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  async redirects() {
+    // The workspace replaced the embedded CLI. Redirecting here keeps the old
+    // page, and the terminal session it opens on load, from ever starting.
+    return [
+      { source: "/", destination: "/workspace", permanent: false },
+      { source: "/engagements/:id/live", destination: "/workspace/:id", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

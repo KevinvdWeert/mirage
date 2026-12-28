@@ -36,6 +36,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const PORT = parseInt(process.env.TERMINAL_PORT ?? "3003", 10);
+// Loopback by default: this socket drives an agent terminal without
+// authentication. The container sets 0.0.0.0 and publishes to 127.0.0.1 only.
+const HOST = process.env.TERMINAL_HOST || "127.0.0.1";
 const WEB_PORT = process.env.WEB_PORT ?? "3000";
 const CLI_PATH = resolve(__dirname, "../../cli/src/index.tsx");
 const LANGGRAPH_API_URL = process.env.LANGGRAPH_API_URL ?? "http://localhost:2024";
@@ -51,8 +54,11 @@ const ALLOWED_ORIGINS = new Set(
     .filter(Boolean),
 );
 
-const wss = new WebSocketServer({ port: PORT });
-console.log(`[terminal-server] Listening on ws://localhost:${PORT}`);
+const wss = new WebSocketServer({ host: HOST, port: PORT });
+// Binding to a named host completes asynchronously; callers wait for this line.
+wss.on("listening", () => {
+  console.log(`[terminal-server] Listening on ws://${HOST}:${PORT}`);
+});
 
 // ── Session Pool ─────────────────────────────────────────────────
 

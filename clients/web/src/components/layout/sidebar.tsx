@@ -36,12 +36,12 @@ interface NavItem {
 }
 
 const globalNav: NavItem[] = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/engagements", label: "Engagements", icon: Crosshair },
 ];
 
 const engagementNav: NavItem[] = [
-  { href: "/live", label: "Live", icon: Radio, engagementScoped: true },
+  { href: "/workspace", label: "Workspace", icon: Radio, engagementScoped: true },
   { href: "/plan", label: "Plan", icon: ClipboardList, engagementScoped: true },
   { href: "/timeline", label: "Timeline", icon: Clock, engagementScoped: true },
   { href: "/documents", label: "Documents", icon: FolderOpen, engagementScoped: true },
@@ -89,6 +89,7 @@ export function Sidebar() {
     : null;
 
   function resolveHref(item: NavItem) {
+    if (item.href === "/workspace" && activeEngId) return `/workspace/${activeEngId}`;
     if (item.engagementScoped && activeEngId) {
       return `/engagements/${activeEngId}${item.href}`;
     }
@@ -97,7 +98,7 @@ export function Sidebar() {
 
   function isActive(item: NavItem) {
     const href = resolveHref(item);
-    if (item.href === "/" || item.href === "/engagements") {
+    if (item.href === "/dashboard" || item.href === "/engagements") {
       return pathname === item.href;
     }
     return pathname === href || pathname.startsWith(href + "/");

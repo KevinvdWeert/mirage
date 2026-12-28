@@ -49,7 +49,7 @@ export default function NewEngagementPage() {
       }
 
       const engagement = await res.json();
-      router.push(`/engagements/${engagement.id}/live?mode=${initialMode}`);
+      router.push(`/workspace/${engagement.id}?mode=${initialMode}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Unknown error");
     } finally {

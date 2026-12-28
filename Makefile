@@ -77,6 +77,7 @@ help:
 	@echo "  make dev          Backend hot-reload (compose watch)"
 	@echo "  make cli-dev      CLI locally + backend hot-reload"
 	@echo "  make web-dev      Web (Next.js) locally + backend hot-reload"
+	@echo "  make web-local    Web natively on Linux against the installed, running stack"
 	@echo ""
 	@echo "Quality gates (PR readiness):"
 	@echo "  make quality        PR gate — mirrors CI PR lane (fast, no slow tests, errors-only typecheck)"
@@ -186,6 +187,11 @@ cli-dev: infra
 	npm run build --workspace=@decepticon/streaming
 	cd clients/cli && npm run build
 	cd clients/cli && (npm run dev & DECEPTICON_API_URL=$${DECEPTICON_API_URL:-http://localhost:2024} node --watch dist/index.js & wait)
+
+## Production web dashboard on the host against the stack the launcher started.
+.PHONY: web-local
+web-local:
+	./scripts/web-local.sh
 
 ## Next.js dev server locally — infra stays in Docker with hot-reload.
 web-dev: infra web-db-ensure node-install
