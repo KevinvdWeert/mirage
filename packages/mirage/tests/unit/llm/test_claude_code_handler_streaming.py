@@ -264,6 +264,8 @@ def test_refusal_is_reported_instead_of_an_empty_answer() -> None:
     notice, final = _refusal({"type": "refusal", "category": "cyber", "explanation": "Declined."})
     assert "declined this request (cyber)" in notice["text"]
     assert "Declined." in notice["text"]
+    # The agent runtime recognizes a declined specialist by this paragraph.
+    assert notice["text"] == "\n\nThe model provider declined this request (cyber). Declined."
     assert final["finish_reason"] == "content_filter"
 
 

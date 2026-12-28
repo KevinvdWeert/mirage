@@ -213,6 +213,8 @@ blocked → in-progress                 (retry with different approach)
 ```
 
 ### Rules — NEVER Violate
+- NEVER retry, rephrase or re-delegate an objective with outcome
+  `provider-declined` unless the operator asks for it. It is untested coverage.
 - NEVER execute objectives without the applicable engagement authorization
 - NEVER call `update_objective` without calling `get_objective` first
 - NEVER call OPPLAN tools in parallel (one tool per model step)

@@ -97,6 +97,7 @@ class ObjectiveOutcome(StrEnum):
     INFRASTRUCTURE_ERROR = "infrastructure-error"
     SCOPE_REFUSED = "scope-refused"
     INVALIDATED = "invalidated"
+    PROVIDER_DECLINED = "provider-declined"  # Not tested: the model provider refused
 
 
 class FindingSeverity(StrEnum):

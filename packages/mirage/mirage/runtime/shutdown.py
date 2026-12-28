@@ -421,6 +421,11 @@ def _write_opplan_checkpoint(state: LangGraphState, workspace: Path) -> bool:
         "objectives": _jsonable(objectives),
     }
     target = workspace / "plan" / "opplan.json"
+    try:
+        # Only the file knows when objectives were worked on; the state does not.
+        payload["work_periods"] = json.loads(target.read_text(encoding="utf-8"))["work_periods"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     _write_atomic(target, json.dumps(payload, indent=2, default=str))
     return True
 

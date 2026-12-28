@@ -234,7 +234,36 @@ def _evidence_error(
     return None
 
 
-def _build_opplan_payload(opplan: OPPLAN) -> dict[str, Any]:
+def _track_work_periods(previous: str | None, opplan: OPPLAN, now: str) -> dict[str, list[dict]]:
+    """Note when each objective was in progress: ``{id: [{"from": ts, "to": ts | None}]}``.
+
+    Carries over the periods in the ``previous`` file, closes the ones of
+    objectives that stopped and opens one for each that started. The file is the
+    only place that sees every status change, whichever tool or middleware made it.
+    An unreadable or older file only means that earlier periods are unknown.
+    """
+    try:
+        saved = json.loads(previous).get("work_periods") if previous else None
+    except (ValueError, AttributeError):
+        saved = None
+    saved = saved if isinstance(saved, dict) else {}
+    periods: dict[str, list[dict]] = {}
+    for objective in sorted(opplan.objectives, key=lambda o: o.id):
+        known = saved.get(objective.id)
+        rows = (
+            [dict(row) for row in known if isinstance(row, dict)] if isinstance(known, list) else []
+        )
+        running = bool(rows) and rows[-1].get("to") is None
+        if objective.status == ObjectiveStatus.IN_PROGRESS and not running:
+            rows.append({"from": now, "to": None})
+        elif objective.status != ObjectiveStatus.IN_PROGRESS and running:
+            rows[-1]["to"] = now
+        if rows:
+            periods[objective.id] = rows
+    return periods
+
+
+def _build_opplan_payload(opplan: OPPLAN, previous: str | None = None) -> dict[str, Any]:
     """Render an OPPLAN as a stable, human-readable JSON document.
 
     Format ``v2``::
@@ -254,6 +283,7 @@ def _build_opplan_payload(opplan: OPPLAN) -> dict[str, Any]:
               "cancelled": 0,
               "pending": 1
           },
+          "work_periods": {"<objective id>": [{"from": "<ts>", "to": "<ts>"}]},
           "objectives": [ {Objective json}, ... ]   # sorted by id
         }
 
@@ -261,7 +291,7 @@ def _build_opplan_payload(opplan: OPPLAN) -> dict[str, Any]:
     git, and a top-level ``summary`` block lets a human or ops tool read
     progress without parsing the full list. The persisted schema is a
     *superset* of the runtime ``OPPLAN`` model — the wrapper fields
-    (schema_version, saved_at, summary) are dropped silently by
+    (schema_version, saved_at, summary, work_periods) are dropped silently by
     ``OPPLAN(**data)`` thanks to Pydantic's default extra-field policy.
     """
     objectives_json = [
@@ -277,14 +307,16 @@ def _build_opplan_payload(opplan: OPPLAN) -> dict[str, Any]:
     ):
         key = status_value.value.replace("-", "_")
         summary[key] = sum(1 for o in objectives_json if o.get("status") == status_value.value)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return {
         "schema_version": OPPLAN_FILE_SCHEMA_VERSION,
-        "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "saved_at": now,
         "engagement_name": opplan.engagement_name,
         "threat_profile": opplan.threat_profile,
         "revision": opplan.revision,
         "facts": [fact.model_dump(mode="json") for fact in opplan.facts],
         "summary": summary,
+        "work_periods": _track_work_periods(previous, opplan, now),
         "objectives": objectives_json,
     }
 
@@ -461,10 +493,13 @@ def _persist_opplan_to_backend(
             revision=revision,
             facts=[PlanFact.model_validate(fact) for fact in (facts or [])],
         )
+        if current_text is _UNSET:
+            current_text, _ = _read_text_from_backend(scoped_backend, OPPLAN_VIRTUAL_PATH)
+        previous = current_text if isinstance(current_text, str) else None
         error = _write_text_to_backend(
             scoped_backend,
             OPPLAN_VIRTUAL_PATH,
-            json.dumps(_build_opplan_payload(opplan), indent=2, ensure_ascii=False),
+            json.dumps(_build_opplan_payload(opplan, previous), indent=2, ensure_ascii=False),
             current_text,
         )
         if error:
@@ -1133,13 +1168,26 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
                 "infrastructure-error",
                 "scope-refused",
                 "invalidated",
+                "provider-declined",
             }:
                 return _tool_error(
                     tool_call_id,
-                    "Blocked objectives require inconclusive, infrastructure-error, scope-refused, or invalidated outcome.",
+                    "Blocked objectives require inconclusive, infrastructure-error, scope-refused, provider-declined, or invalidated outcome.",
                 )
             if not (notes or target.get("notes")):
                 return _tool_error(tool_call_id, "Blocked objectives require a reason in notes.")
+        if (
+            status == "in-progress"
+            and target.get("status") == "blocked"
+            and target.get("outcome") == ObjectiveOutcome.PROVIDER_DECLINED
+        ):
+            from mirage.middleware.provider_refusal import operator_spoke_since_refusal
+
+            if not operator_spoke_since_refusal(state.get("messages", [])):
+                return _tool_error(
+                    tool_call_id,
+                    "The model provider declined this objective. Only the operator can reopen it; continue with other work.",
+                )
         if versioned and status in {"in-progress", "completed"}:
             by_id = {row["id"]: row for row in objectives}
             facts = {row["id"]: row for row in state.get("plan_facts", [])}

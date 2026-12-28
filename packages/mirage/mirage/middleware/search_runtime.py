@@ -36,6 +36,18 @@ from mirage.middleware.artifact_tools import (
     persist_artifacts,
     registry_from_state,
 )
+from mirage.middleware.provider_refusal import (
+    has_declined,
+    is_declined_result,
+    is_refusal,
+    mark_declined_result,
+    ready_ids,
+    record_declined,
+    refusal_category,
+    refusal_note,
+    refused_objective,
+    refused_tasks,
+)
 from mirage.middleware.search_evidence import (
     SpecialistHandoff,
     import_specialist_edits,
@@ -265,6 +277,42 @@ class SearchRuntimeMiddleware(AgentMiddleware):
     ) -> ModelCallResult:
         return await handler(self._request(request))
 
+    def _record_declined(
+        self, state: AgentState, declined: dict[str, str]
+    ) -> dict[str, object] | None:
+        recorded = record_declined(self.backend, state, declined)
+        if recorded is None:
+            return None
+        note = refusal_note(declined, recorded["plan_revision"])
+        return {**recorded, "messages": [note]}
+
+    def before_model(self, state: AgentState, runtime: Runtime) -> dict[str, object] | None:
+        """Record objectives whose specialist was declined by the provider."""
+        if not self._enabled(state):
+            return None
+        declined = refused_tasks(state)
+        return self._record_declined(state, declined) if declined else None
+
+    async def abefore_model(self, state: AgentState, runtime: Runtime) -> dict[str, object] | None:
+        return await to_thread.run_sync(self.before_model, state, runtime)
+
+    def _after_refusal(self, state: AgentState, refusal: AIMessage) -> dict[str, object] | None:
+        """Go on with the other objectives, or end the turn.
+
+        The declined request itself is never repeated. Without an objective to
+        record, or with nothing else to do, the operator decides.
+        """
+        objective = refused_objective(state)
+        if objective is None:
+            return None
+        update = self._record_declined(state, {objective: refusal_category(refusal)})
+        if update is None:
+            return None
+        if not ready_ids({**state, **update}):
+            update.pop("messages")
+            return update
+        return {**update, "jump_to": "model"}
+
     @hook_config(can_jump_to=["model"])
     def after_model(self, state: AgentState, runtime: Runtime) -> dict[str, object] | None:
         if not self._enabled(state):
@@ -303,9 +351,11 @@ class SearchRuntimeMiddleware(AgentMiddleware):
             return None
         if not state.get("search_turn_active"):
             return None
-        if latest.response_metadata.get("finish_reason") == "content_filter":
-            # The provider declined. Asking again gets the same answer, so end
-            # the turn and leave the search pending for the operator.
+        if is_refusal(latest):
+            return self._after_refusal(state, latest)
+        if has_declined(state) and not ready_ids(state):
+            # What is left waits for declined work, which only the operator can
+            # reopen. Asking the agent to continue would push it to try again.
             return None
         session = SearchSession.model_validate_json(state.get("search_state", ""))
         if session.disposition is not None and state.get("search_receipt"):
@@ -328,7 +378,7 @@ class SearchRuntimeMiddleware(AgentMiddleware):
 
     @hook_config(can_jump_to=["model"])
     async def aafter_model(self, state: AgentState, runtime: Runtime) -> dict[str, object] | None:
-        return self.after_model(state, runtime)
+        return await to_thread.run_sync(self.after_model, state, runtime)
 
     def _guard(self, request: ToolCallRequest) -> ToolMessage | None:
         calls = next(
@@ -395,6 +445,14 @@ class SearchRuntimeMiddleware(AgentMiddleware):
         return None
 
     def _returned(
+        self, request: ToolCallRequest, result: ToolMessage | Command[str]
+    ) -> ToolMessage | Command[str]:
+        # Look before the import below adds its own text to the answer.
+        declined = request.tool_call["name"] == "task" and is_declined_result(result)
+        returned = self._import_result(request, result)
+        return mark_declined_result(returned) if declined else returned
+
+    def _import_result(
         self, request: ToolCallRequest, result: ToolMessage | Command[str]
     ) -> ToolMessage | Command[str]:
         if request.tool_call["name"] == "publish_artifacts":

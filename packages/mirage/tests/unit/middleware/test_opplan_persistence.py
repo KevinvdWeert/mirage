@@ -136,6 +136,60 @@ def test_persist_overwrites_existing_opplan_through_backend(tmp_path: Path) -> N
     assert data["objectives"][0]["notes"] == "evidence saved"
 
 
+def test_persist_notes_when_objectives_were_worked_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Every start and stop is kept, also when work is blocked and taken up again."""
+    clock = iter(f"2026-12-28T1{hour}:00:00+00:00" for hour in range(6))
+
+    class Clock:
+        @staticmethod
+        def now(_tz: Any) -> Any:
+            return SimpleNamespace(isoformat=lambda timespec: next(clock))
+
+    monkeypatch.setattr("mirage.tools.opplan.datetime", Clock)
+    backend = _backend(tmp_path)
+
+    def save(status: str) -> dict:
+        _persist_opplan_to_backend(
+            backend,
+            "/workspace",
+            [_obj_dict("OBJ-001", status=status), _obj_dict("OBJ-002")],
+            engagement_name="demo",
+            threat_profile="",
+        )
+        return json.loads(_opplan_path(tmp_path).read_text(encoding="utf-8"))["work_periods"]
+
+    assert save("pending") == {}
+    assert save("in-progress") == {"OBJ-001": [{"from": "2026-12-28T11:00:00+00:00", "to": None}]}
+    assert save("in-progress") == {"OBJ-001": [{"from": "2026-12-28T11:00:00+00:00", "to": None}]}
+    first = {"from": "2026-12-28T11:00:00+00:00", "to": "2026-12-28T13:00:00+00:00"}
+    assert save("blocked") == {"OBJ-001": [first]}
+    assert save("in-progress") == {
+        "OBJ-001": [first, {"from": "2026-12-28T14:00:00+00:00", "to": None}]
+    }
+    assert save("completed") == {
+        "OBJ-001": [first, {"from": "2026-12-28T14:00:00+00:00", "to": "2026-12-28T15:00:00+00:00"}]
+    }
+
+
+@pytest.mark.parametrize("periods", ["text", {"OBJ-001": "text"}, {"OBJ-001": [None]}, None])
+def test_persist_survives_unreadable_work_periods(tmp_path: Path, periods: Any) -> None:
+    out = _opplan_path(tmp_path)
+    out.parent.mkdir(parents=True)
+    out.write_text(json.dumps({"work_periods": periods}), encoding="utf-8")
+    error = _persist_opplan_to_backend(
+        _backend(tmp_path),
+        "/workspace",
+        [_obj_dict("OBJ-001", status="in-progress")],
+        engagement_name="demo",
+        threat_profile="",
+    )
+    assert error is None
+    saved = json.loads(out.read_text(encoding="utf-8"))["work_periods"]["OBJ-001"]
+    assert len(saved) == 1 and saved[0]["to"] is None
+
+
 def test_persist_skips_when_workspace_path_missing(tmp_path: Path) -> None:
     # Should not raise; nothing should be written.
     _persist_opplan_to_backend(

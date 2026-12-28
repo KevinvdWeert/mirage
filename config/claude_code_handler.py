@@ -1150,7 +1150,8 @@ class _AnthropicSseAccumulator:
                 self._stop_reason = stop
             self._absorb_usage(event.get("usage"))
             if stop == "refusal":
-                return [self._text_chunk(_refusal_notice(delta.get("stop_details")))]
+                # A paragraph of its own, also after a partial answer.
+                return [self._text_chunk("\n\n" + _refusal_notice(delta.get("stop_details")))]
             return []
 
         if kind == "message_stop":
@@ -1280,7 +1281,7 @@ def _refusal_notice(details: Any) -> str:
         notice += f" ({category})"
     notice += "."
     if isinstance(explanation, str) and explanation:
-        notice += f" {explanation}"
+        notice += " " + " ".join(explanation.split())
     return notice
 
 
