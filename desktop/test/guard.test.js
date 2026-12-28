@@ -1,7 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { failureMessage, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("../src/guard.js");
+const { failureMessage, isBackendOff, isEngagementId, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("../src/guard.js");
 
 test("only the workspace itself may load inside the window", () => {
   const origin = "http://localhost:3000";
@@ -20,6 +20,11 @@ test("only web links leave the app", () => {
 test("engagement names cannot be read as options or paths", () => {
   assert.equal(isEngagementName("noctua"), true);
   for (const value of ["--force", "../x", "a b", "", null, "-a-", "UPPER"]) assert.equal(isEngagementName(value), false);
+});
+
+test("a report address holds nothing but an id", () => {
+  assert.equal(isEngagementId("cm5x0a1b20000abcd1234efgh"), true);
+  for (const value of ["../settings", "a?b", "a/b", "", null, "a".repeat(65)]) assert.equal(isEngagementId(value), false);
 });
 
 test("the address is taken from a local address only", () => {

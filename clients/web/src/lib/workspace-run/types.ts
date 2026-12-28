@@ -54,6 +54,8 @@ export interface Objective {
   outcome: string;
   notes: string;
   owner: string;
+  /** Files that support the result, as paths below /workspace. */
+  evidence: string[];
 }
 
 export interface Question {
@@ -80,6 +82,8 @@ export interface ConversationView {
   objectives: Objective[];
   question: Question | null;
   canResume: boolean;
+  /** Why the last run stopped, when it ended in an error. */
+  failure: string | null;
   running: boolean;
   runId: string | null;
 }

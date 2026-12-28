@@ -130,3 +130,27 @@ test("JSON engagement export omits plan documents that do not exist", async () =
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("the export has every finding, also drafts named after their severity", async () => {
+  const directory = await mkdtemp(join(testTempRoot, "engagement-json-export-"));
+  const previousWorkspace = process.env.WORKSPACE_PATH;
+  try {
+    const findings = join(directory, "owned-fixture", "findings");
+    await mkdir(findings, { recursive: true });
+    const draft = '---\n"document_type": "finding"\n"title": "Missing check"\n"severity": "medium"\n---\n\n# Draft\n\n```\n# a comment\n```\n';
+    await writeFile(join(findings, "medium_01_missing-check.md"), draft);
+    await writeFile(join(findings, "FIND-002.md"), "# Older finding\n");
+    await writeFile(join(findings, "objective-results.md"), "# Not a finding\n");
+    const exported = await exportJson(directory, []);
+    assert.deepEqual((exported.findings as Array<{ id: string }>).map((finding) => finding.id), ["FIND-002", "medium_01_missing-check"]);
+    const response = await exportGet(new NextRequest("http://localhost/api/engagements/owned-engagement/export?format=markdown"), { params: Promise.resolve({ id: "owned-engagement" }) });
+    const text = await response.text();
+    assert.match(text, /### Missing check\n\n- \*\*Severity:\*\* medium\n\n#### Draft\n\n```\n# a comment\n```/);
+    assert.doesNotMatch(text, /document_type|Not a finding/);
+  } finally {
+    if (previousWorkspace === undefined) delete process.env.WORKSPACE_PATH;
+    else process.env.WORKSPACE_PATH = previousWorkspace;
+    globalThis.__engagementExportTestRows = undefined;
+    await rm(directory, { recursive: true, force: true });
+  }
+});

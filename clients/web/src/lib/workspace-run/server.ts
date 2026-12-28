@@ -6,7 +6,7 @@ import { isValidEngagementSlug } from "@/lib/engagement-slug";
 import { prisma } from "@/lib/prisma";
 import { resolveEngagementDir } from "@/lib/workspace";
 import { GateError } from "./gate";
-import { createProjection, openQuestion, projectItems } from "./projection";
+import { createProjection, openQuestion, projectItems, runFailure } from "./projection";
 import type { ConversationView, RunMode } from "./types";
 
 export const MODE_ASSISTANT = { plan: "soundwave", red: "mirage" } as const;
@@ -78,6 +78,7 @@ export async function readConversation(client: Client, threadId: string): Promis
     objectives: projection.objectives,
     question,
     canResume: !running && !question && (state.next?.length ?? 0) > 0,
+    failure: running ? null : runFailure(state),
     running,
     runId,
   };

@@ -15,6 +15,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 #save:hover { background: #f7d3a6; }
 .account { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid rgb(255 255 255 / 0.15); border-radius: 18px; background: rgb(255 255 255 / 0.05); }
 .account p { font-size: 13.5px; }
+.account .status { color: rgb(255 255 255 / 0.93); }
 label { display: grid; gap: 5px; font-size: 13.5px; color: rgb(255 255 255 / 0.8); }
 .row { display: flex; gap: 8px; }
 input, select { width: 100%; min-width: 0; padding: 9px 13px; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 13px; background: rgb(11 20 22 / 0.65); color: rgb(255 255 255 / 0.93); font: inherit; }

@@ -5,7 +5,7 @@ import { notify } from "@/lib/notify";
 import type { ConversationUpdate, ConversationView, Item, RunMode, WorkspaceStatus } from "@/lib/workspace-run/types";
 
 const POLL_MS = 5000;
-const EMPTY: ConversationView = { items: [], objectives: [], question: null, canResume: false, running: false, runId: null };
+const EMPTY: ConversationView = { items: [], objectives: [], question: null, canResume: false, failure: null, running: false, runId: null };
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -55,7 +55,7 @@ export function useWorkspace(engagementId: string, conversationId: string | null
       const ordered = update.order.flatMap((key) => items.get(key) ?? []);
       setLoaded((current) => {
         const view = current?.id === id ? current.view : EMPTY;
-        return { id, view: { ...view, items: ordered, objectives: update.objectives ?? view.objectives, question: null, canResume: false, running: true } };
+        return { id, view: { ...view, items: ordered, objectives: update.objectives ?? view.objectives, question: null, canResume: false, failure: null, running: true } };
       });
     });
     events.addEventListener("idle", (event) => {
@@ -67,6 +67,7 @@ export function useWorkspace(engagementId: string, conversationId: string | null
       else if (watched) {
         const last = view.items.at(-1);
         if (view.question) notify("The agent has a question", view.question.question);
+        else if (view.failure) notify("The run has stopped", view.failure);
         else notify("The run has stopped", last?.kind === "agent" ? last.text : "Open Mirage to continue.");
       }
     });
@@ -105,7 +106,7 @@ export function useWorkspace(engagementId: string, conversationId: string | null
         body: JSON.stringify({ ...(conversationId && { threadId: conversationId }), mode, action, value }),
       });
       if (started.threadId === conversationId) {
-        setLoaded((current) => current && { ...current, view: { ...current.view, running: true, runId: started.runId, question: null, canResume: false } });
+        setLoaded((current) => current && { ...current, view: { ...current.view, running: true, runId: started.runId, question: null, canResume: false, failure: null } });
         follow(started.threadId);
       }
       void refresh();

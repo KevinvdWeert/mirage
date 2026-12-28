@@ -15,6 +15,28 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed fix for runs that stop during long answers (no PR yet): Mirage waited 120 seconds for an answer of the model,
+  while the documentation said 600. Longer answers, such as a report, failed three times and stopped the run, and resuming
+  it failed again. The limit is now 600 seconds in the agents and in the LiteLLM proxy. The conversation also says why a
+  run stopped.
+- Proposed PDF report (no PR yet): `Report as PDF` saves the summary, scope, work performed and findings as a document.
+  It says when objectives are still open or findings are not verified. Times in it are rounded to whole hours.
+- Proposed search (no PR yet): Ctrl+F searches the objectives, findings, files, specialists, conversations and messages of
+  a workspace. The command menu of the dashboard uses Ctrl+F as well, instead of Ctrl+K.
+- Proposed times and findings in the plan (no PR yet): the plan shows how long each objective took and which findings it
+  led to, and says so when a run has been quiet for more than five minutes. `plan/opplan.json` records when objectives were
+  in progress under `work_periods`; work from before this change has no times.
+- Proposed plan graph (no PR yet): the plan fits its panel, draws the real dependencies and is listed in the order of the
+  work. Pointing at an objective shows what it waits for and what waits for it. Arrow keys follow the lines, dragging and
+  Ctrl+scroll move and zoom, and an open objective links to the previous, next and dependent ones in the same tab.
+- Proposed export fix (no PR yet): the engagement export includes findings that are named after their severity; it only
+  had files named `FIND-*`. The Markdown export shows their title and severity, and Findings in the workspace links to it.
+- Proposed handling of declined work (no PR yet): when the model provider declines a request, the runtime records that
+  objective as blocked with outcome `provider-declined` and goes on with the others. Declined work is not retried or
+  reworded; only the operator can reopen it. The app and the Markdown export list it as not tested, and it no longer
+  counts as progress.
+- Proposed account check in the desktop settings (no PR yet): the Claude subscription shows whether the stored token
+  belongs to the Claude Code login on this computer or to another account, and says when Anthropic no longer accepts it.
 - Proposed protection against other websites (no PR yet), **security**: approving a request and creating, changing or
   deleting an engagement now require a request from the workspace itself. The agent API on port 2024 accepted requests
   from any website open on the same computer and now refuses them; `MIRAGE_ALLOWED_ORIGINS` allows an exception.

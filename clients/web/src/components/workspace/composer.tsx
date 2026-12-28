@@ -80,6 +80,7 @@ export function Composer({ view, mode, activity, blocked, busy, error, onDismiss
           <button type="button" className="ws-icon" aria-label="Dismiss" onClick={onDismissError}><X size={15} aria-hidden /></button>
         </div>
       )}
+      {view?.failure && !error && <div className="ws-notice" role="alert"><span>{view.failure}</span></div>}
       {running && <div className="ws-activity" role="status"><span className="ws-orb" aria-hidden /><span>{activity}</span></div>}
       {view?.question && !blocked ? (
         <QuestionForm key={view.question.id} question={view.question} disabled={busy} onAnswer={(value) => void onRun("answer", value)} />

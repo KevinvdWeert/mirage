@@ -59,13 +59,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           }
           clearTimeout(timer);
           if (!abort.signal.aborted) {
-            const { items, objectives, question, canResume, running, runId: current } = await readConversation(client, thread.id);
+            const { items, objectives, question, canResume, failure, running, runId: current } = await readConversation(client, thread.id);
             // The saved state has no message times; keep the ones just observed.
             const timed = items.map((item) => {
               const at = item.at ?? projection.times.get(item.id);
               return at === undefined ? item : { ...item, at };
             });
-            send("idle", { items: timed, objectives, question, canResume, running, runId: current } satisfies ConversationView);
+            send("idle", { items: timed, objectives, question, canResume, failure, running, runId: current } satisfies ConversationView);
           }
         } catch (error) {
           console.error("[workspace] stream failed:", error instanceof Error ? error.message : error);

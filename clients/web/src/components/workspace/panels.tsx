@@ -2,10 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Download, FileText } from "lucide-react";
-import { agentName, duration, planLayers, type TerminalEntry } from "@/lib/workspace-run/timeline";
+import { agentName, duration, type TerminalEntry } from "@/lib/workspace-run/timeline";
+import { findingsOf, isFoundBy } from "@/lib/finding-links";
+import { DECLINED_REASON, isDeclined } from "@/lib/objectives";
 import type { Objective, SpecialistItem } from "@/lib/workspace-run/types";
+import { ReportButton } from "@/components/report-button";
 import { AgentAvatar } from "./agent-avatar";
 import { Prose, SpecialistCard, ToolRow } from "./chat-lane";
+import { ObjectiveNav, ObjectiveState } from "./plan";
 
 export interface Finding {
   id: string; title: string; severity: string; description: string; evidence: string; attackVector: string;
@@ -41,42 +45,6 @@ export function Terminal({ entries, limit }: { entries: TerminalEntry[]; limit: 
   );
 }
 
-export function PlanGraph({ objectives, compact = false, onSelect }: { objectives: Objective[]; compact?: boolean; onSelect?: (id: string) => void }) {
-  if (!objectives.length) return <Empty>No plan yet</Empty>;
-  return (
-    <div className="ws-graph" data-compact={compact}>
-      {planLayers(objectives).map((layer, index) => (
-        <div key={index} className="ws-graph-layer">
-          {layer.map((objective) => compact
-            ? <span key={objective.id} className="ws-node" data-status={objective.status} title={`${objective.title} (${words(objective.status)})`} />
-            : <button key={objective.id} type="button" className="ws-node" data-status={objective.status} onClick={() => onSelect?.(objective.id)}>{objective.title}</button>)}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function Plan({ objectives, onSelect }: { objectives: Objective[]; onSelect: (id: string) => void }) {
-  const done = objectives.filter((objective) => objective.status === "completed").length;
-  return (
-    <div className="ws-doc">
-      <span className="ws-eyebrow">Operation plan</span>
-      <h2>{done} of {objectives.length} objectives completed</h2>
-      <PlanGraph objectives={objectives} onSelect={onSelect} />
-      <div className="ws-list">
-        {objectives.map((objective, index) => (
-          <button key={objective.id || index} type="button" className="ws-card ws-line" onClick={() => onSelect(objective.id)}>
-            <span className="ws-number">{String(index + 1).padStart(2, "0")}</span>
-            <span className="ws-line-text">{objective.title}</span>
-            <span className="ws-state" data-status={objective.status}>{sentence(objective.status)}</span>
-            <ChevronRight size={16} aria-hidden />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Section({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
   return (
     <section className="ws-section">
@@ -94,23 +62,35 @@ function Facts({ facts }: { facts: Array<[string, string]> }) {
   return <dl className="ws-facts">{facts.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
-export function ObjectiveView({ objective, objectives }: { objective: Objective; objectives: Objective[] }) {
-  const waiting = objective.blocked_by.flatMap((id) => objectives.find((entry) => entry.id === id)?.title ?? []);
+function ObjectiveLinks({ objectives, onSelect }: { objectives: Objective[]; onSelect: (id: string) => void }) {
+  return <ul>{objectives.map((entry) => <li key={entry.id}><button type="button" className="ws-link" onClick={() => onSelect(entry.id)}>{entry.title}</button> <ObjectiveState objective={entry} /></li>)}</ul>;
+}
+
+export function ObjectiveView({ objective, objectives, findings, worked, onSelect, onFinding, onPlan }: {
+  objective: Objective; objectives: Objective[]; findings: Finding[]; worked?: number;
+  onSelect: (id: string) => void; onFinding: (id: string) => void; onPlan: () => void;
+}) {
+  const found = findingsOf(objective, findings);
+  const waiting = objectives.filter((entry) => objective.blocked_by.includes(entry.id));
+  const following = objectives.filter((entry) => entry.blocked_by.includes(objective.id));
   return (
     <article className="ws-doc">
+      <ObjectiveNav objective={objective} objectives={objectives} onSelect={onSelect} onPlan={onPlan} />
       <span className="ws-eyebrow">Operation objective</span>
       <h2>{objective.title}</h2>
       <div className="ws-meta">
-        <span className="ws-state" data-status={objective.status}>{sentence(objective.status)}</span>
-        <Facts facts={[["Phase", sentence(objective.phase)], ["Priority", objective.priority === null ? "" : `P${objective.priority}`], ["OPSEC", sentence(objective.opsec)], ["Owner", objective.owner && agentName(objective.owner)]]} />
+        <ObjectiveState objective={objective} />
+        <Facts facts={[["Phase", sentence(objective.phase)], ["Priority", objective.priority === null ? "" : `P${objective.priority}`], ["OPSEC", sentence(objective.opsec)], ["Owner", objective.owner && agentName(objective.owner)], ["Time", duration(0, worked)]]} />
       </div>
       <Sections parts={[
         ["Objective", objective.description && <Prose>{objective.description}</Prose>],
         ["ATT&CK techniques", objective.mitre.length > 0 && <code>{objective.mitre.join(" · ")}</code>],
         ["Acceptance criteria", objective.acceptance_criteria.length > 0 && <ol>{objective.acceptance_criteria.map((entry) => <li key={entry}>{entry}</li>)}</ol>],
-        ["Waits for", waiting.length > 0 && <ul>{waiting.map((entry) => <li key={entry}>{entry}</li>)}</ul>],
+        ["Findings", found.length > 0 && <div className="ws-list">{found.map((finding) => <FindingCard key={finding.id} finding={finding} onOpen={onFinding} />)}</div>],
+        ["Waits for", waiting.length > 0 && <ObjectiveLinks objectives={waiting} onSelect={onSelect} />],
+        ["Needed for", following.length > 0 && <ObjectiveLinks objectives={following} onSelect={onSelect} />],
         ["OPSEC considerations", (objective.opsec_notes || objective.c2_tier) && <><Facts facts={[["C2 tier", sentence(objective.c2_tier)]]} />{objective.opsec_notes && <Prose>{objective.opsec_notes}</Prose>}</>],
-        ["Outcome", objective.outcome && <Prose>{objective.outcome}</Prose>],
+        ["Outcome", objective.outcome && <Prose>{isDeclined(objective) ? DECLINED_REASON : objective.outcome}</Prose>],
         ["Notes", objective.notes && <Prose>{objective.notes}</Prose>],
       ]} />
     </article>
@@ -167,8 +147,8 @@ export function FileCard({ file, onOpen }: { file: WorkspaceFile; onOpen: (path:
   );
 }
 
-export function Findings({ findings, reports, onFinding, onFile }: {
-  findings: Finding[]; reports: WorkspaceFile[]; onFinding: (id: string) => void; onFile: (path: string) => void;
+export function Findings({ engagementId, findings, reports, onFinding, onFile }: {
+  engagementId: string; findings: Finding[]; reports: WorkspaceFile[]; onFinding: (id: string) => void; onFile: (path: string) => void;
 }) {
   return (
     <div className="ws-doc">
@@ -179,11 +159,16 @@ export function Findings({ findings, reports, onFinding, onFile }: {
         {findings.map((finding) => <FindingCard key={finding.id} finding={finding} onOpen={onFinding} />)}
         {reports.map((file) => <FileCard key={file.path} file={file} onOpen={onFile} />)}
       </div>
+      <div className="ws-exports">
+        <ReportButton engagementId={engagementId} className="ws-pill" />
+        <a className="ws-pill" href={`/api/engagements/${encodeURIComponent(engagementId)}/export?format=markdown`} download><Download size={14} aria-hidden /> Export as Markdown</a>
+      </div>
     </div>
   );
 }
 
-export function FindingView({ finding }: { finding: Finding }) {
+export function FindingView({ finding, objectives, onObjective }: { finding: Finding; objectives: Objective[]; onObjective: (id: string) => void }) {
+  const from = objectives.filter((objective) => isFoundBy(objective, finding.id));
   return (
     <article className="ws-doc">
       <span className="ws-eyebrow">{finding.id}</span>
@@ -198,6 +183,7 @@ export function FindingView({ finding }: { finding: Finding }) {
         ["Affected", finding.affectedAssets.length > 0 && <ul>{finding.affectedAssets.map((asset) => <li key={asset}><code>{asset}</code></li>)}</ul>],
         ["Evidence", <Prose key="evidence">{finding.evidence}</Prose>],
         ["Remediation", finding.remediation && <Prose>{finding.remediation}</Prose>],
+        ["Found by", from.length > 0 && <ObjectiveLinks objectives={from} onSelect={onObjective} />],
       ]} />
     </article>
   );

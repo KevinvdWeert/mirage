@@ -3,15 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Expand, FileSearch, Files as FilesIcon, Folder, LayoutDashboard, ListChecks, PanelLeft, PanelRight, Plus, Settings, Shrink, SquarePen, SquareTerminal, Users, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Expand, FileSearch, Files as FilesIcon, Folder, LayoutDashboard, ListChecks, PanelLeft, PanelRight, Plus, Search as SearchIcon, Settings, Shrink, SquarePen, SquareTerminal, Users, X, type LucideIcon } from "lucide-react";
 import { ApprovalGate } from "@/components/streaming/approval-gate";
 import { useDesktop } from "@/lib/desktop";
+import type { EngagementTimes } from "@/lib/engagement-times";
+import { planStatus, PLAN_STATUS } from "@/lib/objectives";
+import { orderPlan } from "@/lib/plan-graph";
+import type { SearchEntry } from "@/lib/search";
 import { agentName, currentActivity, terminalEntries } from "@/lib/workspace-run/timeline";
 import type { RunMode, SpecialistItem } from "@/lib/workspace-run/types";
 import { AgentAvatar } from "./agent-avatar";
 import { ChatLane } from "./chat-lane";
 import { Composer } from "./composer";
-import { FileCard, Files, FileView, FindingCard, Findings, FindingView, ObjectiveView, Plan, PlanGraph, Specialists, SpecialistView, Terminal, type Finding, type WorkspaceFile } from "./panels";
+import { FileCard, Files, FileView, FindingCard, Findings, FindingView, ObjectiveView, Specialists, SpecialistView, Terminal, type Finding, type WorkspaceFile } from "./panels";
+import { Plan, PlanGraph } from "./plan";
+import { Search } from "./search";
 import { useWorkspace } from "./use-workspace";
 import "./workspace.css";
 
@@ -34,19 +40,20 @@ const keyOf = (tab: Tab) => `${tab.kind}:${tab.ref ?? ""}`;
 
 /** Files the agent writes: findings, reports and everything else it saved. */
 function useArtifacts(engagement: Engagement | undefined, running: boolean) {
-  const [artifacts, setArtifacts] = useState<{ findings: Finding[]; files: WorkspaceFile[] }>({ findings: [], files: [] });
+  const [artifacts, setArtifacts] = useState<{ findings: Finding[]; files: WorkspaceFile[]; times: EngagementTimes | null }>({ findings: [], files: [], times: null });
   useEffect(() => {
     if (!engagement) return;
     const abort = new AbortController();
     const load = async () => {
       try {
-        const [findings, files] = await Promise.all([
+        const [findings, files, times] = await Promise.all([
           fetch(`/api/engagements/${engagement.id}/findings`, { signal: abort.signal }),
           fetch(`/api/workspace/${encodeURIComponent(engagement.name)}/files`, { signal: abort.signal }),
+          fetch(`/api/engagements/${engagement.id}/times`, { signal: abort.signal }),
         ]);
         if (!findings.ok || !files.ok) return;
         const { folders } = await files.json() as { folders: Array<{ files: WorkspaceFile[] }> };
-        setArtifacts({ findings: await findings.json() as Finding[], files: folders.flatMap((folder) => folder.files) });
+        setArtifacts({ findings: await findings.json() as Finding[], files: folders.flatMap((folder) => folder.files), times: times.ok ? await times.json() as EngagementTimes : null });
       } catch { /* Keep what is shown; the next refresh tries again. */ }
     };
     void load();
@@ -70,6 +77,7 @@ export function Workspace({ engagementId }: { engagementId: string }) {
   const [active, setActive] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [searching, setSearching] = useState(false);
   const desktop = useDesktop();
   const opener = useRef<HTMLElement | null>(null);
 
@@ -100,6 +108,16 @@ export function Workspace({ engagementId }: { engagementId: string }) {
 
   const go = useCallback((id: string | null) => router.replace(id ? `${pathname}?c=${id}` : pathname, { scroll: false }), [pathname, router]);
 
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "f") return;
+      event.preventDefault();
+      setSearching(true);
+    };
+    document.addEventListener("keydown", press);
+    return () => document.removeEventListener("keydown", press);
+  }, []);
+
   // Land on the latest conversation once, then leave the choice to the operator.
   const landed = useRef(false);
   useEffect(() => {
@@ -111,7 +129,12 @@ export function Workspace({ engagementId }: { engagementId: string }) {
   function open(kind: TabKind, ref?: string) {
     const tab = { kind, ref };
     if (!tabs.length && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
-    setTabs((current) => (current.some((entry) => keyOf(entry) === keyOf(tab)) ? current : [...current, tab]));
+    setTabs((current) => {
+      if (current.some((entry) => keyOf(entry) === keyOf(tab))) return current;
+      // Walking through the plan keeps one tab instead of adding one per step.
+      const reused = kind === "objective" ? current.findIndex((entry) => entry.kind === kind) : -1;
+      return reused < 0 ? [...current, tab] : current.with(reused, tab);
+    });
     setActive(keyOf(tab));
     setAdding(false);
   }
@@ -151,15 +174,41 @@ export function Workspace({ engagementId }: { engagementId: string }) {
   function panel(entry: Tab): React.ReactNode {
     switch (entry.kind) {
       case "terminal": return <Terminal entries={commands} limit={200} />;
-      case "plan": return <Plan objectives={objectives} onSelect={(id) => open("objective", id)} />;
+      case "plan": return <Plan objectives={objectives} findings={artifacts.findings} times={artifacts.times} running={view?.running ?? false} onSelect={(id) => open("objective", id)} />;
       case "specialists": return <Specialists items={specialists} onOpen={(id) => open("specialist", id)} />;
-      case "findings": return <Findings findings={artifacts.findings} reports={reports} onFinding={(id) => open("finding", id)} onFile={(path) => open("file", path)} />;
+      case "findings": return <Findings engagementId={engagementId} findings={artifacts.findings} reports={reports} onFinding={(id) => open("finding", id)} onFile={(path) => open("file", path)} />;
       case "files": return <Files files={artifacts.files} onOpen={(path) => open("file", path)} />;
       case "file": return engagement && entry.ref ? <FileView engagement={engagement.name} path={entry.ref} /> : null;
-      case "objective": { const found = objectives.find((item) => item.id === entry.ref); return found ? <ObjectiveView objective={found} objectives={objectives} /> : <p className="ws-empty">This objective is not in the current plan.</p>; }
+      case "objective": { const found = objectives.find((item) => item.id === entry.ref); return found ? <ObjectiveView objective={found} objectives={objectives} findings={artifacts.findings} worked={artifacts.times?.objectives[found.id]} onSelect={(id) => open("objective", id)} onFinding={(id) => open("finding", id)} onPlan={() => open("plan")} /> : <p className="ws-empty">This objective is not in the current plan.</p>; }
       case "specialist": { const found = specialists.find((item) => item.id === entry.ref); return found ? <SpecialistView item={found} /> : <p className="ws-empty">This specialist belongs to another conversation.</p>; }
-      case "finding": { const found = artifacts.findings.find((item) => item.id === entry.ref); return found ? <FindingView finding={found} /> : <p className="ws-empty">This finding is no longer available.</p>; }
+      case "finding": { const found = artifacts.findings.find((item) => item.id === entry.ref); return found ? <FindingView finding={found} objectives={objectives} onObjective={(id) => open("objective", id)} /> : <p className="ws-empty">This finding is no longer available.</p>; }
     }
+  }
+
+  function searchable(): SearchEntry[] {
+    return [
+      ...orderPlan(objectives).objectives.map((item) => ({ key: `objective:${item.id}`, group: "Objectives", title: item.title, detail: PLAN_STATUS[planStatus(item)], text: [item.description, item.outcome, item.notes].join(" ") })),
+      ...artifacts.findings.map((item) => ({ key: `finding:${item.id}`, group: "Findings", title: item.title, detail: item.severity.charAt(0).toUpperCase() + item.severity.slice(1), text: [item.id, item.description, item.evidence, item.remediation].join(" ") })),
+      ...artifacts.files.map((item) => ({ key: `file:${item.path}`, group: "Files", title: item.name, detail: item.path })),
+      ...specialists.map((item) => ({ key: `specialist:${item.id}`, group: "Specialists", title: item.title || agentName(item.agent), detail: agentName(item.agent), text: item.brief })),
+      ...(status?.conversations ?? []).map((item) => ({ key: `conversation:${item.id}`, group: "Conversations", title: item.title, detail: item.id === conversationId ? "Open now" : undefined })),
+      ...shown.flatMap((item) => (item.kind === "user" || item.kind === "agent" ? [{ key: `message:${item.id}`, group: "In this conversation", title: item.kind === "user" ? "You" : "Mirage", text: item.text, detail: undefined }] : [])).reverse(),
+    ];
+  }
+  function choose(key: string) {
+    const at = key.indexOf(":");
+    const kind = key.slice(0, at), ref = key.slice(at + 1);
+    setSearching(false);
+    if (kind === "conversation") { setDrawer(false); go(ref); return; }
+    if (kind !== "message") { open(kind as TabKind, ref); return; }
+    setFocused(false);
+    // A narrow window shows either the conversation or a panel.
+    if (matchMedia("(max-width: 1180px)").matches) closeAll();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const row = document.querySelector(`[data-message="${CSS.escape(ref)}"]`);
+      row?.scrollIntoView({ block: "center" });
+      row?.animate([{ backgroundColor: "rgb(255 255 255 / 0.16)" }, { backgroundColor: "transparent" }], { duration: 1800 });
+    }));
   }
 
   const running = specialists.filter((item) => item.status === "running").length;
@@ -173,12 +222,15 @@ export function Workspace({ engagementId }: { engagementId: string }) {
       <nav className="ws-nav" aria-label="Workspace">
         <button type="button" className="ws-icon" aria-label="Conversations" title="Conversations" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}><PanelLeft size={19} aria-hidden /></button>
         <button type="button" className="ws-icon" aria-label="New conversation" title="New conversation" onClick={startNew}><SquarePen size={19} aria-hidden /></button>
+        <button type="button" className="ws-icon" aria-label="Search" title="Search (Ctrl+F)" aria-keyshortcuts="Control+F" onClick={() => setSearching(true)}><SearchIcon size={19} aria-hidden /></button>
         <button type="button" className="ws-icon" aria-label={`Findings and reports, ${findingCount}`} title="Findings and reports" onClick={() => open("findings")}><FileSearch size={19} aria-hidden />{findingCount > 0 && <span className="ws-badge">{findingCount}</span>}</button>
         <button type="button" className="ws-icon" aria-label="Files" title="Files" onClick={() => open("files")}><Folder size={19} aria-hidden /></button>
         <span className="ws-spacer" />
         <Link className="ws-icon" href="/dashboard" aria-label="Dashboard" title="Dashboard"><LayoutDashboard size={19} aria-hidden /></Link>
         <Link className="ws-icon" href="/settings" aria-label="Settings" title="Settings"><Settings size={19} aria-hidden /></Link>
       </nav>
+
+      {searching && <Search entries={searchable()} onChoose={choose} onClose={() => setSearching(false)} />}
 
       <div className="ws-surface" data-panel={tabs.length > 0} data-focused={focused}>
         {drawer && (

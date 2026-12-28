@@ -13,6 +13,7 @@ import {
   Target, FileText, Shield, Radio,
   Loader2, CheckCircle2, XCircle, Clock, AlertTriangle,
 } from "lucide-react";
+import { DECLINED_LABEL, isDeclined, isResolved } from "@/lib/objectives";
 import { cn } from "@/lib/utils";
 import { RenderStructuredDocument } from "@/components/plan/structured-document";
 
@@ -37,6 +38,7 @@ const DOC_META = [
 const statusIcon: Record<string, { icon: typeof CheckCircle2; color: string }> = {
   completed: { icon: CheckCircle2, color: "text-green-800 dark:text-green-400" },
   blocked: { icon: XCircle, color: "text-red-800 dark:text-red-400" },
+  declined: { icon: AlertTriangle, color: "text-amber-800 dark:text-amber-400" },
   "in-progress": { icon: Loader2, color: "text-amber-800 dark:text-amber-400" },
   pending: { icon: Clock, color: "text-muted-foreground" },
   cancelled: { icon: XCircle, color: "text-muted-foreground/50" },
@@ -96,7 +98,8 @@ function Field({ label, value }: { label: string; value: unknown }) {
 function RenderOpplan({ data }: { data: any }) {
   const objectives: any[] = data.objectives ?? [];
   const completed = objectives.filter((o: any) => o.status === "completed").length;
-  const blocked = objectives.filter((o: any) => o.status === "blocked").length;
+  const declined = objectives.filter(isDeclined).length;
+  const blocked = objectives.filter(isResolved).length - completed;
   const total = objectives.length;
   const progress = total > 0 ? ((completed + blocked) / total) * 100 : 0;
 
@@ -126,7 +129,8 @@ function RenderOpplan({ data }: { data: any }) {
           <div className="flex gap-4 text-xs text-muted-foreground">
             <span className="text-green-800 dark:text-green-400">{completed} passed</span>
             <span className="text-red-800 dark:text-red-400">{blocked} blocked</span>
-            <span>{total - completed - blocked} remaining</span>
+            {declined > 0 && <span className="text-amber-800 dark:text-amber-400">{declined} not tested</span>}
+            <span>{total - completed - blocked - declined} remaining</span>
           </div>
         </div>
       </Section>
@@ -149,7 +153,7 @@ function RenderOpplan({ data }: { data: any }) {
                 {objectives
                   .sort((a: any, b: any) => (a.priority ?? 0) - (b.priority ?? 0))
                   .map((obj: any) => {
-                    const st = statusIcon[obj.status] ?? statusIcon.pending;
+                    const st = (isDeclined(obj) ? statusIcon.declined : statusIcon[obj.status]) ?? statusIcon.pending;
                     const StIcon = st.icon;
                     return (
                       <TableRow key={obj.id}>
@@ -182,7 +186,7 @@ function RenderOpplan({ data }: { data: any }) {
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <StIcon className={cn("h-3.5 w-3.5", st.color, obj.status === "in-progress" && "animate-spin")} />
-                            <span className={cn("text-xs", st.color)}>{obj.status}</span>
+                            <span className={cn("text-xs", st.color)}>{isDeclined(obj) ? DECLINED_LABEL.toLowerCase() : obj.status}</span>
                           </div>
                         </TableCell>
                       </TableRow>

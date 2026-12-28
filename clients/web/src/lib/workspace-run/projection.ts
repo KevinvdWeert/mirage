@@ -120,6 +120,7 @@ function parseObjectives(value: unknown): Objective[] {
     outcome: str(raw.outcome),
     notes: str(raw.notes),
     owner: str(raw.owner),
+    evidence: strings(raw.evidence_refs),
   }));
 }
 
@@ -361,6 +362,17 @@ export function openQuestion(state: unknown): Question | null {
     }
   }
   return null;
+}
+
+/** Explain a failed run. The error itself can quote requests, so it stays on the server. */
+export function runFailure(state: unknown): string | null {
+  const error = isDict(state) ? list(state.tasks).filter(isDict).map((task) => str(task.error)).find(Boolean) : undefined;
+  if (!error) return null;
+  if (/timeout|timed out|in time/i.test(error)) return "The run stopped because the model did not finish its answer in time. You can resume it.";
+  if (/unreachable|connect/i.test(error)) return "The run stopped because the model could not be reached. Check the connection and resume it.";
+  if (/rate.?limit|\b429\b|overloaded|\b529\b/i.test(error)) return "The run stopped because the model provider is limiting requests. Wait a moment and resume it.";
+  if (/authentication|\b401\b/i.test(error)) return "The run stopped because the model provider did not accept the account. Check it in the settings.";
+  return "The run stopped on an error in the agent backend. The log shows more: mirage cli logs langgraph";
 }
 
 /** Return items that changed since the last call and remember what was sent. */

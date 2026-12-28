@@ -23,7 +23,7 @@ mirage --browser          # use the browser instead
 | `mirage stop --workspace` | Stop only the workspace. The backend and its runs continue |
 | `mirage restart` | Restart the workspace, rebuilding when the code changed. The backend and its runs continue |
 | `mirage status`, `mirage logs` | Show what runs, or follow the workspace log |
-| `mirage cli settings` | Print the accounts and model choice as JSON, without secrets; `--apply` stores a change |
+| `mirage cli settings` | Print the accounts and model choice as JSON, without secrets; `--apply` stores a change, `--check` compares the Claude token with the Claude Code login |
 | `mirage cli stop` | Stop the whole backend, including active runs |
 
 The backend works on one engagement at a time. In the app, use **Mirage > Switch engagement** (Ctrl+E) or the button in
@@ -31,6 +31,11 @@ the workspace of another engagement.
 
 **Mirage > Settings** (Ctrl+,) turns the backend on and off, sets the model choice, and manages the accounts, tokens and
 API keys the agents use. It also works while the backend is off. A change takes effect when the agents are started again.
+
+When the model provider declines a request, Mirage marks that objective as **Not tested** and goes on with the others.
+The plan, the engagement overview and the Markdown export list what was not tested. Mirage does not ask again or reword
+the request; ask for it in the conversation to reopen it. When it is not clear which objective was declined, or nothing
+else can go on, the turn ends.
 
 Closing the window never stops a run. The app stops the workspace server only when it started that server itself.
 
@@ -107,6 +112,29 @@ Per-objective progress board:
 - MITRE ATT&CK technique IDs per objective
 - OPSEC level indicator
 - Dependency graph (which objectives must complete before this one starts)
+
+The list and the graph follow the order of the work. Point at an objective to see what it waits for and what waits for
+it. In the graph, the arrow keys follow the lines and Enter opens an objective. Zoom with the buttons or Ctrl+scroll, and
+drag to move around.
+
+An objective shows how long the agents worked on it and links to its findings. Silence of more than 30 minutes does not
+count as work, so a stopped run does not add time. Times are recorded from the first run after this version was installed.
+
+### Search
+
+Ctrl+F searches the objectives, findings, files, specialists, conversations and messages of the open workspace. Use the
+arrow keys and Enter to open a result.
+
+### Report
+
+**Report as PDF** in Findings makes a document with the summary, scope, work performed, work that was not tested, and
+findings. The desktop app asks where to save it; a browser opens it as a page to print. Times in the report are rounded to
+whole hours. Quoted evidence in findings is not changed. **Export as Markdown** gives the plan and findings as text.
+
+### When a run stops
+
+The conversation says why a run stopped on an error. The model gets 10 minutes for one answer. To allow more, raise
+`MIRAGE_LLM__TIMEOUT` in `~/.mirage/.env` and `router_settings.timeout` in `config/litellm.yaml`.
 
 ---
 

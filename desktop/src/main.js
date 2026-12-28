@@ -2,8 +2,8 @@
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, Menu, ipcMain, session, shell } = require("electron");
-const { failureMessage, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("./guard.js");
+const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require("electron");
+const { failureMessage, isBackendOff, isEngagementId, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("./guard.js");
 
 const COMMAND = path.join(__dirname, "..", "..", "scripts", "mirage");
 const START_PAGE = path.join(__dirname, "start.html");
@@ -92,9 +92,9 @@ async function openSettings() {
   await window.loadFile(SETTINGS_PAGE);
 }
 
-/** Read the settings, or store a change first. */
-async function settings(change) {
-  const { code, output, stdout } = await run(["cli", "settings", ...(change ? ["--apply"] : [])], change ? JSON.stringify(change) : "");
+/** Read the settings, store a change first, or check the Claude account. */
+async function settings(change, flag = change ? "--apply" : null) {
+  const { code, output, stdout } = await run(["cli", "settings", ...(flag ? [flag] : [])], change ? JSON.stringify(change) : "");
   if (code !== 0) return { error: failureMessage(output) };
   try {
     return { settings: JSON.parse(stdout) };
@@ -122,6 +122,46 @@ async function stopBackend(force) {
 async function closeSettings() {
   if (origin) await window?.loadURL(`${origin}/workspace`);
   else await chooseEngagement();
+}
+
+// ── Report ──────────────────────────────────────────────────────
+
+const PAGE_NUMBER = '<div style="width:100%;padding:0 18mm;font:8px sans-serif;color:#59666a;text-align:right"><span class="pageNumber"></span> / <span class="totalPages"></span></div>';
+
+/** Print the report page to a PDF file that the operator chooses. */
+async function saveReport(engagementId) {
+  const parent = window;
+  if (!parent || !origin) return { error: "The workspace is not open." };
+  const page = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  page.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  page.webContents.on("will-navigate", (event) => event.preventDefault());
+  try {
+    await page.loadURL(`${origin}/report/${engagementId}`);
+    // The server sends the page in parts: the document is hidden until it is complete.
+    const ready = await page.webContents.executeJavaScript(`(async () => {
+      const visible = () => (document.querySelector("main.report")?.offsetHeight ?? 0) > 0;
+      for (let left = 100; left > 0 && !visible(); left--) await new Promise((next) => setTimeout(next, 100));
+      await document.fonts.ready;
+      return visible();
+    })()`);
+    if (!ready) return { error: "The report could not be made." };
+    const pdf = await page.webContents.printToPDF({
+      pageSize: "A4", printBackground: true, preferCSSPageSize: true, generateTaggedPDF: true,
+      displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: PAGE_NUMBER,
+    });
+    const name = page.getTitle().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "security-report";
+    const { canceled, filePath } = await dialog.showSaveDialog(parent, {
+      title: "Save the report", defaultPath: path.join(app.getPath("documents"), `${name}.pdf`),
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    if (canceled || !filePath) return { cancelled: true };
+    await fs.promises.writeFile(filePath, pdf);
+    return { saved: filePath };
+  } catch (error) {
+    return { error: `The report could not be saved: ${error instanceof Error ? error.message : "unknown error"}` };
+  } finally {
+    page.destroy();
+  }
 }
 
 // ── Window ──────────────────────────────────────────────────────
@@ -218,8 +258,10 @@ ipcMain.handle("mirage:choose", (event) => { if (fromWorkspace(event) || fromSet
 // The workspace may open the settings page, but only that page can read or
 // change settings: web content never handles accounts.
 ipcMain.handle("mirage:open-settings", (event) => { if (fromWorkspace(event) || fromStartPage(event)) void openSettings(); });
+ipcMain.handle("mirage:save-report", (event, engagementId) => (fromWorkspace(event) && isEngagementId(engagementId) ? saveReport(engagementId) : { error: "The report could not be made." }));
 ipcMain.handle("mirage:close-settings", (event) => { if (fromSettingsPage(event)) void closeSettings(); });
 ipcMain.handle("mirage:settings", (event) => (fromSettingsPage(event) ? settings(null) : null));
+ipcMain.handle("mirage:check-claude", (event) => (fromSettingsPage(event) ? settings(null, "--check") : null));
 ipcMain.handle("mirage:save-settings", (event, change) => (fromSettingsPage(event) && change ? settings(change) : null));
 ipcMain.handle("mirage:stop-backend", (event, force) => (fromSettingsPage(event) ? stopBackend(force === true) : null));
 

@@ -72,8 +72,8 @@ export function CommandPalette() {
   // Keyboard handler
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      // Ctrl+K or Cmd+K to toggle
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+      // The same shortcut as the search in the workspace.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
         setOpen((prev) => !prev);
         return;

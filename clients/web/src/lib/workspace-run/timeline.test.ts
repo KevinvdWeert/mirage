@@ -9,7 +9,7 @@ const specialist = (id: string, extra: Partial<SpecialistItem> = {}): Specialist
   ({ kind: "specialist", id, agent: "recon", title: "Scan", brief: "", status: "done", steps: [], ...extra });
 const objective = (id: string, blocked_by: string[] = []): Objective => ({
   id, blocked_by, title: `Title ${id}`, status: "pending", phase: "", priority: null, description: "", acceptance_criteria: [],
-  mitre: [], opsec: "", opsec_notes: "", c2_tier: "", outcome: "", notes: "", owner: "",
+  mitre: [], opsec: "", opsec_notes: "", c2_tier: "", outcome: "", notes: "", owner: "", evidence: [],
 });
 
 test("consecutive work is grouped and long pauses are marked", () => {

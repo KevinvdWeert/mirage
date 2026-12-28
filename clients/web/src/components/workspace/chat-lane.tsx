@@ -143,8 +143,8 @@ export function ChatLane({ items, objectives, onOpenSpecialist, empty }: {
           {rows.map((row) => {
             switch (row.kind) {
               case "time": return <time key={row.id} className="ws-time" dateTime={new Date(row.at).toISOString()}>{clock(row.at)}</time>;
-              case "user": return <div key={row.id} className="ws-user">{row.text}</div>;
-              case "agent": return <div key={row.id} className={row.streaming ? "ws-streaming" : undefined}><Prose>{row.text}</Prose></div>;
+              case "user": return <div key={row.id} data-message={row.id} className="ws-user">{row.text}</div>;
+              case "agent": return <div key={row.id} data-message={row.id} className={row.streaming ? "ws-streaming" : undefined}><Prose>{row.text}</Prose></div>;
               case "tools": return <ToolGroup key={row.id} steps={row.steps} objectives={objectives} />;
               case "specialists": return <SpecialistGroup key={row.id} items={row.items} onOpen={onOpenSpecialist} />;
             }

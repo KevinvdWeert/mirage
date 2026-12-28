@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyEvent, createProjection, diffItems, openQuestion, projectItems, unwrapOutput, TEXT_LIMIT } from "./projection";
+import { applyEvent, createProjection, diffItems, openQuestion, projectItems, runFailure, unwrapOutput, TEXT_LIMIT } from "./projection";
 import type { SpecialistItem } from "./types";
 
 const human = (id: string, content: string) => ({ id, type: "human", content });
@@ -150,4 +150,15 @@ test("a specialist keeps its identity once its session starts, so an open tab st
   applyEvent(projection, { id: "2000-0", event: "custom", data: event("s1", "subagent_start", 2, { prompt: "Scan alpha" }) });
   const after = specialists(projectItems(projection, true));
   assert.deepEqual(after.map((item) => item.id), [before.id]);
+});
+
+test("a failed run says why, without quoting the error", () => {
+  const failed = (error: string) => runFailure({ tasks: [{ name: "model", error }] });
+  assert.match(failed("RuntimeError('LLM proxy unreachable (APITimeoutError): Request timed out.')") ?? "", /did not finish its answer in time/);
+  assert.match(failed("RuntimeError('LLM proxy unreachable (APIConnectionError)')") ?? "", /could not be reached/);
+  const other = failed("ValueError('secret-value')") ?? "";
+  assert.match(other, /error in the agent backend/);
+  assert.doesNotMatch(other, /secret-value/);
+  assert.equal(runFailure({ tasks: [{ name: "model", error: null }] }), null);
+  assert.equal(runFailure(null), null);
 });

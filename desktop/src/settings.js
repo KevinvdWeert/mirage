@@ -2,6 +2,8 @@
 const element = (id) => document.getElementById(id);
 const GROUPS = { subscription: "Subscriptions", key: "API keys", local: "On this computer" };
 
+/** Whose Claude account is in use; filled in after the page is shown. */
+let claude = null;
 let view = null;
 /** What the person changed: account order, and only the values they typed. */
 let priority = [];
@@ -21,6 +23,26 @@ function text(tag, content) {
   const node = document.createElement(tag);
   node.textContent = content;
   return node;
+}
+
+function claudeStatus() {
+  const login = claude?.login;
+  switch (claude?.state) {
+    case "login": return `In use: your Claude Code login, ${login}.`;
+    case "same": return `In use: the stored token. It belongs to your Claude Code login, ${login}.`;
+    case "other": return `In use: the stored token. It belongs to a different account than your Claude Code login, ${login}. Remove the token to use that login.`;
+    case "rejected": return "Anthropic no longer accepts the stored token. Make a new one with: claude setup-token";
+    case "unknown": return "It could not be checked which account is in use.";
+    default: return "Checking which account is in use";
+  }
+}
+
+async function checkClaude() {
+  claude = null;
+  const result = await window.mirage.checkClaude().catch(() => null);
+  claude = result?.settings ?? { state: "unknown" };
+  const node = document.getElementById("claude-status");
+  if (node) node.textContent = claudeStatus();
 }
 
 function changed() {
@@ -79,7 +101,13 @@ function accountCard(account, position) {
   head.append(text("h3", account.label), up, down, off);
   card.append(head);
   if (account.help) card.append(text("p", account.help));
-  if (account.loginFound) card.append(text("p", "A login was found on this computer."));
+  if (account.id === "anthropic_oauth" && account.enabled) {
+    const status = text("p", claudeStatus());
+    status.id = "claude-status";
+    status.className = "status";
+    status.setAttribute("role", "status");
+    card.append(status);
+  } else if (account.loginFound) card.append(text("p", "A login was found on this computer."));
   card.append(...account.fields.map((field) => fieldRow(account, field)));
   return card;
 }
@@ -127,6 +155,7 @@ function accept(next) {
   element("content").hidden = false;
   renderBackend();
   render();
+  void checkClaude();
 }
 
 /** Run one action at a time; the buttons wait until it is done. */

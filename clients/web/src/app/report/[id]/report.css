@@ -1,0 +1,20 @@
+/* A document for paper: light, whatever the theme of the app. */
+@page { size: A4; margin: 20mm 18mm; }
+html:has(.report), body:has(.report) { height: auto !important; min-height: 0; overflow: visible !important; background: #fff !important; color-scheme: light !important; }
+.report { max-width: 46rem; margin: 0 auto; padding: 48px 28px 80px; color: #1d2426; background: #fff; font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.report header { padding-bottom: 26px; border-bottom: 2px solid #1d2426; }
+.report header p { color: #59666a; } .report h1 { margin: 2px 0 20px; font-size: 32px; font-weight: 650; line-height: 1.2; }
+.report section { padding-top: 32px; } .report h2 { margin-bottom: 12px; font-size: 21px; font-weight: 650; } .report h3 { margin: 16px 0 6px; font-size: 16.5px; font-weight: 650; line-height: 1.35; }
+.report :is(h4, h5, h6) { margin: 18px 0 5px; font-weight: 650; } .report :is(h2, h3, h4, h5, h6) { break-after: avoid; }
+.report :is(p, ul, ol, pre, table, blockquote) { margin: 0 0 11px; } .report ul { padding-left: 20px; list-style: disc; } .report ol { padding-left: 22px; list-style: decimal; } .report li { margin: 3px 0; }
+.report dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 12px; } .report dt { color: #59666a; font-size: 12.5px; } .report dd { font-weight: 550; }
+.report table { width: 100%; border-collapse: collapse; } .report :is(th, td) { padding: 8px 14px 8px 0; border-bottom: 1px solid #d5dcde; text-align: left; vertical-align: top; } .report th { color: #59666a; font-size: 12.5px; font-weight: 550; } .report tr { break-inside: avoid; } .report section > table :is(th, td):not(:first-child) { white-space: nowrap; }
+.report code { font-family: var(--font-geist-mono), monospace; font-size: 0.88em; } .report pre { padding: 11px 13px; border: 1px solid #d5dcde; border-radius: 6px; background: #f5f7f7; line-height: 1.45; white-space: pre-wrap; } .report a { text-decoration: underline; }
+.report blockquote { padding-left: 14px; border-left: 2px solid #b9c4c7; }
+.report-note { padding: 9px 13px; border: 1px solid #d9b678; border-radius: 6px; background: #fdf7ea; } .report-small { color: #59666a; font-size: 12.5px; }
+.report .report-hosts { display: flex; flex-wrap: wrap; gap: 2px 20px; padding: 0; list-style: none; }
+.report-severity { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; } .report-severity::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #98a4a7; print-color-adjust: exact; }
+.report-severity[data-severity="critical"]::before { background: #c22f1f; } .report-severity[data-severity="high"]::before { background: #dd7320; } .report-severity[data-severity="medium"]::before { background: #d9ac1c; } .report-severity[data-severity="low"]::before { background: #3f8fc0; }
+.report-findings article + article { margin-top: 30px; padding-top: 18px; border-top: 1px solid #b9c4c7; }
+.report-print { float: right; padding: 6px 14px; border: 1px solid #b9c4c7; border-radius: 7px; } .report-print:hover { background: #f0f3f3; }
+@media print { .report { max-width: none; padding: 0; font-size: 10.5pt; } .report-print { display: none; } .report-findings { break-before: page; } }

@@ -3,15 +3,18 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { ReportButton } from "@/components/report-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DECLINED_REASON, isDeclined, isResolved } from "@/lib/objectives";
 import { FileWarning, Network, Play, ArrowRight, ClipboardList, Download, Clock } from "lucide-react";
 
 interface Objective {
   id: string;
   title: string;
   status: string;
+  outcome?: string | null;
   phase: string;
 }
 
@@ -104,9 +107,10 @@ export default function EngagementOverviewPage() {
   }
 
   const completedCount = objectives.filter((o) => o.status === "completed").length;
-  const blockedCount = objectives.filter((o) => o.status === "blocked").length;
+  const resolvedCount = objectives.filter(isResolved).length;
+  const declined = objectives.filter(isDeclined);
   const totalObj = objectives.length;
-  const progress = totalObj > 0 ? Math.round(((completedCount + blockedCount) / totalObj) * 100) : 0;
+  const progress = totalObj > 0 ? Math.round((resolvedCount / totalObj) * 100) : 0;
   const criticalFindings = findings.filter((f) => f.severity === "critical").length;
 
   const stats = [
@@ -180,12 +184,26 @@ export default function EngagementOverviewPage() {
                 />
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {completedCount}/{totalObj} objectives resolved
+                {resolvedCount}/{totalObj} objectives resolved
               </p>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {declined.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Not tested: {declined.length}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p className="text-muted-foreground">{DECLINED_REASON}</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {declined.map((objective) => <li key={objective.id}>{objective.title}</li>)}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Quick actions */}
       <div className="flex gap-2">
@@ -198,6 +216,7 @@ export default function EngagementOverviewPage() {
         <a href={`/api/engagements/${id}/export?format=markdown`} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent">
           <Download className="h-3 w-3" /> Export Markdown
         </a>
+        <ReportButton engagementId={id} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent" />
       </div>
 
       {/* Recent findings */}

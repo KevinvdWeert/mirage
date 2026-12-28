@@ -8,7 +8,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const engagement = await requireEngagement(id);
     const client = langGraph();
     const thread = await requireThread(client, engagement, threadId);
-    const { items, objectives, question, canResume, running, runId } = await readConversation(client, thread.id);
-    return NextResponse.json({ items, objectives, question, canResume, running, runId } satisfies ConversationView);
+    const { items, objectives, question, canResume, failure, running, runId } = await readConversation(client, thread.id);
+    return NextResponse.json({ items, objectives, question, canResume, failure, running, runId } satisfies ConversationView);
   });
 }

@@ -1,4 +1,5 @@
 import { requireAuth, AuthError } from "@/lib/auth-bridge";
+import { isFindingDocument } from "@/lib/finding-document";
 import { prisma } from "@/lib/prisma";
 import { resolveEngagementDir } from "@/lib/workspace";
 import { NextRequest, NextResponse } from "next/server";
@@ -73,10 +74,11 @@ export async function GET(
   try {
     const files = await fs.readdir(findingsDir);
     for (const file of files) {
-      if (!file.startsWith("FIND-") || !file.endsWith(".md")) continue;
+      if (!file.endsWith(".md")) continue;
       try {
         const stat = await fs.stat(path.join(findingsDir, file));
         const content = await fs.readFile(path.join(findingsDir, file), "utf-8");
+        if (!isFindingDocument(file, content)) continue;
         const titleMatch = content.match(/^# (.+)$/m);
         const sevMatch = content.toLowerCase().match(/severity[:\s]*\**(critical|high|medium|low|informational)/);
         events.push({

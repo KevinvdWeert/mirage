@@ -42,4 +42,9 @@ function isBackendOff(output) {
   return /-postgres is not ready|LangGraph is not listening/.test(output);
 }
 
-module.exports = { failureMessage, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin };
+/** Ids come from the workspace page and end up in an address. */
+function isEngagementId(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+}
+
+module.exports = { failureMessage, isEngagementId, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin };

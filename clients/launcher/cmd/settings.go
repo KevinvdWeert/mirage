@@ -327,7 +327,10 @@ var settingsCmd = &cobra.Command{
 the output only says whether one is stored.
 
 With --apply, read a change as JSON from standard input and store it. A change
-takes effect when the agents are started again.`,
+takes effect when the agents are started again.
+
+With --check, ask Anthropic whether the Claude token works and compare its
+account with the Claude Code login on this computer. No model is used.`,
 	Example: "  mirage cli settings\n  mirage cli settings --apply < change.json",
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -345,6 +348,11 @@ takes effect when the agents are started again.`,
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return fmt.Errorf("locate home directory: %w", err)
+		}
+		if check, err := cmd.Flags().GetBool("check"); err != nil {
+			return err
+		} else if check {
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(runClaudeCheck(env, home))
 		}
 		if apply {
 			var change settingsChange
@@ -373,5 +381,7 @@ takes effect when the agents are started again.`,
 
 func init() {
 	settingsCmd.Flags().Bool("apply", false, "Read a change as JSON from standard input and store it")
+	settingsCmd.Flags().Bool("check", false, "Show which Claude account the agents use")
+	settingsCmd.MarkFlagsMutuallyExclusive("apply", "check")
 	rootCmd.AddCommand(settingsCmd)
 }
