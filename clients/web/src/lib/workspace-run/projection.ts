@@ -84,8 +84,11 @@ function clipArgs(args: unknown): Dict {
   );
 }
 
+/** The runtime also writes instructions to the agent as if they were the operator's. */
+const isInternal = (raw: Dict): boolean => isDict(raw.additional_kwargs) && raw.additional_kwargs.mirage_internal === true;
+
 function parseMessages(value: unknown): Message[] {
-  return list(value).filter(isDict).map((raw, index) => ({
+  return list(value).filter(isDict).filter((raw) => !isInternal(raw)).map((raw, index) => ({
     id: str(raw.id) || `message-${index}`,
     type: str(raw.type) === "AIMessageChunk" ? "ai" : str(raw.type),
     name: str(raw.name),

@@ -242,3 +242,57 @@ def test_malformed_data_lines_are_skipped() -> None:
     # Nothing parsed, but the terminator is still produced.
     assert len(chunks) == 1
     assert chunks[0]["is_finished"] is True
+
+
+def _refusal(details: dict[str, Any] | None) -> list[dict[str, Any]]:
+    return list(
+        _to_chunks(
+            _sse(
+                {"type": "message_start", "message": {"usage": {"input_tokens": 2}}},
+                {
+                    "type": "message_delta",
+                    "delta": {"stop_reason": "refusal", "stop_details": details},
+                    "usage": {"output_tokens": 0},
+                },
+                {"type": "message_stop"},
+            )
+        )
+    )
+
+
+def test_refusal_is_reported_instead_of_an_empty_answer() -> None:
+    notice, final = _refusal({"type": "refusal", "category": "cyber", "explanation": "Declined."})
+    assert "declined this request (cyber)" in notice["text"]
+    assert "Declined." in notice["text"]
+    assert final["finish_reason"] == "content_filter"
+
+
+def test_refusal_without_details_is_still_reported() -> None:
+    notice, final = _refusal(None)
+    assert "declined this request" in notice["text"]
+    assert final["finish_reason"] == "content_filter"
+
+
+def test_error_event_inside_a_stream_is_raised(monkeypatch: Any) -> None:
+    class StreamError(Exception):
+        pass
+
+    seen: list[tuple[int, str]] = []
+
+    def fail(status_code: int, text: str, model: str) -> None:
+        seen.append((status_code, text))
+        raise StreamError
+
+    monkeypatch.setattr(_module, "_raise_stream_error", fail)
+    try:
+        list(
+            _to_chunks(
+                _sse(
+                    {"type": "message_start", "message": {"usage": {"input_tokens": 2}}},
+                    {"type": "error", "error": {"type": "overloaded_error", "message": "Busy"}},
+                )
+            )
+        )
+    except StreamError:
+        pass
+    assert seen == [(529, "overloaded_error: Busy")]

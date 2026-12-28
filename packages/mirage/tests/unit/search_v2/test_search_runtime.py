@@ -1101,3 +1101,61 @@ def test_operator_question_and_answer_do_not_start_assessment_work(tmp_path: Pat
     assert not any(
         message.additional_kwargs.get("mirage_internal") for message in result["messages"]
     )
+
+
+def _internal(messages: list) -> list:
+    return [message for message in messages if message.additional_kwargs.get("mirage_internal")]
+
+
+def test_provider_refusal_ends_the_turn_without_continuation_requests(tmp_path: Path) -> None:
+    refusal = AIMessage(
+        content="The model provider declined this request.",
+        response_metadata={"finish_reason": "content_filter"},
+    )
+    graph = create_agent(
+        ToolModel(responses=[refusal]),
+        middleware=[
+            SearchRuntimeMiddleware(FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+        ],
+        checkpointer=InMemorySaver(),
+    )
+    config: RunnableConfig = {
+        "configurable": {
+            "thread_id": "refused",
+            "search_policy_version": 2,
+            "search_run_id": "run-1",
+        }
+    }
+    result = graph.invoke({"messages": [HumanMessage(content="Continue")]}, config=config)
+    assert len(result["messages"]) == 2
+    session = SearchSession.model_validate_json(result["search_state"])
+    assert session.final_attempts == 0 and session.disposition is None
+    assert not graph.get_state(config).next
+
+
+def test_new_assessment_turn_restores_the_continuation_budget(tmp_path: Path) -> None:
+    @tool(description="Synthetic assessment operation; never contacts a target")
+    def execute() -> str:
+        return "Synthetic experiment completed"
+
+    graph = create_agent(
+        ToolModel(
+            responses=[
+                AIMessage(content="", tool_calls=[{"id": "x", "name": "execute", "args": {}}]),
+                *[AIMessage(content="Done without evidence") for _ in range(4)],
+            ]
+        ),
+        tools=[execute],
+        middleware=[
+            SearchRuntimeMiddleware(FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+        ],
+        checkpointer=InMemorySaver(),
+    )
+    config: RunnableConfig = {"configurable": {"thread_id": "spent"}}
+    session = SearchSession(
+        thread_id="spent", run_id="spent", started_at="2026-10-25T00:00:00Z", final_attempts=3
+    )
+    graph.update_state(config, {"search_state": session.model_dump_json()}, as_node="tools")
+    with pytest.raises(SearchContractError, match="premature closure"):
+        graph.invoke({"messages": [HumanMessage(content="Continue")]}, config=config)
+    assert len(_internal(graph.get_state(config).values["messages"])) == 3

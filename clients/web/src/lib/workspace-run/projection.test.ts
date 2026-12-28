@@ -118,6 +118,12 @@ test("internal reminders and credentials in graph state never reach the view", (
   assert.doesNotMatch(JSON.stringify([items, projection.objectives]), /sk-secret/);
 });
 
+test("instructions the runtime writes to the agent are not shown as the operator's", () => {
+  const messages = [human("h1", "Go"), { ...human("h2", "Runtime directive"), additional_kwargs: { mirage_internal: true } }, ai("a1", "Hi")];
+  const items = projectItems(createProjection({ values: { messages } }, 0), false);
+  assert.deepEqual(items.map((item) => item.id), ["h1", "a1"]);
+});
+
 test("only changed items are sent again", () => {
   const sent = new Map<string, string>();
   const first = { kind: "agent", id: "a", text: "1" } as const;

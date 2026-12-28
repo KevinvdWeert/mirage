@@ -733,6 +733,8 @@ class ClaudeCodeCustomHandler(CustomLLM):
             and block.get("type") == "text"
             and isinstance(block.get("text"), str)
         ]
+        if data.get("stop_reason") == "refusal":
+            text_parts.append(_refusal_notice(data.get("stop_details")))
         response_text = "\n".join(text_parts) if text_parts else None
 
         # Extract tool_use blocks → OpenAI tool_calls format
@@ -1142,18 +1144,42 @@ class _AnthropicSseAccumulator:
             return self._on_block_stop(int(event.get("index", 0)))
 
         if kind == "message_delta":
-            stop = (event.get("delta") or {}).get("stop_reason")
+            delta = event.get("delta") or {}
+            stop = delta.get("stop_reason")
             if isinstance(stop, str):
                 self._stop_reason = stop
             self._absorb_usage(event.get("usage"))
+            if stop == "refusal":
+                return [self._text_chunk(_refusal_notice(delta.get("stop_details")))]
             return []
 
         if kind == "message_stop":
             self._finished = True
             return [self._final_chunk()]
 
-        # ping / error / unknown event types carry no chunk.
+        if kind == "error":
+            # The HTTP status was already 200, so this is the only signal.
+            error = event.get("error") or {}
+            error_type = str(error.get("type") or "api_error")
+            _raise_stream_error(
+                _STREAM_ERROR_STATUS.get(error_type, 500),
+                f"{error_type}: {error.get('message') or 'no details'}",
+                "claude",
+            )
+
+        # ping / unknown event types carry no chunk.
         return []
+
+    @staticmethod
+    def _text_chunk(text: str) -> dict[str, Any]:
+        return {
+            "text": text,
+            "is_finished": False,
+            "finish_reason": "",
+            "index": 0,
+            "tool_use": None,
+            "usage": None,
+        }
 
     def _on_delta(self, event: dict[str, Any]) -> list[dict[str, Any]]:
         delta = event.get("delta") or {}
@@ -1162,16 +1188,7 @@ class _AnthropicSseAccumulator:
             text = delta.get("text")
             if not isinstance(text, str) or not text:
                 return []
-            return [
-                {
-                    "text": text,
-                    "is_finished": False,
-                    "finish_reason": "",
-                    "index": 0,
-                    "tool_use": None,
-                    "usage": None,
-                }
-            ]
+            return [self._text_chunk(text)]
         if dtype == "input_json_delta":
             block = self._tool_blocks.get(int(event.get("index", 0)))
             fragment = delta.get("partial_json")
@@ -1222,7 +1239,7 @@ class _AnthropicSseAccumulator:
 
     def _final_chunk(self) -> dict[str, Any]:
         self._finished = True
-        if self._tool_count:
+        if self._tool_count and self._stop_reason != "refusal":
             finish_reason = "tool_calls"
         else:
             finish_reason = _map_stop_reason(self._stop_reason) if self._stop_reason else "stop"
@@ -1250,7 +1267,32 @@ def _map_stop_reason(anthropic_reason: str) -> str:
         "end_turn": "stop",
         "max_tokens": "length",
         "stop_sequence": "stop",
+        "refusal": "content_filter",
     }.get(anthropic_reason, "stop")
+
+
+def _refusal_notice(details: Any) -> str:
+    """Say that the provider declined; its response itself carries no text."""
+    details = details if isinstance(details, dict) else {}
+    category, explanation = details.get("category"), details.get("explanation")
+    notice = "The model provider declined this request"
+    if isinstance(category, str) and category:
+        notice += f" ({category})"
+    notice += "."
+    if isinstance(explanation, str) and explanation:
+        notice += f" {explanation}"
+    return notice
+
+
+# HTTP statuses Anthropic documents for the error types a stream can carry.
+_STREAM_ERROR_STATUS = {
+    "invalid_request_error": 400,
+    "authentication_error": 401,
+    "permission_error": 403,
+    "not_found_error": 404,
+    "rate_limit_error": 429,
+    "overloaded_error": 529,
+}
 
 
 # ── Module-level instance ────────────────────────────────────────────

@@ -291,9 +291,21 @@ class SearchRuntimeMiddleware(AgentMiddleware):
                         "search_state": session.model_dump_json(),
                         "search_receipt": "",
                     }
+                if session.final_attempts and not state.get("search_turn_active"):
+                    # A new turn gets its own continuation requests; a turn that
+                    # used them all up must not end this one at once.
+                    session = session.model_copy(update={"final_attempts": 0})
+                    return {
+                        "search_turn_active": True,
+                        "search_state": session.model_dump_json(),
+                    }
                 return {"search_turn_active": True}
             return None
         if not state.get("search_turn_active"):
+            return None
+        if latest.response_metadata.get("finish_reason") == "content_filter":
+            # The provider declined. Asking again gets the same answer, so end
+            # the turn and leave the search pending for the operator.
             return None
         session = SearchSession.model_validate_json(state.get("search_state", ""))
         if session.disposition is not None and state.get("search_receipt"):
