@@ -65,6 +65,7 @@ retired Electron package and remain supported.
 - [Design](design/): contracts and design investigations; the extension contract
   is the current extension entry point.
 - [Proposals](proposals/): proposed approaches, not promises of current behavior.
+  Planned for Mirage: [control from a phone](proposals/phone-remote-control.md).
 - [Research](research/): investigations and observations tied to their dates.
 - [Verification](verification/), [validation](validation/), and [releases](releases/):
   evidence for specific source revisions and environments.
