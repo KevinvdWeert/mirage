@@ -1,256 +1,92 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { ChevronRight, Download, MessageSquare } from "lucide-react";
 import { ReportButton } from "@/components/report-button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { DECLINED_REASON, isDeclined, isResolved } from "@/lib/objectives";
-import { FileWarning, Network, Play, ArrowRight, ClipboardList, Download, Clock } from "lucide-react";
+import { PlanGraph } from "@/components/workspace/plan";
+import type { EngagementSummary } from "@/lib/engagement-overview";
+import { DECLINED_REASON, isDeclined, planFocus } from "@/lib/objectives";
+import { readRules, windowState } from "@/lib/rules-of-engagement";
+import { shortCount } from "@/lib/usage";
+import { useJson } from "@/lib/use-json";
 
-interface Objective {
-  id: string;
-  title: string;
-  status: string;
-  outcome?: string | null;
-  phase: string;
+const day = (value: Date) => value.toLocaleDateString([], { day: "numeric", month: "long", timeZone: "UTC" });
+const sentence = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+function outcome({ objectives, findings }: EngagementSummary): string {
+  if (!objectives.length) return "Nothing has been tested yet. Open the workspace to make a plan and start.";
+  const done = objectives.filter((objective) => objective.status === "completed").length;
+  const found = findings.length ? `${findings.length} finding${findings.length === 1 ? "" : "s"}` : "no findings";
+  const focus = planFocus(objectives);
+  const next = focus?.state === "now" ? ` Working on: ${focus.objectives[0].title}` : focus?.state === "next" ? ` Up next: ${focus.objectives[0].title}` : "";
+  return `${done} of ${objectives.length} objectives completed, with ${found}.${next}`;
 }
 
-interface Finding {
-  id: string;
-  title: string;
-  severity: string;
-}
-
-const severityBadge: Record<string, string> = {
-  critical: "bg-red-500/20 text-red-800 dark:text-red-300",
-  high: "bg-orange-500/20 text-orange-800 dark:text-orange-300",
-  medium: "bg-yellow-500/20 text-yellow-800 dark:text-yellow-300",
-  low: "bg-blue-500/20 text-blue-800 dark:text-blue-300",
-  informational: "bg-slate-500/20 text-slate-800 dark:text-slate-300",
-};
-
+/** One target: what may be tested, how far it is and what came out. */
 export default function EngagementOverviewPage() {
-  const params = useParams();
+  const id = String(useParams().id);
   const router = useRouter();
-  const id = params.id as string;
-  const [loading, setLoading] = useState(true);
-  const [objectives, setObjectives] = useState<Objective[]>([]);
-  const [findings, setFindings] = useState<Finding[]>([]);
-  const [graphNodeCount, setGraphNodeCount] = useState(0);
+  const { data, error } = useJson<EngagementSummary>(`/api/engagements/${id}/summary`, 15_000);
+  if (!data) return <p className="ws-empty">{error ?? "Loading"}</p>;
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        // Check if opplan exists first
-        const opplanRes = await fetch(`/api/engagements/${id}/opplan`);
-        if (!active) return;
-        if (!opplanRes.ok) {
-          if (opplanRes.status === 404) {
-            router.replace(`/workspace/${id}`);
-            return;
-          }
-          // Other errors — show empty state
-          if (active) setLoading(false);
-          return;
-        }
-        const opplanData = await opplanRes.json();
-        if (!active) return;
-        const objs: Objective[] = opplanData.objectives ?? [];
-        if (objs.length === 0) {
-          router.replace(`/workspace/${id}`);
-          return;
-        }
-        setObjectives(objs);
-
-        // Fetch findings and graph in parallel
-        const [findingsRes, graphRes] = await Promise.all([
-          fetch(`/api/engagements/${id}/findings`).catch(() => null),
-          fetch(`/api/engagements/${id}/graph`).catch(() => null),
-        ]);
-
-        if (!active) return;
-
-        if (findingsRes?.ok) {
-          const f: Finding[] = await findingsRes.json();
-          setFindings(f);
-        }
-
-        if (graphRes?.ok) {
-          const g = await graphRes.json();
-          setGraphNodeCount(g.nodes?.length ?? 0);
-        }
-      } catch {
-        // Network error — don't redirect, just show empty state
-        if (active) setLoading(false);
-        return;
-      }
-      if (active) setLoading(false);
-    }
-    load();
-    return () => { active = false; };
-  }, [id, router]);
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Card key={i}><CardContent className="pt-6"><Skeleton className="h-20 w-full" /></CardContent></Card>
-          ))}
+  const { objectives, findings, usage } = data;
+  const rules = readRules(data.roe);
+  const state = windowState(rules.windows, Date.now());
+  const declined = objectives.filter(isDeclined);
+  return (
+    <div className="ws-view">
+      <div className="ws-head">
+        <div className="ws-lead"><h1>{data.name}</h1><p>{outcome(data)}</p></div>
+        <div className="ws-actions">
+          <Link className="ws-pill" data-strong href={`/workspace/${id}`}><MessageSquare size={14} aria-hidden /> Open workspace</Link>
+          {objectives.length > 0 && <><ReportButton engagementId={id} className="ws-pill" />
+            <a className="ws-pill" href={`/api/engagements/${id}/export?format=markdown`} download><Download size={14} aria-hidden /> Markdown</a>
+            <a className="ws-pill" href={`/api/engagements/${id}/export?format=json`} download><Download size={14} aria-hidden /> JSON</a></>}
         </div>
       </div>
-    );
-  }
 
-  const completedCount = objectives.filter((o) => o.status === "completed").length;
-  const resolvedCount = objectives.filter(isResolved).length;
-  const declined = objectives.filter(isDeclined);
-  const totalObj = objectives.length;
-  const progress = totalObj > 0 ? Math.round((resolvedCount / totalObj) * 100) : 0;
-  const criticalFindings = findings.filter((f) => f.severity === "critical").length;
+      {objectives.length > 0 && <section aria-label="Plan"><PlanGraph objectives={objectives} findings={findings} onSelect={(objective) => router.push(`/workspace/${id}?open=objective:${encodeURIComponent(objective)}`)} /></section>}
 
-  const stats = [
-    {
-      label: "Objectives",
-      value: totalObj,
-      subValue: `${completedCount} completed`,
-      icon: ClipboardList,
-      href: "plan",
-      color: "text-emerald-800 dark:text-emerald-400",
-    },
-    {
-      label: "Findings",
-      value: findings.length,
-      subValue: `${criticalFindings} critical`,
-      icon: FileWarning,
-      href: "findings",
-      color: "text-red-800 dark:text-red-400",
-    },
-    {
-      label: "Attack Graph",
-      value: graphNodeCount,
-      subValue: "nodes discovered",
-      icon: Network,
-      href: "graph",
-      color: "text-cyan-800 dark:text-cyan-400",
-    },
-  ];
-
-  return (
-    <div className="space-y-6">
-      {/* Stats grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => (
-          <Link key={stat.label} href={`/engagements/${id}/${stat.href}`}>
-            <Card className="group cursor-pointer transition-colors hover:border-primary/30">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  {stat.label}
-                </CardTitle>
-                <stat.icon className={`h-4 w-4 ${stat.color}`} />
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-end justify-between">
-                  <div>
-                    <span className="text-3xl font-bold">{stat.value}</span>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{stat.subValue}</p>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
-
-        {/* Progress card */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Progress
-            </CardTitle>
-            <Play className="h-4 w-4 text-amber-800 dark:text-amber-400" />
-          </CardHeader>
-          <CardContent>
-            <div>
-              <span className="text-3xl font-bold">{progress}%</span>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
-                <div
-                  className="h-full rounded-full bg-primary transition-all duration-500"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {resolvedCount}/{totalObj} objectives resolved
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {declined.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Not tested: {declined.length}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <p className="text-muted-foreground">{DECLINED_REASON}</p>
-            <ul className="list-disc space-y-1 pl-5">
-              {declined.map((objective) => <li key={objective.id}>{objective.title}</li>)}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Quick actions */}
-      <div className="flex gap-2">
-        <Link href={`/engagements/${id}/timeline`} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent">
-          <Clock className="h-3 w-3" /> Timeline
-        </Link>
-        <a href={`/api/engagements/${id}/export?format=json`} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent">
-          <Download className="h-3 w-3" /> Export JSON
-        </a>
-        <a href={`/api/engagements/${id}/export?format=markdown`} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent">
-          <Download className="h-3 w-3" /> Export Markdown
-        </a>
-        <ReportButton engagementId={id} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent" />
-      </div>
-
-      {/* Recent findings */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Recent Findings</CardTitle>
-          {findings.length > 0 && (
-            <Link href={`/engagements/${id}/findings`} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
-              View all <ArrowRight className="h-3 w-3" />
+      <div className="ws-split">
+        <div className="ws-stack">
+          <h2>What was found</h2>
+          {findings.length === 0 && <p className="ws-empty">No findings yet.</p>}
+          {findings.map((finding) => (
+            <Link key={finding.id} className="ws-card ws-line" href={`/workspace/${id}?open=finding:${encodeURIComponent(finding.id)}`}>
+              <span className="ws-severity" data-severity={finding.severity.toLowerCase()} aria-hidden />
+              <span className="ws-line-text"><strong>{finding.title}</strong><span>{[sentence(finding.severity), finding.status, finding.asset].filter(Boolean).join(" · ")}</span></span>
+              <ChevronRight size={16} aria-hidden />
             </Link>
+          ))}
+          {data.notes.map((note) => <p key={note} className="ws-note">{note}</p>)}
+          {declined.length > 0 && (
+            <section className="ws-declined" aria-labelledby="declined">
+              <h3 id="declined">{declined.length} not tested</h3>
+              <p>{DECLINED_REASON}</p>
+              <ul>{declined.map((objective) => <li key={objective.id}>{objective.title}</li>)}</ul>
+            </section>
           )}
-        </CardHeader>
-        <CardContent>
-          {findings.length === 0 ? (
-            <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-              No findings yet — run the engagement to discover vulnerabilities
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {findings.slice(-5).reverse().map((f) => (
-                <div key={f.id} className="flex items-center justify-between rounded-lg border border-border/50 p-3">
-                  <div className="min-w-0 flex-1">
-                    <span className="text-sm font-medium truncate block">{f.title}</span>
-                    <span className="text-xs text-muted-foreground">{f.id}</span>
-                  </div>
-                  <Badge className={`shrink-0 text-xs ${severityBadge[f.severity] ?? "bg-zinc-500/20"}`}>
-                    {f.severity}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        </div>
+
+        <aside className="ws-stack ws-side" aria-label="Rules and effort">
+          <div>
+            <h2>Test window</h2>
+            {state ? <><strong className={state.open ? "ws-open" : "ws-shut"}>{state.text}</strong>{rules.windows.map((entry) => <p key={entry.from.getTime()}>{day(entry.from)} to {day(entry.to)}</p>)}</> : <p>No dates were set.</p>}
+          </div>
+          <div>
+            <h2>In scope<small>{rules.inScope.length}</small></h2>
+            {rules.inScope.length ? <ul className="ws-hosts">{rules.inScope.map((entry) => <li key={entry.target}><code>{entry.target}</code></li>)}</ul> : <p>No scope yet. Red cannot start without it.</p>}
+          </div>
+          {rules.outOfScope.length > 0 && <div><h2>Off limits</h2><ul className="ws-hosts">{rules.outOfScope.map((entry) => <li key={entry.target} data-out><code>{entry.target}</code></li>)}</ul></div>}
+          <div>
+            <h2>Effort</h2>
+            {data.worked && <p>{data.worked} of work</p>}
+            <p>{usage.answers ? <>{shortCount(usage.written)} tokens written in {usage.answers.toLocaleString()} answers. <Link className="ws-link" href="/usage">See usage</Link></> : "No model use yet."}</p>
+            {data.lastActivity && <p>Last active {new Date(data.lastActivity).toLocaleString([], { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

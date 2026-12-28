@@ -62,8 +62,10 @@ def _install(name: str, stub: types.ModuleType) -> None:
 
 _install("litellm", _FAKE_LITELLM)
 _install("oauth_token_store", _FAKE_OAUTH)
-_install("httpx", types.ModuleType("httpx"))
 _install("http_client", _FAKE_HTTP_CLIENT)
+_FAKE_USAGE = types.ModuleType("usage_limits")
+_FAKE_USAGE.remember_limits = lambda *_a, **_kw: None
+_install("usage_limits", _FAKE_USAGE)
 
 _module = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_module)

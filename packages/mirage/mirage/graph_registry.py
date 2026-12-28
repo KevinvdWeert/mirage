@@ -43,6 +43,7 @@ STANDARD_GRAPHS: dict[str, str] = {
     "contract_auditor": "./mirage/agents/standard/contract_auditor.py:graph",
     "cloud_hunter": "./mirage/agents/standard/cloud_hunter.py:graph",
     "ad_operator": "./mirage/agents/standard/ad_operator.py:graph",
+    "blue_cell": "./mirage/agents/standard/blue_cell.py:graph",
     "phisher": "./mirage/agents/standard/phisher.py:graph",
     "mobile_operator": "./mirage/agents/standard/mobile_operator.py:graph",
     "wireless_operator": "./mirage/agents/standard/wireless_operator.py:graph",

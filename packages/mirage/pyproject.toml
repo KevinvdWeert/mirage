@@ -104,11 +104,7 @@ telemetry = [
 # pyjwt[crypto] backs the JWT (OAuth 2.1 resource-server) auth mode on the
 # streamable-http transport; shared-secret + stdio modes never import it.
 mcp = ["mcp>=1.30.0,<2", "pyjwt[crypto]>=2.10"]
-# Blue observation (the AutoBot package — the defensive sibling). Installing
-# this extra serves the autobot graph on the Mirage server via the
-# ``mirage.agents`` entry-point (migration stage 2c, design doc §0.3/§0.5).
-blue = ["bs-autobot>=0.1.1"]
-all = ["mirage[neo4j,telemetry,mcp,blue]"]
+all = ["mirage[neo4j,telemetry,mcp]"]
 
 [project.scripts]
 mirage-cli = "mirage.cli.__main__:main"

@@ -103,7 +103,7 @@ function parseMessages(value: unknown): Message[] {
   }));
 }
 
-function parseObjectives(value: unknown): Objective[] {
+export function parseObjectives(value: unknown): Objective[] {
   return list(value).filter(isDict).map((raw) => ({
     id: str(raw.id),
     title: str(raw.title),

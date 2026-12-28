@@ -67,7 +67,7 @@ From the terminal UI, run `/web` (or `/web up`) to start the dashboard. It is th
 1. Launch Mirage (`mirage cli`). To use the browser UI, run `/web` and open <http://localhost:3000>.
 2. In the CLI, choose **New engagement**, enter its name, in-scope targets and exclusions, then review the normalized scope. Optional discovery suggestions are included only when selected. The launcher writes the machine RoE and opens Red. No prewritten scope file or Plan session is required for this path. For an existing engagement with missing scope, import a reviewed RoE with `/scope import <file> --confirm`. There is no separate `/mode red approve` command. The web dashboard uses its own engagement setup form.
 3. Direct approved Red does not require planning documents. Use `/plan` (or `/mode plan`) explicitly for optional Soundwave discussion and planning, then send your planning message; publication leaves you in Plan. See [engagement workflow](engagement-workflow.md) and [RoE provisioning](roe-provisioning.md).
-4. Use `/mode plan`, `/mode red`, or `/mode blue` within the CLI session, or the web live-view selector. Red runs specialist operations under the approved RoE; Blue investigation needs a connected local sensor.
+4. Use `/mode plan`, `/mode red`, or `/mode blue` within the CLI session, or the web live-view selector. Red runs specialist operations under the approved RoE; Blue works from the findings of Red in the web workspace, and from a local sensor when one runs. In the CLI, Blue needs that sensor.
 
 The CLI accepts network targets such as domains, URLs, IPs/CIDRs and supported
 globs, normalizes them to host-level scope, and previews dropped or expanded

@@ -91,6 +91,14 @@ UNTRUSTED_TOOL_NAMES: frozenset[str] = frozenset(
         # attacker-influenceable and must reach the model quarantined.
         "web_fetch",
         "web_search",
+        # Blue reads requests and logs that an attacker wrote, and findings that
+        # quote them.
+        "blue_sensor_scan",
+        "blue_sensor_events",
+        "blue_sensor_search",
+        "blue_sensor_timeline",
+        "blue_sensor_body",
+        "blue_read_findings",
     }
 )
 

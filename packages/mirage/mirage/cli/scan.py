@@ -39,27 +39,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from mirage.blue_cell import engagement_config as bc
 from mirage.roe_materialization import materialize_engagement_roe
-
-
-def _bluecell():
-    """Resolve the blue engagement-configuration module (optional dependency).
-
-    The module lives in the AutoBot package (migration stage 2c, identity
-    renamed to autobot). Without it installed the blue engagement surfaces
-    fail with a clean install hint instead of breaking the CLI import —
-    Blue observation is optional.
-    """
-    try:
-        from autobot.bluecell import engagement_config as bc
-    except ImportError as exc:  # pragma: no cover - install-shape dependent
-        raise RuntimeError(
-            "Blue engagement configuration requires the AutoBot package. "
-            "Install it with: pip install mirage[blue]  (or install "
-            "autobot from the BitterSecurity/AutoBot repository)"
-        ) from exc
-    return bc
-
 
 log = logging.getLogger(__name__)
 
@@ -324,12 +305,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.blue_target:
         # Blue observation is optional: the engagement runs fine without it.
         # Fail closed on a broken blue configuration, never on its absence.
-        _bc = _bluecell()
-        reviewed = _bc.config_path(engagement_name).exists()
+        reviewed = bc.config_path(engagement_name).exists()
         try:
-            _bc.materialize_blue_config(
+            bc.materialize_blue_config(
                 engagement_name,
-                _bc.build_local_target_config(
+                bc.build_local_target_config(
                     args.blue_target,
                     logs=[args.blue_logs] if args.blue_logs else None,
                 ),
@@ -343,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
         else:
-            print(f"blue configuration: {_bc.config_path(engagement_name)}", file=sys.stderr)
+            print(f"blue configuration: {bc.config_path(engagement_name)}", file=sys.stderr)
 
     mode_cfg = _MODE_DEFAULTS[args.scan_mode]
     timeout = args.timeout or mode_cfg["timeout"]

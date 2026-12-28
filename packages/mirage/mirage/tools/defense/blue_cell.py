@@ -4,8 +4,8 @@ The Offensive Vaccine pipeline documents a ``Defender`` that writes Sigma
 rules, but nothing in the OSS ever ran those rules against the agent's own
 activity (``docs/features/blue-cell.md``). ``blue_cell_scan`` is that missing
 runtime: it replays the engagement's sandbox session logs through the shipped
-:class:`~autobot.bluecell.tap.BlueCellTap` +
-:class:`~autobot.bluecell.rule_match.RuleMatcher`, and records every rule
+:class:`~mirage.blue_cell.tap.BlueCellTap` +
+:class:`~mirage.blue_cell.rule_match.RuleMatcher`, and records every rule
 that fires as a ``DetectionFired`` node in the knowledge graph — linked
 ``-[:USES_RULE]->`` the ``DefenseAction`` (the rule artifact) and
 ``-[:DETECTED]->`` the offensive ``Finding`` / ``Technique`` it caught.
@@ -29,28 +29,9 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
+from mirage.blue_cell import rule_match, tap
 from mirage.tools.research._state import _json, graph_transaction
 from mirage_core.types.kg import Edge, EdgeKind, KnowledgeGraph, Node, NodeKind
-
-
-def _bluecell_sensor():
-    """Resolve the AutoBot detection modules (optional dependency).
-
-    The rule engine and tap moved to the AutoBot package (migration stage
-    2c). Without it installed the KG scan tool fails with a clean install
-    hint at call time instead of breaking the tools import — Blue is
-    optional.
-    """
-    try:
-        from autobot.bluecell import rule_match, tap
-    except ImportError as exc:  # pragma: no cover - install-shape dependent
-        raise RuntimeError(
-            "The blue_cell scan tool requires the AutoBot package. "
-            "Install it with: pip install mirage[blue]  (or install "
-            "autobot from the BitterSecurity/AutoBot repository)"
-        ) from exc
-    return rule_match, tap
-
 
 # Bundled baseline ruleset — schema reference + bootstrap coverage. Operators
 # point ``rules_path`` at their Detector-produced ruleset for real engagements.
@@ -161,7 +142,6 @@ def _scan_and_record(
 ) -> dict[str, Any]:
     """Replay the tap, evaluate rules, record detections, return coverage."""
     rules_path = rules_path or str(_BUNDLED_RULES)
-    rule_match, tap = _bluecell_sensor()
     rules = rule_match.load_rules(rules_path)
     matcher = rule_match.RuleMatcher(rules)
     events = tap.BlueCellTap(workspace_path).read_batch()

@@ -1,37 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import {
-  Target, FileText, Shield, Radio,
-  Loader2, CheckCircle2, XCircle, Clock, AlertTriangle,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Loader2, PenLine, XCircle } from "lucide-react";
 import { DECLINED_LABEL, isDeclined, isResolved } from "@/lib/objectives";
+import { PLAN_DOCUMENTS, isWrittenByPlan } from "@/lib/plan-documents";
+import { readRules, type ScopeEntry } from "@/lib/rules-of-engagement";
+import { useJson } from "@/lib/use-json";
 import { cn } from "@/lib/utils";
 import { RenderStructuredDocument } from "@/components/plan/structured-document";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-
-// ── Document metadata ──────────────────────────────────────────────
-
-const DOC_META = [
-  { key: "opplan", label: "OPPLAN", desc: "Operations Plan", icon: Target, color: "text-amber-800 dark:text-amber-400" },
-  { key: "roe", label: "ROE", desc: "Rules of Engagement", icon: Shield, color: "text-emerald-800 dark:text-emerald-400" },
-  { key: "threat-profile", label: "Threat Profile", desc: "Adversary Persona and TTPs", icon: Target, color: "text-red-800 dark:text-red-400" },
-  { key: "conops", label: "CONOPS", desc: "Concept of Operations", icon: FileText, color: "text-cyan-800 dark:text-cyan-400" },
-  { key: "deconfliction", label: "Deconfliction", desc: "Deconfliction Plan", icon: Radio, color: "text-purple-800 dark:text-purple-400" },
-  { key: "contact", label: "Contacts", desc: "Contact and Escalation Plan", icon: FileText, color: "text-blue-800 dark:text-blue-400" },
-  { key: "data-handling", label: "Data Handling", desc: "Evidence Retention and Custody", icon: Shield, color: "text-teal-800 dark:text-teal-400" },
-  { key: "abort", label: "Abort Plan", desc: "Emergency Halt Conditions", icon: AlertTriangle, color: "text-orange-800 dark:text-orange-400" },
-  { key: "cleanup", label: "Cleanup Plan", desc: "Artifact Removal Plan", icon: CheckCircle2, color: "text-lime-800 dark:text-lime-400" },
-] as const;
 
 // ── Status helpers ─────────────────────────────────────────────────
 
@@ -362,9 +347,21 @@ function RenderConops({ data }: { data: any }) {
 
 // ── ROE renderer ───────────────────────────────────────────────────
 
+const day = (value: Date) => value.toLocaleDateString([], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+function ScopeTable({ entries }: { entries: ScopeEntry[] }) {
+  // Scope from a target you typed in has no types or notes.
+  const typed = entries.some((entry) => entry.type), noted = entries.some((entry) => entry.notes);
+  return (
+    <table className="ws-table">
+      <thead><tr><th scope="col">Target</th>{typed && <th scope="col">Type</th>}{noted && <th scope="col">Notes</th>}</tr></thead>
+      <tbody>{entries.map((entry) => <tr key={entry.target}><td><code>{entry.target}</code></td>{typed && <td>{entry.type}</td>}{noted && <td>{entry.notes}</td>}</tr>)}</tbody>
+    </table>
+  );
+}
+
 function RenderRoe({ data }: { data: any }) {
-  const inScope: any[] = data.in_scope ?? [];
-  const outScope: any[] = data.out_of_scope ?? [];
+  const { inScope, outOfScope: outScope, windows } = readRules(data);
   const prohibited: string[] = data.prohibited_actions ?? [];
   const permitted: string[] = data.permitted_actions ?? [];
   const contacts: any[] = data.escalation_contacts ?? [];
@@ -380,32 +377,14 @@ function RenderRoe({ data }: { data: any }) {
         <Field label="Testing Window" value={data.testing_window} />
         <Field label="Authorization" value={data.authorization_reference} />
         <Field label="Version" value={data.version} />
+        {windows.map((entry) => <Field key={entry.from.getTime()} label="Test window" value={`${day(entry.from)} to ${day(entry.to)}`} />)}
       </Section>
 
       {inScope.length > 0 && (
         <>
           <Separator className="opacity-30" />
           <Section title="In Scope">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Notes</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {inScope.map((s: any, i: number) => (
-                  <TableRow key={i}>
-                    <TableCell className="font-mono text-sm">{s.target}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-xs">{s.type}</Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{s.notes || "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ScopeTable entries={inScope} />
           </Section>
         </>
       )}
@@ -414,26 +393,7 @@ function RenderRoe({ data }: { data: any }) {
         <>
           <Separator className="opacity-30" />
           <Section title="Out of Scope">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Notes</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {outScope.map((s: any, i: number) => (
-                  <TableRow key={i}>
-                    <TableCell className="font-mono text-sm">{s.target}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-xs">{s.type}</Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{s.notes || "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ScopeTable entries={outScope} />
           </Section>
         </>
       )}
@@ -516,10 +476,14 @@ function RenderRoe({ data }: { data: any }) {
         </>
       )}
 
-      <Separator className="opacity-30" />
-      <Section title="Cleanup">
-        <Field label="Cleanup Required" value={data.cleanup_required ? "Yes" : "No"} />
-      </Section>
+      {typeof data.cleanup_required === "boolean" && (
+        <>
+          <Separator className="opacity-30" />
+          <Section title="Cleanup">
+            <Field label="Cleanup Required" value={data.cleanup_required ? "Yes" : "No"} />
+          </Section>
+        </>
+      )}
     </div>
   );
 }
@@ -594,138 +558,37 @@ const renderers: Record<string, React.FC<{ data: any }>> = {
 // ── Page ───────────────────────────────────────────────────────────
 
 export default function PlanPage() {
-  const params = useParams();
-  const id = params.id as string;
-  const [docs, setDocs] = useState<Record<string, any>>({});
-  const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<string | null>(null);
+  const id = String(useParams().id);
+  const { data: docs, error } = useJson<Record<string, any>>(`/api/engagements/${id}/plan-docs`, 20_000);
+  const [chosen, setChosen] = useState<string | null>(null);
+  if (!docs) return <p className="ws-empty">{error ?? "Loading"}</p>;
 
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/engagements/${id}/plan-docs`)
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((data: Record<string, any>) => {
-        if (!active) return;
-        setDocs(data);
-        const first = DOC_META.find((d) => data[d.key]);
-        if (first) setSelected(first.key);
-      })
-      .catch((err) => {
-        if (active) console.error("Failed to load plan docs", err);
-      })
-      .finally(() => {
-        if (!active) return;
-        setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  const hasAnyDoc = DOC_META.some((d) => docs[d.key]);
-
-  if (!hasAnyDoc) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Plan</h1>
-          <p className="text-sm text-muted-foreground">Engagement planning documents</p>
-        </div>
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Target className="mb-3 h-10 w-10 text-muted-foreground/30" />
-            <p className="text-sm font-medium">No plan documents yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Start the engagement from the Live tab — Soundwave will generate planning documents.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  const selectedData = selected ? docs[selected] : null;
-  const Renderer = selected ? renderers[selected] : null;
-  const selectedMeta = DOC_META.find((d) => d.key === selected);
-
+  const missing = PLAN_DOCUMENTS.filter((document) => !docs[document.key] && isWrittenByPlan(document.key));
+  const current = PLAN_DOCUMENTS.find((document) => document.key === chosen) ?? PLAN_DOCUMENTS.find((document) => docs[document.key]) ?? PLAN_DOCUMENTS[0];
+  const data = docs[current.key];
+  const Renderer = renderers[current.key];
   return (
-    <div className="flex gap-4 max-lg:flex-col lg:h-full lg:overflow-hidden">
-      {/* Left: Document list */}
-      <div className="shrink-0 lg:w-64 space-y-1.5">
-        <div className="mb-3">
-          <h1 className="text-lg font-bold tracking-tight">Plan</h1>
-          <p className="text-xs text-muted-foreground">Engagement documents</p>
-        </div>
-
-        {DOC_META.map((doc) => {
-          const exists = !!docs[doc.key];
-          const active = selected === doc.key;
-          return (
-            <button
-              key={doc.key}
-              onClick={() => exists && setSelected(doc.key)}
-              disabled={!exists}
-              className={cn(
-                "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors",
-                active
-                  ? "bg-primary/10 border border-primary/20"
-                  : exists
-                    ? "hover:bg-accent"
-                    : "opacity-30 cursor-not-allowed"
-              )}
-            >
-              <doc.icon className={cn("h-4 w-4 shrink-0", active ? doc.color : "text-muted-foreground")} />
-              <div className="min-w-0 flex-1">
-                <div className={cn("text-sm font-medium", active ? "text-foreground" : "text-muted-foreground")}>
-                  {doc.label}
-                </div>
-                <div className="text-[10px] text-muted-foreground/70 truncate">{doc.desc}</div>
-              </div>
-              {exists ? (
-                <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500/70" />
-              ) : (
-                <AlertTriangle className="h-3 w-3 shrink-0 text-muted-foreground/30" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Right: Document content */}
-      <Card className="flex-1 overflow-hidden">
-        <CardHeader className="border-b border-border/50 pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            {selectedMeta && (
-              <selectedMeta.icon className={cn("h-4 w-4", selectedMeta.color)} />
-            )}
-            {selectedMeta?.label ?? "Select a document"}
-            <span className="text-xs font-normal text-muted-foreground">
-              {selectedMeta?.desc}
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <ScrollArea className="h-[calc(100vh-13.5rem)]">
-            <div className="p-6">
-              {selectedData && Renderer ? (
-                <Renderer data={selectedData} />
-              ) : (
-                <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
-                  Select a document from the sidebar
-                </div>
-              )}
-            </div>
-          </ScrollArea>
-        </CardContent>
-      </Card>
+    <div className="ws-view ws-docs">
+      <nav aria-label="Plan documents">
+        {PLAN_DOCUMENTS.map((document) => (
+          <button key={document.key} type="button" aria-current={document.key === current.key || undefined} onClick={() => setChosen(document.key)}>
+            <strong>{document.name}</strong>
+            <small>{docs[document.key] ? document.about : "Not written yet"}</small>
+            {docs[document.key] && <CheckCircle2 size={15} aria-label="Written" />}
+          </button>
+        ))}
+        {missing.length > 1 && <Link className="ws-pill" href={`/workspace/${id}?mode=plan&write=${missing.map((document) => document.key).join(",")}`}><PenLine size={14} aria-hidden /> Write the {missing.length} missing</Link>}
+      </nav>
+      <article>
+        <div className="ws-lead"><h1>{current.name}</h1><p>{current.purpose}</p></div>
+        {data ? <Renderer data={data} /> : isWrittenByPlan(current.key) ? (
+          <div className="ws-stack">
+            <p>This document is optional and has not been written. The Plan agent can make it from the scope, the plan and the findings. It asks you for what it cannot know.</p>
+            <div className="ws-actions"><Link className="ws-pill" data-strong href={`/workspace/${id}?mode=plan&write=${current.key}`}><PenLine size={14} aria-hidden /> Write with the Plan agent</Link></div>
+            <p className="ws-note">This opens the workspace with the request filled in. Nothing starts until you send it.</p>
+          </div>
+        ) : <p className="ws-empty">{current.key === "roe" ? "This engagement has no scope yet. Describe the target to the Plan agent in the workspace." : "Red makes this plan when you give it the first instruction."}</p>}
+      </article>
     </div>
   );
 }

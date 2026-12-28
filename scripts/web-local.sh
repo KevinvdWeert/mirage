@@ -120,6 +120,11 @@ export NEO4J_USER=neo4j
 # The backend serves one engagement at a time; ask it which before every run.
 export MIRAGE_LANGGRAPH_CONTAINER="mirage${STACK_NAME:+-$STACK_NAME}-langgraph"
 export WORKSPACE_PATH="$STATE_HOME/workspace"
+export MIRAGE_USAGE_DIR="$STATE_HOME/usage"
+# The Blue sensor is started from these files, on the network of this stack.
+export MIRAGE_BLUE_SENSOR_DIR="$REPO_ROOT/containers/blue-sensor"
+export MIRAGE_CORE_NETWORK="$(docker inspect "$MIRAGE_LANGGRAPH_CONTAINER" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' | grep -m1 mirage-net || true)"
+export BLUE_SENSOR_URL=http://127.0.0.1:18081 BLUE_MONITOR_URL=http://127.0.0.1:18085
 # The CLI container creates its own state as root, so keep dashboard state apart.
 export MIRAGE_WEB_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/mirage-web"
 unset MIRAGE_HOME

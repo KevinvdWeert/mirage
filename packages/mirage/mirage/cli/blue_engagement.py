@@ -14,19 +14,7 @@ import json
 import os
 import sys
 
-
-def _bluecell():
-    """Resolve the blue engagement-configuration module (optional dependency)."""
-    try:
-        from autobot.bluecell import engagement_config as bc
-    except ImportError as exc:  # pragma: no cover - install-shape dependent
-        raise RuntimeError(
-            "Blue engagement configuration requires the AutoBot package. "
-            "Install it with: pip install mirage[blue]  (or install "
-            "autobot from the BitterSecurity/AutoBot repository)"
-        ) from exc
-    return bc
-
+from mirage.blue_cell import engagement_config as bc
 
 CREATE_HELP = (
     "create --label LABEL --target 127.0.0.1:3000 [--logs /abs/dir] "
@@ -57,7 +45,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _build_config(args: argparse.Namespace, bc) -> dict:
+def _build_config(args: argparse.Namespace) -> dict:
     watch: dict = {}
     if args.watch_interval is not None:
         watch["interval_seconds"] = args.watch_interval
@@ -71,7 +59,7 @@ def _build_config(args: argparse.Namespace, bc) -> dict:
     )
 
 
-def _print_env(args: argparse.Namespace, bc) -> int:
+def _print_env(args: argparse.Namespace) -> int:
     label = os.environ.get("MIRAGE_ENGAGEMENT", "").strip()
     if not label:
         print("blue-engagement env requires MIRAGE_ENGAGEMENT or --label", file=sys.stderr)
@@ -98,14 +86,13 @@ def _print_env(args: argparse.Namespace, bc) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
-    bc = _bluecell()  # resolved lazily — Blue is an optional capability
     if args.action == "env":
-        return _print_env(args, bc)
+        return _print_env(args)
     label = args.label
     if not label:
         print("blue-engagement create requires --label", file=sys.stderr)
         return 2
-    config = _build_config(args, bc)
+    config = _build_config(args)
     if args.dry_run:
         try:
             bc.validate_blue_config(config, root=bc.blue_workspace(label))

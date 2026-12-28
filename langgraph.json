@@ -14,6 +14,7 @@
     "contract_auditor": "./packages/mirage/mirage/agents/standard/contract_auditor.py:graph",
     "cloud_hunter": "./packages/mirage/mirage/agents/standard/cloud_hunter.py:graph",
     "ad_operator": "./packages/mirage/mirage/agents/standard/ad_operator.py:graph",
+    "blue_cell": "./packages/mirage/mirage/agents/standard/blue_cell.py:graph",
     "phisher": "./packages/mirage/mirage/agents/standard/phisher.py:graph",
     "mobile_operator": "./packages/mirage/mirage/agents/standard/mobile_operator.py:graph",
     "wireless_operator": "./packages/mirage/mirage/agents/standard/wireless_operator.py:graph",

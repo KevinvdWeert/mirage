@@ -83,9 +83,9 @@ of model context summarization.
   `ops_cleanup_engagement` only when the host opscontrol socket is available.
   An allowlisted workload name does not establish that a corresponding Compose
   service exists. Inspect the current Compose configuration before selecting one.
-- Blue uses the separately distributed AutoBot runtime and sensor stack. The
-  framework extra is `mirage[blue]`; graph discovery merges installed agent
-  entry points. `/mode blue` selects `autobot`. See [Blue Cell](features/blue-cell.md).
+- Blue is the built-in `blue_cell` graph with read-only tools. Its optional sensor
+  is a separate Compose project in `containers/blue-sensor`. Red does not dispatch
+  Blue. See [Blue Cell](features/blue-cell.md).
 - The native OpenShell transport is opt-in and requires a trusted host admission
   resolver. Its presence in source does not change the default HTTP deployment;
   see [qualification and limits](validation/openshell-session-adapter-20261026.md).

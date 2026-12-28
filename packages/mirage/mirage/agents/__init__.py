@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from mirage.agents.standard.ad_operator import create_ad_operator_agent
     from mirage.agents.standard.analyst import create_analyst_agent
     from mirage.agents.standard.autohunt import create_autohunt_agent
+    from mirage.agents.standard.blue_cell import create_blue_cell_agent
     from mirage.agents.standard.cloud_hunter import create_cloud_hunter_agent
     from mirage.agents.standard.contract_auditor import create_contract_auditor_agent
     from mirage.agents.standard.exploit import create_exploit_agent
@@ -46,6 +47,7 @@ _FACTORY_MODULES: Final[dict[str, str]] = {
     "create_phisher_agent": "mirage.agents.standard.phisher",
     "create_mobile_operator_agent": "mirage.agents.standard.mobile_operator",
     "create_wireless_operator_agent": "mirage.agents.standard.wireless_operator",
+    "create_blue_cell_agent": "mirage.agents.standard.blue_cell",
     "create_osint_operator_agent": "mirage.agents.standard.osint_operator",
     "create_iot_operator_agent": "mirage.agents.standard.iot_operator",
     "create_ics_operator_agent": "mirage.agents.standard.ics_operator",
@@ -74,6 +76,7 @@ __all__ = [
     "create_phisher_agent",
     "create_mobile_operator_agent",
     "create_wireless_operator_agent",
+    "create_blue_cell_agent",
     # WAVE-3 specialists — lit up over the pre-existing skill trees.
     "create_osint_operator_agent",
     "create_iot_operator_agent",

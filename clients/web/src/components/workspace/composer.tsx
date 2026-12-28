@@ -6,6 +6,8 @@ import type { ConversationView, RunMode } from "@/lib/workspace-run/types";
 
 interface ComposerProps {
   view: ConversationView | null;
+  /** Text to start with. The operator still has to send it. */
+  draft?: string;
   mode: RunMode;
   activity: string;
   blocked: string | null;
@@ -53,11 +55,13 @@ function QuestionForm({ question, disabled, onAnswer }: {
   );
 }
 
-export function Composer({ view, mode, activity, blocked, busy, error, onDismissError, onRun, onStop }: ComposerProps) {
-  const [text, setText] = useState("");
+export function Composer({ view, draft = "", mode, activity, blocked, busy, error, onDismissError, onRun, onStop }: ComposerProps) {
+  const [text, setText] = useState(draft);
   const input = useRef<HTMLTextAreaElement>(null);
   const running = view?.running ?? false;
 
+  // A prepared text is there to be checked first.
+  useEffect(() => { if (draft) input.current?.focus(); }, [draft]);
   useEffect(() => {
     const field = input.current;
     if (!field) return;
@@ -87,7 +91,7 @@ export function Composer({ view, mode, activity, blocked, busy, error, onDismiss
       ) : (
         <form className="ws-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
           <textarea ref={input} rows={2} value={text} disabled={Boolean(blocked)} aria-label="Instruction for the agent"
-            placeholder={blocked ?? (running ? "The agent is working. You can write your next instruction here." : mode === "plan" ? "Describe what you want to test" : "Give the agent an instruction")}
+            placeholder={blocked ?? (running ? "The agent is working. You can write your next instruction here." : mode === "plan" ? "Describe what you want to test" : mode === "blue" ? "Ask Blue how to detect or prevent something" : "Give the agent an instruction")}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); }

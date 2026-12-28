@@ -3,16 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Expand, FileSearch, Files as FilesIcon, Folder, LayoutDashboard, ListChecks, PanelLeft, PanelRight, Plus, Search as SearchIcon, Settings, Shrink, SquarePen, SquareTerminal, Users, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Crosshair, Expand, FileSearch, Files as FilesIcon, Folder, Gauge, LayoutDashboard, ListChecks, PanelLeft, PanelRight, Plus, Radar, Search as SearchIcon, Settings, Shrink, SquarePen, SquareTerminal, Users, X, type LucideIcon } from "lucide-react";
 import { ApprovalGate } from "@/components/streaming/approval-gate";
 import { useDesktop } from "@/lib/desktop";
 import type { EngagementTimes } from "@/lib/engagement-times";
 import { planStatus, PLAN_STATUS } from "@/lib/objectives";
 import { orderPlan } from "@/lib/plan-graph";
+import { planRequest } from "@/lib/plan-documents";
 import type { SearchEntry } from "@/lib/search";
 import { agentName, currentActivity, terminalEntries } from "@/lib/workspace-run/timeline";
 import type { RunMode, SpecialistItem } from "@/lib/workspace-run/types";
 import { AgentAvatar } from "./agent-avatar";
+import { BlueSensor, SensorCard } from "./blue-sensor";
 import { ChatLane } from "./chat-lane";
 import { Composer } from "./composer";
 import { FileCard, Files, FileView, FindingCard, Findings, FindingView, ObjectiveView, Specialists, SpecialistView, Terminal, type Finding, type WorkspaceFile } from "./panels";
@@ -22,21 +24,28 @@ import { useWorkspace } from "./use-workspace";
 import "./workspace.css";
 
 interface Engagement { id: string; name: string; targetValue: string }
-type TabKind = "terminal" | "plan" | "objective" | "specialists" | "specialist" | "findings" | "finding" | "files" | "file";
+type TabKind = "terminal" | "plan" | "objective" | "specialists" | "specialist" | "findings" | "finding" | "files" | "file" | "sensor";
 interface Tab { kind: TabKind; ref?: string }
 
 const TAB_ICON: Record<TabKind, LucideIcon> = {
   terminal: SquareTerminal, plan: ListChecks, objective: ListChecks, specialists: Users, specialist: Users,
-  findings: FileSearch, finding: FileSearch, files: Folder, file: FilesIcon,
+  findings: FileSearch, finding: FileSearch, files: Folder, file: FilesIcon, sensor: Radar,
 };
 const TAB_NAME: Record<TabKind, string> = {
   terminal: "Terminal", plan: "OPPLAN", objective: "Objective", specialists: "Specialists", specialist: "Specialist",
-  findings: "Findings", finding: "Finding", files: "Files", file: "File",
+  findings: "Findings", finding: "Finding", files: "Files", file: "File", sensor: "Sensor",
 };
-const OPENABLE: TabKind[] = ["terminal", "plan", "specialists", "findings", "files"];
+const OPENABLE: TabKind[] = ["terminal", "plan", "specialists", "findings", "files", "sensor"];
 const MODES: RunMode[] = ["plan", "red", "blue"];
 const REFRESH_MS = 10_000;
 const keyOf = (tab: Tab) => `${tab.kind}:${tab.ref ?? ""}`;
+const BLUE_REQUEST = "Go through the findings of this engagement. For each one, tell me how to detect it, which log shows it, how to fix it and how to check that the fix works.";
+
+/** Other pages link to one objective or finding with ?open=kind:id. */
+function linkedTab(value: string | null): Tab[] {
+  const [, kind, ref] = /^(objective|finding):(.+)$/.exec(value ?? "") ?? [];
+  return kind && ref ? [{ kind: kind as TabKind, ref }] : [];
+}
 
 /** Files the agent writes: findings, reports and everything else it saved. */
 function useArtifacts(engagement: Engagement | undefined, running: boolean) {
@@ -73,8 +82,9 @@ export function Workspace({ engagementId }: { engagementId: string }) {
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [chosenMode, setChosenMode] = useState<RunMode | null>(() => MODES.find((entry) => entry === query.get("mode")) ?? null);
   const [drawer, setDrawer] = useState(false);
-  const [tabs, setTabs] = useState<Tab[]>([]);
-  const [active, setActive] = useState<string | null>(null);
+  const [tabs, setTabs] = useState<Tab[]>(() => linkedTab(query.get("open")));
+  const [active, setActive] = useState<string | null>(() => tabs[0] ? keyOf(tabs[0]) : null);
+  const [draft, setDraft] = useState(() => ({ text: planRequest((query.get("write") ?? "").split(",")), count: 0 }));
   const [focused, setFocused] = useState(false);
   const [adding, setAdding] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -123,8 +133,13 @@ export function Workspace({ engagementId }: { engagementId: string }) {
   useEffect(() => {
     if (!status || landed.current) return;
     landed.current = true;
-    if (!conversationId && status.conversations[0]) go(status.conversations[0].id);
-  }, [status, conversationId, go]);
+    // A prepared text belongs in a new conversation.
+    if (conversationId || draft.text) return;
+    // An objective belongs to the plan of Red, whatever was used last.
+    const planned = query.get("open")?.startsWith("objective:") && status.conversations.find((entry) => entry.mode === "red");
+    const latest = planned || status.conversations[0];
+    if (latest) go(latest.id);
+  }, [status, conversationId, draft, go, query]);
 
   function open(kind: TabKind, ref?: string) {
     const tab = { kind, ref };
@@ -177,6 +192,7 @@ export function Workspace({ engagementId }: { engagementId: string }) {
       case "plan": return <Plan objectives={objectives} findings={artifacts.findings} times={artifacts.times} running={view?.running ?? false} onSelect={(id) => open("objective", id)} />;
       case "specialists": return <Specialists items={specialists} onOpen={(id) => open("specialist", id)} />;
       case "findings": return <Findings engagementId={engagementId} findings={artifacts.findings} reports={reports} onFinding={(id) => open("finding", id)} onFile={(path) => open("file", path)} />;
+      case "sensor": return <BlueSensor />;
       case "files": return <Files files={artifacts.files} onOpen={(path) => open("file", path)} />;
       case "file": return engagement && entry.ref ? <FileView engagement={engagement.name} path={entry.ref} /> : null;
       case "objective": { const found = objectives.find((item) => item.id === entry.ref); return found ? <ObjectiveView objective={found} objectives={objectives} findings={artifacts.findings} worked={artifacts.times?.objectives[found.id]} onSelect={(id) => open("objective", id)} onFinding={(id) => open("finding", id)} onPlan={() => open("plan")} /> : <p className="ws-empty">This objective is not in the current plan.</p>; }
@@ -214,7 +230,7 @@ export function Workspace({ engagementId }: { engagementId: string }) {
   const running = specialists.filter((item) => item.status === "running").length;
   const recent = specialists.filter((item, index) => specialists.findIndex((other) => other.agent === item.agent) === index).slice(0, 4);
   const findingCount = artifacts.findings.length + reports.length;
-  const modeHint = (entry: RunMode) => entry === "blue" && !status?.blueAvailable ? "Blue is not available in this workspace yet"
+  const modeHint = (entry: RunMode) => entry === "blue" && !status?.blueAvailable ? "The agent backend has no Blue agent yet. Update the backend first."
     : entry === "red" && !status?.scopeReady ? "Red needs an enforced scope" : undefined;
 
   return (
@@ -226,7 +242,9 @@ export function Workspace({ engagementId }: { engagementId: string }) {
         <button type="button" className="ws-icon" aria-label={`Findings and reports, ${findingCount}`} title="Findings and reports" onClick={() => open("findings")}><FileSearch size={19} aria-hidden />{findingCount > 0 && <span className="ws-badge">{findingCount}</span>}</button>
         <button type="button" className="ws-icon" aria-label="Files" title="Files" onClick={() => open("files")}><Folder size={19} aria-hidden /></button>
         <span className="ws-spacer" />
+        <Link className="ws-icon" href={`/engagements/${engagementId}`} aria-label="This engagement" title="This engagement"><Crosshair size={19} aria-hidden /></Link>
         <Link className="ws-icon" href="/dashboard" aria-label="Dashboard" title="Dashboard"><LayoutDashboard size={19} aria-hidden /></Link>
+        <Link className="ws-icon" href="/usage" aria-label="Usage" title="Usage"><Gauge size={19} aria-hidden /></Link>
         <Link className="ws-icon" href="/settings" aria-label="Settings" title="Settings"><Settings size={19} aria-hidden /></Link>
       </nav>
 
@@ -268,16 +286,20 @@ export function Workspace({ engagementId }: { engagementId: string }) {
             !status || (conversationId && !view) ? <p className="ws-empty">{error ? "This conversation could not be opened." : "Loading"}</p> : (
               <div className="ws-welcome">
                 <AgentAvatar agent="mirage" size={72} />
-                <h1>{mode === "plan" ? "What do you want to test?" : "What should the agent do?"}</h1>
-                <p>{status.blocked ?? (mode === "red" && !status.scopeReady ? "Red needs an enforced scope first. Switch to Plan to define it." : "The run starts when you send your first instruction.")}</p>
+                <h1>{mode === "plan" ? "What do you want to test?" : mode === "blue" ? "What should Blue look at?" : "What should the agent do?"}</h1>
+                <p>{status.blocked ?? (mode === "red" && !status.scopeReady ? "Red needs an enforced scope first. Switch to Plan to define it." : mode === "blue" ? "Blue defends. It turns what Red found into detection and fixes, and can watch the traffic of a service on this computer. It only reads and never changes a system." : "The run starts when you send your first instruction.")}</p>
+                {mode === "blue" && !status.blocked && <div className="ws-actions">
+                  {artifacts.findings.length > 0 && <button type="button" className="ws-pill" onClick={() => setDraft((current) => ({ text: BLUE_REQUEST, count: current.count + 1 }))}>Start from the findings</button>}
+                  <button type="button" className="ws-pill" onClick={() => open("sensor")}>Watch live traffic</button>
+                </div>}
                 {status.blocked && desktop && <button type="button" className="ws-pill" onClick={() => void desktop.chooseEngagement()}>Switch engagement</button>}
               </div>
             )
           } />
           <div className="ws-approvals"><ApprovalGate engagementId={engagementId} /></div>
-          <Composer key={`composer-${engagementId}`} view={view} mode={mode} busy={busy} error={error}
+          <Composer key={`composer-${engagementId}-${draft.count}`} draft={draft.text} view={view} mode={mode} busy={busy} error={error}
             activity={currentActivity(items, objectives)}
-            blocked={status?.blocked ?? (mode === "red" && status && !status.scopeReady ? "Red needs an enforced scope" : mode === "blue" ? "Blue conversations can only be read here" : null)}
+            blocked={status?.blocked ?? (mode === "red" && status && !status.scopeReady ? "Red needs an enforced scope" : null)}
             onDismissError={clearError} onRun={runAction} onStop={() => void stop()} />
         </main>
 
@@ -308,22 +330,24 @@ export function Workspace({ engagementId }: { engagementId: string }) {
           </section>
         ) : (
           <aside className="ws-rail" aria-label="Run overview">
-            <div className="ws-preview ws-preview-terminal">
-              <div className="ws-preview-bar"><SquareTerminal size={13} aria-hidden /> Terminal<button type="button" className="ws-icon" aria-label="Open terminal" onClick={() => open("terminal")}><Expand size={15} aria-hidden /></button></div>
-              <Terminal entries={commands} limit={3} />
-            </div>
-            <h2 className="ws-eyebrow">OPPLAN</h2>
-            <div className="ws-preview ws-preview-plan">
-              <button type="button" className="ws-icon" aria-label="Open the plan" onClick={() => open("plan")}><Expand size={15} aria-hidden /></button>
-              <PlanGraph objectives={objectives} compact />
-            </div>
-            <h2 className="ws-eyebrow">Specialists <span>{specialists.length}</span></h2>
-            {specialists.length === 0 ? <p className="ws-empty">None dispatched yet</p> : (
-              <button type="button" className="ws-card ws-line" onClick={() => open("specialists")}>
-                <span className="ws-faces">{recent.map((item) => <AgentAvatar key={item.id} agent={item.agent} size={26} active={item.status === "running"} />)}</span>
-                <span className="ws-line-text">{running > 0 && `${running} running · `}{specialists.length - running} finished</span>
-              </button>
-            )}
+            {mode === "blue" ? <><h2 className="ws-eyebrow">Sensor</h2><SensorCard onOpen={() => open("sensor")} /></> : <>
+              <div className="ws-preview ws-preview-terminal">
+                <div className="ws-preview-bar"><SquareTerminal size={13} aria-hidden /> Terminal<button type="button" className="ws-icon" aria-label="Open terminal" onClick={() => open("terminal")}><Expand size={15} aria-hidden /></button></div>
+                <Terminal entries={commands} limit={3} />
+              </div>
+              <h2 className="ws-eyebrow">OPPLAN</h2>
+              <div className="ws-preview ws-preview-plan">
+                <button type="button" className="ws-icon" aria-label="Open the plan" onClick={() => open("plan")}><Expand size={15} aria-hidden /></button>
+                <PlanGraph objectives={objectives} compact />
+              </div>
+              <h2 className="ws-eyebrow">Specialists <span>{specialists.length}</span></h2>
+              {specialists.length === 0 ? <p className="ws-empty">None dispatched yet</p> : (
+                <button type="button" className="ws-card ws-line" onClick={() => open("specialists")}>
+                  <span className="ws-faces">{recent.map((item) => <AgentAvatar key={item.id} agent={item.agent} size={26} active={item.status === "running"} />)}</span>
+                  <span className="ws-line-text">{running > 0 && `${running} running · `}{specialists.length - running} finished</span>
+                </button>
+              )}
+            </>}
             <h2 className="ws-eyebrow">Findings <span>{findingCount}</span></h2>
             {findingCount === 0 && <p className="ws-empty">Nothing written yet</p>}
             {reports.map((file) => <FileCard key={file.path} file={file} onOpen={(path) => open("file", path)} />)}

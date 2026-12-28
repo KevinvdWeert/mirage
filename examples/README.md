@@ -1,10 +1,4 @@
 # Mirage examples
 
-The local blue sensor stack moved to the defensive sibling project
-[BitterSecurity/AutoBot](https://github.com/BitterSecurity/AutoBot)
-(`examples/local-sensor` there) — see the AutoBot repository for the sensor,
-compose overlays and the blue-only agent runtime.
-
-Mirage's `/blue` CLI surfaces consume a running AutoBot sensor stack (or
-an in-process one when the `mirage[blue]` extra installs the AutoBot
-package).
+The local Blue sensor is in [`containers/blue-sensor`](../containers/blue-sensor/README.md). Start it in the
+workspace, or with `/blue up` in the terminal client. See [Blue Cell](../docs/features/blue-cell.md).

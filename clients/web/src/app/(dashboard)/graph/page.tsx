@@ -60,7 +60,7 @@ export default function GraphPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Attack Graph</h1>
           <p className="text-sm text-muted-foreground">
-            Visualize attack paths and knowledge graph from Neo4j
+            What was tested on each host, and what came out
           </p>
         </div>
 

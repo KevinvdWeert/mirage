@@ -146,7 +146,7 @@ def create_mirage_agent(
     # (UIRenderer) and LangGraph Platform HTTP API (get_stream_writer →
     # custom events).
     if subagents is None:
-        # Optional subagent packages (e.g. the AutoBot defender) degrade
+        # Optional subagent packages degrade
         # gracefully: a subagent whose factory raises (missing model env,
         # absent optional dep) is skipped with a warning — never the parent
         # agent. The purple loop activates when the package is configured.

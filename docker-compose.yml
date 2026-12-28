@@ -30,6 +30,8 @@ services:
       - ./config/litellm.yaml:/app/config.yaml:ro
       - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/root/.claude/.credentials.json
       - ${CODEX_AUTH_VOLUME:-/dev/null}:/root/.codex/auth.json
+      # How much of the subscription limits is used, for the workspace.
+      - ${MIRAGE_HOME:-~/.mirage}/usage:/usage
     entrypoint: ["python", "/app/litellm_startup.py"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     ports:
@@ -333,11 +335,6 @@ services:
       - sh
       - -c
       - >
-        if [ "$${MIRAGE_ENABLE_BLUE:-0}" = "1" ]; then
-          echo "blue capability: installing AutoBot (bs-autobot)…";
-          uv pip install --python /app/.venv/bin/python "bs-autobot>=0.1.0" &&
-          export LANGSERVE_GRAPHS="$$(python -m mirage.graph_registry 2>/dev/null || echo '{}')";
-        fi;
         if [ -z "$${LANGGRAPH_STRICT_ASYNC:-}" ]; then
           exec langgraph dev --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10 --allow-blocking;
         else
@@ -459,10 +456,12 @@ services:
       - WEB_PORT=${WEB_PORT:-3000}
       - DATABASE_URL=postgresql://mirage:${POSTGRES_PASSWORD:-mirage}@postgres:5432/mirage_web
       - WORKSPACE_PATH=/workspace
+      - MIRAGE_USAGE_DIR=/usage
       - BLUE_SENSOR_URL=http://blue-receiver:8082
       - BLUE_MONITOR_URL=http://blue-monitor:8085
     volumes:
       - ${MIRAGE_HOME:-~/.mirage}/workspace:/workspace
+      - ${MIRAGE_HOME:-~/.mirage}/usage:/usage:ro
       - web_state:/var/lib/mirage-web
     depends_on:
       langgraph:

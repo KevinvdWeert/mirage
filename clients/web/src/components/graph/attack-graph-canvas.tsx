@@ -1,168 +1,86 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import {
-  ReactFlow,
-  Background,
-  Controls,
-  MiniMap,
-  useNodesState,
-  useEdgesState,
-  type Node,
-  type Edge,
-  Panel,
-} from "@xyflow/react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Background, Controls, Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Network } from "lucide-react";
-import { GraphNode } from "./graph-node";
+import { X } from "lucide-react";
+import { MAP_COLUMNS, NODE_HEIGHT, NODE_WIDTH, type AttackMap, type MapKind, type MapNode } from "@/lib/attack-map";
+import { planPath } from "@/lib/plan-graph";
+import { useJson } from "@/lib/use-json";
 
-const nodeTypes = { custom: GraphNode };
+type ItemNode = Node<{ item: MapNode; off: boolean; picked: boolean }, "item">;
+type TitleNode = Node<{ title: string }, "title">;
 
-interface AttackGraphCanvasProps {
-  engagementId: string;
-  mockNodes?: Node[];
-  mockEdges?: Edge[];
-}
-
-function styleEdges(edges: Edge[]): Edge[] {
-  return edges.map((e) => ({
-    ...e,
-    animated: true,
-    style: { stroke: "#525252" },
-    labelStyle: { fill: "#a1a1aa", fontSize: 10 },
-  }));
-}
-
-export function AttackGraphCanvas({ engagementId, mockNodes, mockEdges }: AttackGraphCanvasProps) {
-  const [nodes, setNodes, onNodesChange] = useNodesState(mockNodes ?? []);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(
-    mockEdges ? styleEdges(mockEdges) : []
-  );
-  const [loading, setLoading] = useState(!mockNodes || mockNodes.length === 0);
-  const [selectedNode, setSelectedNode] = useState<Node | null>(null);
-
-  useEffect(() => {
-    if (mockNodes && mockNodes.length > 0) return;
-
-    fetch(`/api/engagements/${engagementId}/graph`)
-      .then((res) => {
-        if (!res.ok) throw new Error("fetch failed");
-        return res.json();
-      })
-      .then((data) => {
-        const fetchedNodes: Node[] = data.nodes ?? [];
-        const fetchedEdges: Edge[] = data.edges ?? [];
-        setNodes(fetchedNodes.length > 0 ? fetchedNodes : (mockNodes ?? []));
-        setEdges(styleEdges(fetchedEdges.length > 0 ? fetchedEdges : (mockEdges ?? [])));
-      })
-      .catch(() => {
-        setNodes(mockNodes ?? []);
-        setEdges(styleEdges(mockEdges ?? []));
-      })
-      .finally(() => setLoading(false));
-  }, [engagementId, mockNodes, mockEdges, setNodes, setEdges]);
-
-  const onNodeClick = useCallback((_: React.MouseEvent, node: Node) => {
-    setSelectedNode(node);
-  }, []);
-
-  if (loading) {
-    return <Skeleton className="h-[600px] w-full rounded-lg" />;
-  }
-
-  if (nodes.length === 0) {
-    return (
-      <Card className="min-h-[600px]">
-        <CardContent className="flex items-center justify-center py-24">
-          <div className="text-center text-sm text-muted-foreground">
-            <Network className="mx-auto mb-3 h-8 w-8 opacity-50" />
-            <p>No graph data available.</p>
-            <p className="mt-1 text-xs">
-              Run an engagement to populate the knowledge graph.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
+function Item({ data: { item, off, picked } }: NodeProps<ItemNode>) {
   return (
-    <div className="flex gap-4">
-      <div className="min-h-[600px] flex-1 overflow-hidden rounded-lg border border-border">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onNodeClick={onNodeClick}
-          nodeTypes={nodeTypes}
-          fitView
-          colorMode="dark"
-          defaultEdgeOptions={{
-            type: "smoothstep",
-          }}
-        >
-          <Background color="#27272a" gap={20} />
-          <Controls className="[&>button]:bg-card [&>button]:border-border [&>button]:text-foreground" />
-          <MiniMap
-            className="rounded-lg border border-border"
-            nodeColor={(node) => {
-              const colors: Record<string, string> = {
-                Host: "#3b82f6",
-                Service: "#22c55e",
-                Vulnerability: "#ef4444",
-                CVE: "#f97316",
-                User: "#a855f7",
-                Credential: "#eab308",
-                Finding: "#ec4899",
-                AttackPath: "#06b6d4",
-              };
-              const nodeType = String((node.data as Record<string, unknown>)?.nodeType ?? "");
-              return colors[nodeType] ?? "#71717a";
-            }}
-          />
-          <Panel position="top-left">
-            <Badge variant="secondary">
-              {nodes.length} nodes / {edges.length} edges
-            </Badge>
-          </Panel>
-        </ReactFlow>
-      </div>
+    <div className="ws-map-node" data-kind={item.kind} data-status={item.status} data-off={off || undefined} data-picked={picked || undefined} title={item.title}>
+      <Handle type="target" position={Position.Left} isConnectable={false} />
+      <strong>{item.title}</strong>
+      {item.note && <small>{item.severity && <span className="ws-severity" data-severity={item.severity} />}{item.note}</small>}
+      <Handle type="source" position={Position.Right} isConnectable={false} />
+    </div>
+  );
+}
+const Title = ({ data }: NodeProps<TitleNode>) => <span className="ws-map-title">{data.title}</span>;
+const nodeTypes = { item: Item, title: Title };
 
-      {/* Detail panel */}
-      {selectedNode && (
-        <Card className="w-80 shrink-0">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm">
-                {String(selectedNode.data?.label ?? "Node")}
-              </CardTitle>
-              <Badge variant="outline" className="text-xs">
-                {String(selectedNode.data?.nodeType ?? "Unknown")}
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {Object.entries(
-                ((selectedNode.data as Record<string, unknown>)?.properties ?? {}) as Record<string, unknown>
-              ).map(([key, value]) => (
-                <div key={key} className="text-xs">
-                  <span className="font-medium text-muted-foreground">
-                    {key}:
-                  </span>{" "}
-                  <span className="break-all text-foreground">
-                    {String(value)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+/** How one test hangs together: target, hosts, what was tried and what was found. */
+export function AttackGraphCanvas({ engagementId }: { engagementId: string }) {
+  const { data, error } = useJson<AttackMap>(`/api/engagements/${engagementId}/graph`, 20_000);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+
+  const { nodes, edges } = useMemo(() => {
+    if (!data) return { nodes: [], edges: [] };
+    const at = over ?? picked;
+    const path = at ? planPath(data.edges, at) : null;
+    const size = { width: NODE_WIDTH, height: NODE_HEIGHT };
+    const top = Math.min(...data.nodes.map((node) => node.y)) - 44;
+    const titles = new Map(data.nodes.map((node) => [node.kind, node.x]));
+    const nodes: Array<ItemNode | TitleNode> = [
+      ...[...titles].map(([kind, x]): TitleNode => ({ id: `title:${kind}`, type: "title", position: { x, y: top }, data: { title: MAP_COLUMNS[kind as MapKind] }, width: NODE_WIDTH, height: 24, selectable: false, focusable: false })),
+      ...data.nodes.map((item): ItemNode => ({
+        id: item.id, type: "item", position: { x: item.x, y: item.y }, ...size, ariaLabel: `${MAP_COLUMNS[item.kind]}: ${item.title}${item.note ? `, ${item.note}` : ""}`,
+        data: { item, off: path !== null && !path.has(item.id), picked: item.id === picked },
+      })),
+    ];
+    const edges: Edge[] = data.edges.map((edge) => ({
+      id: `${edge.from} ${edge.to}`, source: edge.from, target: edge.to, focusable: false,
+      className: path ? (path.has(edge.from) && path.has(edge.to) ? "ws-on" : "ws-off") : undefined,
+    }));
+    return { nodes, edges };
+  }, [data, over, picked]);
+
+  if (!data) return <p className="ws-empty">{error ?? "Loading"}</p>;
+  const item = data.nodes.find((node) => node.id === picked);
+  const ref = item?.id.slice(item.id.indexOf(":") + 1) ?? "";
+  return (
+    <div className="ws-stack">
+      <div className="ws-lead">
+        <p>{data.nodes.length > 1 ? "How this test hangs together: the hosts you may test, what the agent tried on them and what came out. Point at an item to follow its lines, or click it for details."
+          : "This map shows the hosts you may test, what the agent tried on them and what came out. It fills itself as soon as the engagement has a scope and a plan."}</p>
+      </div>
+      <div className="ws-map">
+        <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" fitView fitViewOptions={{ padding: 0.06, maxZoom: 1.1 }} minZoom={0.2} maxZoom={2}
+          nodesDraggable={false} nodesConnectable={false} edgesFocusable={false} onPaneClick={() => setPicked(null)}
+          onSelectionChange={({ nodes: selected }) => { const [first] = selected; if (first && first.type === "item") setPicked(first.id); }}
+          onNodeClick={(_, node) => { if (node.type === "item") setPicked(node.id); }}
+          onNodeMouseEnter={(_, node) => { if (node.type === "item") setOver(node.id); }} onNodeMouseLeave={() => setOver(null)}>
+          <Background color="rgb(255 255 255 / 0.12)" gap={22} />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+        {item && (
+          <aside className="ws-map-detail" aria-label="Details">
+            <div><h2>{item.title}</h2><button type="button" className="ws-icon" aria-label="Close details" onClick={() => setPicked(null)}><X size={16} aria-hidden /></button></div>
+            {item.note && <p>{item.severity && <span className="ws-severity" data-severity={item.severity} aria-hidden />} {item.note}</p>}
+            {item.text && <p>{item.text}</p>}
+            <dl className="ws-facts">{item.facts.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+            {item.kind === "test" && <Link className="ws-link" href={`/workspace/${engagementId}?open=objective:${encodeURIComponent(ref)}`}>Open this objective</Link>}
+            {item.kind === "finding" && <Link className="ws-link" href={`/workspace/${engagementId}?open=finding:${encodeURIComponent(ref)}`}>Open this finding</Link>}
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

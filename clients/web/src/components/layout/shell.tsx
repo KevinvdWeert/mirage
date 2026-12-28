@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Crosshair, LayoutDashboard, MessageSquare, Settings, type LucideIcon } from "lucide-react";
+import { Crosshair, Gauge, LayoutDashboard, MessageSquare, Settings, type LucideIcon } from "lucide-react";
 import "@/components/workspace/workspace.css";
 
 const SECTIONS = [
@@ -41,6 +41,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <RailLink href={engagementId ? `/workspace/${engagementId}` : "/workspace"} label="Workspace" icon={MessageSquare} active={false} />
         <RailLink href="/dashboard" label="Dashboard" icon={LayoutDashboard} active={pathname === "/dashboard"} />
         <RailLink href="/engagements" label="Engagements" icon={Crosshair} active={pathname.startsWith("/engagements")} />
+        <RailLink href="/usage" label="Usage" icon={Gauge} active={pathname === "/usage"} />
         <span className="ws-spacer" />
         <RailLink href="/settings" label="Settings" icon={Settings} active={pathname === "/settings"} />
       </nav>

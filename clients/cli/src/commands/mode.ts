@@ -6,7 +6,7 @@ import { blueConfigPath, blueMonitorReady, blueUp, engagementLabel } from "./blu
 const ASSISTANTS = {
   plan: "soundwave",
   red: "mirage",
-  blue: "autobot",
+  blue: "blue_cell",
 } as const;
 
 type RunMode = keyof typeof ASSISTANTS;
@@ -14,7 +14,7 @@ type RunMode = keyof typeof ASSISTANTS;
 function currentMode(): RunMode {
   const assistant = getAssistantOverride() || process.env.MIRAGE_ASSISTANT_ID;
   if (assistant === "soundwave") return "plan";
-  if (assistant === "autobot") return "blue";
+  if (assistant === "blue_cell") return "blue";
   return "red";
 }
 

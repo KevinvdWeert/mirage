@@ -150,7 +150,7 @@ def create_vulnresearch_agent(
     # this roster without modifying OSS — see
     # ``mirage/plugin_loader.py`` for the loader contract.
     if subagents is None:
-        # Optional subagent packages (e.g. the AutoBot defender) degrade
+        # Optional subagent packages degrade
         # gracefully: a subagent whose factory raises (missing model env,
         # absent optional dep) is skipped with a warning — never the parent
         # agent. The purple loop activates when the package is configured.

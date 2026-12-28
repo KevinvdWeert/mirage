@@ -1,19 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "@/lib/workspace-run/gate";
-import { langGraph, requireEngagement, respond, settledStatus, threadMode } from "@/lib/workspace-run/server";
+import { hasBlue, langGraph, requireEngagement, respond, settledStatus, threadMode } from "@/lib/workspace-run/server";
 import type { WorkspaceStatus } from "@/lib/workspace-run/types";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   return respond(async () => {
     const engagement = await requireEngagement((await params).id);
     const client = langGraph();
-    const [threads, binding, scope] = await Promise.all([
+    const [threads, binding, scope, blueAvailable] = await Promise.all([
       client.threads.search({
         metadata: { engagement_name: engagement.name }, sortBy: "updated_at", sortOrder: "desc", limit: 50,
         select: ["thread_id", "metadata", "status", "updated_at"],
       }),
       readRuntimeBinding(),
       readScope(engagement.dir),
+      hasBlue(client),
     ]);
     let blocked: string | null = null;
     try {
@@ -34,7 +35,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         };
       })),
       scopeReady: scope.ready,
-      blueAvailable: false,
+      blueAvailable,
       blocked,
       activeEngagement: binding.kind === "bound" ? binding.engagement : null,
     };

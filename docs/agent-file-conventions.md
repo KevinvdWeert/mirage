@@ -302,7 +302,7 @@ carry the engagement label.
   `kg_record` / `kg_ingest`.
 - The chain planner queries the KG for attack paths.
 - The optional legacy `blue_cell_scan` replay tool can record detection nodes
-  using AutoBot rule/tap modules. This is separate from the current AutoBot Blue
+  using the rule/tap modules in `mirage.blue_cell`. This is separate from the Blue
   observation graph; selecting Blue does not itself populate detection edges.
 
 Flat files are the human-facing, grep-friendly handoff channel; the KG is

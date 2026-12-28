@@ -21,7 +21,7 @@ it("refuses Blue through the no-argument mode picker without a sensor", async ()
   // When the operator confirms Blue without a running sensor or a target
   await picker.onSelect("blue");
   // Then Blue is refused — the operator stays in the current mode
-  expect(getAssistantOverride()).not.toBe("autobot");
+  expect(getAssistantOverride()).not.toBe("blue_cell");
 });
 
 it("selects a model through the no-argument model picker", async () => {

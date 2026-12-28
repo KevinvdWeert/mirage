@@ -1,136 +1,57 @@
-import { requireAuth, AuthError } from "@/lib/auth-bridge";
-import { prisma } from "@/lib/prisma";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { attackMap, type KnowledgeGraph } from "@/lib/attack-map";
+import { readEngagementDocuments } from "@/lib/engagement-documents";
+import { findingHeads, savedObjectives } from "@/lib/engagement-overview";
+import { readRules } from "@/lib/rules-of-engagement";
+import { requireEngagement, respond } from "@/lib/workspace-run/server";
 
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  // 1. Auth - returns 401 if not authorized.
-  let userId: string;
+const EMPTY: KnowledgeGraph = { nodes: [], edges: [] };
+const LIMIT = 200;
+
+/**
+ * What the agents stored about this engagement. Only nodes that carry its name
+ * are read, so one engagement never shows the knowledge of another.
+ */
+async function readKnowledge(engagement: string): Promise<KnowledgeGraph> {
+  const password = process.env.NEO4J_PASSWORD;
+  // The published default password means the store is not set up safely.
+  if (!password || password === "mirage-graph") return EMPTY;
+  const { default: neo4j } = await import("neo4j-driver");
+  const driver = neo4j.driver(process.env.NEO4J_URI ?? "bolt://neo4j:7687", neo4j.auth.basic(process.env.NEO4J_USER ?? "neo4j", password), { connectionTimeout: 4000, maxTransactionRetryTime: 0, disableLosslessIntegers: true });
+  const session = driver.session({ database: "neo4j", defaultAccessMode: neo4j.session.READ });
   try {
-    ({ userId } = await requireAuth());
-  } catch (e) {
-    if (e instanceof AuthError) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    throw e;
+    const nodes = await session.run("MATCH (n) WHERE n.engagement = $engagement RETURN elementId(n) AS id, labels(n) AS labels, properties(n) AS properties LIMIT $limit", { engagement, limit: neo4j.int(LIMIT) });
+    if (!nodes.records.length) return EMPTY;
+    const edges = await session.run("MATCH (n)-[r]->(m) WHERE n.engagement = $engagement AND m.engagement = $engagement RETURN elementId(n) AS source, elementId(m) AS target LIMIT $limit", { engagement, limit: neo4j.int(LIMIT * 3) });
+    return {
+      nodes: nodes.records.map((record) => {
+        const properties = record.get("properties") as Record<string, unknown>;
+        const type = String((record.get("labels") as string[])[0] ?? "Item");
+        const label = ["hostname", "ip", "name", "title", "cve_id", "username"].map((key) => properties[key]).find((value) => typeof value === "string" && value);
+        return { id: String(record.get("id")), type, label: String(label ?? type), properties };
+      }),
+      edges: edges.records.map((record) => ({ source: String(record.get("source")), target: String(record.get("target")) })),
+    };
+  } finally {
+    await session.close();
+    await driver.close();
   }
+}
 
-  // 2. Engagement ownership check via Prisma. Previous version of this
-  //    route consumed `params` then ran `MATCH (n) OPTIONAL MATCH (n)-[r]->(m)`
-  //    against the full Neo4j graph, which was a cross-engagement data leak
-  //    (any authenticated user could read any other engagement's findings).
-  const { id } = await params;
-  const engagement = await prisma.engagement.findFirst({
-    where: { id, userId },
+/** The attack map: the plan, scope and findings on disk, with what agents stored. */
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return respond(async () => {
+    const { name } = await requireEngagement((await params).id);
+    const [documents, graph] = await Promise.all([
+      readEngagementDocuments(name),
+      readKnowledge(name).catch((error: unknown) => {
+        console.error("[graph]", error instanceof Error ? error.message : error);
+        return EMPTY; // The map is still useful without it.
+      }),
+    ]);
+    return NextResponse.json(attackMap({
+      name, graph, hosts: readRules(documents.planDocs.roe).inScope.map((entry) => entry.target),
+      objectives: savedObjectives(documents.planDocs.opplan), findings: findingHeads(documents.findings),
+    }));
   });
-  if (!engagement) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
-  // 3. Neo4j connection - require explicit password, do NOT fall back to
-  //    the documented public default. A misconfigured deployment should
-  //    fail loud, not serve graph data with the well-known password.
-  const neo4jUri = process.env.NEO4J_URI ?? "bolt://neo4j:7687";
-  const neo4jUser = process.env.NEO4J_USER ?? "neo4j";
-  const neo4jPassword = process.env.NEO4J_PASSWORD;
-  if (!neo4jPassword || neo4jPassword === "mirage-graph") {
-    return NextResponse.json(
-      {
-        error:
-          "NEO4J_PASSWORD missing or set to the public default. Refusing to query the graph. " +
-          "See docs/security/neo4j-hardening.md.",
-      },
-      { status: 503 },
-    );
-  }
-
-  try {
-    const neo4j = await import("neo4j-driver");
-    const driver = neo4j.default.driver(
-      neo4jUri,
-      neo4j.default.auth.basic(neo4jUser, neo4jPassword),
-    );
-    const session_db = driver.session({ database: "neo4j" });
-
-    try {
-      // 4. Engagement-scoped query. Only nodes that carry an
-      //    `engagement` property matching the engagement name are
-      //    returned. Edges are filtered to those connecting two
-      //    in-engagement nodes. New writes tag nodes via
-      //    mirage.tools.research._engagement_scope; legacy
-      //    nodes without the property surface as empty until the
-      //    operator runs the migration (see docs/security/neo4j-hardening.md).
-      const cypher = `
-        MATCH (n)
-        WHERE n.engagement = $engagement
-        OPTIONAL MATCH (n)-[r]->(m)
-        WHERE m.engagement = $engagement
-        RETURN
-          collect(DISTINCT {
-            id: elementId(n),
-            labels: labels(n),
-            properties: properties(n)
-          }) AS nodes,
-          collect(DISTINCT CASE WHEN r IS NOT NULL THEN {
-            id: elementId(r),
-            source: elementId(n),
-            target: elementId(m),
-            type: type(r),
-            properties: properties(r)
-          } END) AS edges
-      `;
-      const result = await session_db.run(cypher, { engagement: engagement.name });
-
-      const record = result.records[0];
-      const rawNodes = record?.get("nodes") ?? [];
-      const rawEdges = (record?.get("edges") ?? []).filter(Boolean);
-
-      interface Neo4jNode {
-        id: string;
-        labels: string[];
-        properties: Record<string, unknown>;
-      }
-      interface Neo4jEdge {
-        id: string;
-        source: string;
-        target: string;
-        type: string;
-        properties: Record<string, unknown>;
-      }
-
-      // Transform for React Flow
-      const nodes = (rawNodes as Neo4jNode[]).map((n, i) => ({
-        id: n.id,
-        type: "custom",
-        data: {
-          label: (n.properties.hostname ?? n.properties.ip ?? n.properties.name ?? n.properties.title ?? n.properties.cve_id ?? n.properties.username ?? n.labels[0]) as string,
-          nodeType: n.labels[0],
-          properties: n.properties,
-        },
-        position: { x: (i % 6) * 200, y: Math.floor(i / 6) * 150 },
-      }));
-
-      const nodeIds = new Set(nodes.map((n) => n.id));
-      const edges = (rawEdges as Neo4jEdge[])
-        .filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target))
-        .map((e) => ({
-          id: e.id,
-          source: e.source,
-          target: e.target,
-          label: e.type,
-          data: e.properties,
-        }));
-
-      return NextResponse.json({ nodes, edges });
-    } finally {
-      await session_db.close();
-      await driver.close();
-    }
-  } catch (err: unknown) {
-    console.error("Neo4j query error:", err instanceof Error ? err.message : err);
-    return NextResponse.json(
-      { error: "Knowledge graph unavailable", nodes: [], edges: [] },
-      { status: 503 }
-    );
-  }
 }

@@ -15,6 +15,17 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed Blue mode (no PR yet): Blue can be chosen in the workspace. It turns the findings of Red into detection and
+  fixes, and can watch a web service on the same computer through a sensor that you start and stop there. The agent and its
+  sensor are part of Mirage again; the separate AutoBot package, the `mirage[blue]` extra and `MIRAGE_ENABLE_BLUE` are gone.
+  `mirage stop` also stops the sensor.
+- Proposed Usage page (no PR yet): the used part of the 5-hour and weekly limits of the Claude plan, and tokens per day,
+  model, engagement and agent. The model gateway saves the limits that Claude reports with every answer in
+  `~/.mirage/usage`.
+- Proposed changes to the pages of an engagement (no PR yet): the overview shows the target itself, with its plan, findings,
+  scope and test window, instead of a second dashboard. All nine plan documents can be opened, and the Plan agent can write
+  the missing ones. The rules of engagement show the enforced scope. The graph is no longer empty: it draws hosts, tests and
+  findings.
 - Proposed fix for runs that could not close (no PR yet): work that was declined before it started stayed pending, and
   pending work kept the run open. It can now be recorded as blocked, and so can work that waits for it. Other pending work
   still cannot be skipped this way.

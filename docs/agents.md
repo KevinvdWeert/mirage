@@ -21,8 +21,8 @@ Mirage combines stable specialist capabilities with selected business workflows.
 - `finding_verifier` independently adjudicates findings using reproduction and
   equivalent negative controls. `finding_reporter` writes the canonical report
   after verification; it has no shell tool.
-- Blue mode selects the external AutoBot `autobot` graph when its package and
-  sensor are configured. It is not a built-in Mirage blue_cell factory.
+- Blue mode selects the built-in, read-only `blue_cell` graph. It works from the
+  findings of Red, and from live events when the local sensor runs.
 
 The current [graph registry](../packages/mirage/mirage/graph_registry.py)
 and package entry points define availability; a fixed historical agent count is
@@ -150,6 +150,5 @@ middleware such as StepBudget beyond slot assembly. Skillogy normally replaces
 the local SkillsMiddleware through `maybe_install_skillogy`; an explicit opt-out
 retains local skill reads. See [Skillogy](skillogy.md).
 
-The legacy `blue_cell` slot definition is not proof of an installed Blue graph;
-current Blue runtime ownership is [AutoBot](features/blue-cell.md). Runtime tool
+[Blue](features/blue-cell.md) is in the graph registry like the other agents. Runtime tool
 availability, workflow pins and authorization must be checked on the actual role.

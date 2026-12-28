@@ -32,8 +32,10 @@ _FAKE_HTTP_CLIENT.async_client = lambda *_a, **_kw: None
 
 sys.modules.setdefault("litellm", _FAKE_LITELLM)
 sys.modules.setdefault("oauth_token_store", _FAKE_OAUTH)
-sys.modules.setdefault("httpx", types.ModuleType("httpx"))
 sys.modules.setdefault("http_client", _FAKE_HTTP_CLIENT)
+_FAKE_USAGE = types.ModuleType("usage_limits")
+_FAKE_USAGE.remember_limits = lambda *_a, **_kw: None
+sys.modules.setdefault("usage_limits", _FAKE_USAGE)
 
 _module = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_module)

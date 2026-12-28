@@ -67,8 +67,8 @@ runs the Next.js server on the host, and `make dev` the full stack with hot relo
 ### Engagement Setup
 
 Create an engagement with one target and authorization reference. Choose Red
-for direct execution, Plan for optional Soundwave planning, or Blue for local
-sensor investigation in the terminal client; the workspace shows Blue conversations but does not start them. The current direct-scope form accepts:
+for direct execution, Plan for optional Soundwave planning, or Blue for detection
+and fixes. The current direct-scope form accepts:
 
 | Type | Example |
 |------|---------|
@@ -81,8 +81,36 @@ Plan mode runs Soundwave's optional planning workflow. It prepares seven
 documents alongside the operator-provisioned, read-only RoE; publication leaves
 the user in Plan. Red can start directly from approved scope without this bundle.
 To move from Plan to Red, review the current scope and select Red. There is no
-separate Red approval marker or required Plan-bundle approval. Blue mode checks the local sensor before opening its
-defensive agent. Each mode keeps its own terminal session and LangGraph thread.
+separate Red approval marker or required Plan-bundle approval. Each mode keeps its own conversations.
+
+The **Plan** page of an engagement lists all nine documents and what each is for. For one that is missing, **Write with
+the Plan agent** opens the workspace with the request filled in. Nothing starts until you send it.
+
+### Blue
+
+Choose **Blue** in the workspace. Blue only reads. It turns what Red found into detection and fixes, and can watch live
+traffic. **Watch live traffic** opens the sensor, which sits in front of a web service on this computer:
+
+1. Enter the address of the service, such as `127.0.0.1:3000`, and a log folder if there is one.
+2. Start the sensor. The first time, Docker downloads and builds its images.
+3. Use the service through `http://127.0.0.1:18080`. The panel lists the requests and the incidents.
+
+Fixed rules find the incidents. **Let Blue review new events by itself** also has the model look at every event, which uses
+your plan. The sensor cannot see servers elsewhere. See [Blue Cell](features/blue-cell.md).
+
+### Usage
+
+The **Usage** page shows how much of the 5-hour and weekly limits of your Claude plan is used, the tokens per day and per
+model, and the tokens per engagement and agent. Claude reports the limits with every answer; the model gateway keeps the
+last values, and only those, in `~/.mirage/usage`. They appear after the first answer. The totals per day include Blue; the
+totals per engagement do not.
+
+### Graph
+
+The **Graph** page of an engagement draws the test from left to right: the target, the hosts in scope, what was tried and
+what was found. A line between a host and a test means that the plan or a finding names that host. What agents stored in
+the knowledge graph is added when there is any. Point at an item to follow its lines, click it for details, and drag or
+scroll to move around.
 
 ### Execution Streaming
 
@@ -94,16 +122,6 @@ Parses reports from `workspace/findings/` that are named `FIND-NNN.md` or marked
 - Severity filter (CRITICAL / HIGH / MEDIUM / LOW / INFO)
 - Per-finding detail: description, evidence, CVSS, CWE, MITRE technique
 - Remediation recommendation
-
-### Attack Graph Canvas
-
-Interactive visualization of the Neo4j knowledge graph:
-- Pan and zoom
-- Click any node for full property detail
-- Color-coded by node type (Host, Service, Vulnerability, Credential)
-- Live — updates as the agent adds nodes and edges
-
-Powered by [React Flow](https://reactflow.dev/) with `d3-force` for graph layout.
 
 ### OPPLAN Tracker
 

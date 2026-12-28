@@ -56,15 +56,15 @@ describe("CLI run modes", () => {
     const { ctx, messages } = context();
     await mode.execute("blue", ctx);
     expect(messages.join("\n")).toContain("Blue requires a running AutoBot sensor");
-    expect(getAssistantOverride()).not.toBe("autobot");
+    expect(getAssistantOverride()).not.toBe("blue_cell");
   });
 
   it("selects Blue when the sensor stack is already running", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
     const { ctx, selected } = context();
     await mode.execute("blue", ctx);
-    expect(selected).toEqual(["autobot"]);
-    expect(getAssistantOverride()).toBe("autobot");
+    expect(selected).toEqual(["blue_cell"]);
+    expect(getAssistantOverride()).toBe("blue_cell");
   });
 
   it("attempts the sensor boot on Blue entry and stays out on failure", async () => {

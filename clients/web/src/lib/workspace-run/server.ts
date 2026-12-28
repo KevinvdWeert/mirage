@@ -9,13 +9,18 @@ import { GateError } from "./gate";
 import { createProjection, openQuestion, projectItems, runFailure } from "./projection";
 import type { ConversationView, RunMode } from "./types";
 
-export const MODE_ASSISTANT = { plan: "soundwave", red: "mirage" } as const;
+export const MODE_ASSISTANT = { plan: "soundwave", red: "mirage", blue: "blue_cell" } as const;
 const ASSISTANT_MODE: Record<string, RunMode> = {
   soundwave: "plan", mirage: "red", autobot: "blue", blue_cell: "blue",
 };
 
 export function langGraph(): Client {
   return new Client({ apiUrl: process.env.LANGGRAPH_API_URL ?? "http://langgraph:2024" });
+}
+
+/** Older backends have no Blue agent. */
+export async function hasBlue(client: Client): Promise<boolean> {
+  return (await client.assistants.search({ graphId: MODE_ASSISTANT.blue, limit: 1 })).length > 0;
 }
 
 export interface EngagementRef {

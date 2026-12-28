@@ -386,6 +386,15 @@ func (c *Compose) RemoveOrphanedCLI() {
 	}
 }
 
+// StopBlueSensor removes the containers of the optional Blue sensor. It is a
+// Compose project of its own on the network of this stack, so while it runs
+// that network cannot be removed. Its recorded events stay in their volumes.
+func (c *Compose) StopBlueSensor() {
+	down := exec.Command(c.Runtime.Bin, "compose", "-p", infracontrol.ComposeProjectName()+"-blue", "down")
+	down.Env = c.composeEnv()
+	_ = down.Run()
+}
+
 // ExecCapture runs a command inside a running service and returns its
 // stdout, for read-only diagnostics (`doctor --deep`). Unlike Exec it
 // captures instead of streaming. A non-zero exit returns both the captured

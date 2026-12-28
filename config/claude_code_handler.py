@@ -45,6 +45,7 @@ from oauth_token_store import (
     with_retry_on_401,
     write_json_atomic,
 )
+from usage_limits import remember_limits
 
 # ── Token storage ────────────────────────────────────────────────────
 
@@ -659,6 +660,7 @@ class ClaudeCodeCustomHandler(CustomLLM):
             )
 
         resp = with_retry_on_401(_send)
+        remember_limits(resp.headers)
 
         if resp.status_code == 401:
             raise litellm.AuthenticationError(
@@ -982,6 +984,7 @@ class ClaudeCodeCustomHandler(CustomLLM):
                     if resp.status_code == 401 and not force_refresh:
                         resp.read()
                         continue
+                    remember_limits(resp.headers)
                     _raise_for_stream_status(resp, model)
                     yield from _anthropic_sse_to_chunks(resp.iter_lines())
                     return
@@ -1020,6 +1023,7 @@ class ClaudeCodeCustomHandler(CustomLLM):
                     if resp.status_code == 401 and not force_refresh:
                         await resp.aread()
                         continue
+                    remember_limits(resp.headers)
                     await _araise_for_stream_status(resp, model)
                     # The SSE parser is a pure sync generator over decoded lines;
                     # drive it by feeding one line at a time so nothing buffers.

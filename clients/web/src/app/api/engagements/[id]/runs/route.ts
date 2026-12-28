@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { STREAM_OPTIONS } from "@mirage/streaming";
 import { assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "@/lib/workspace-run/gate";
-import { langGraph, MODE_ASSISTANT, readConversation, requireEngagement, requireThread, respond } from "@/lib/workspace-run/server";
+import { hasBlue, langGraph, MODE_ASSISTANT, readConversation, requireEngagement, requireThread, respond } from "@/lib/workspace-run/server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -16,8 +16,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   return respond(async () => {
     assertWriteRequest(req.headers);
     const { threadId, mode, action, value } = await readBody(req);
-    if (mode === "blue") throw new GateError(409, "Blue is not available in this workspace. Use the CLI for Blue.");
-    if (mode !== "plan" && mode !== "red") throw new GateError(400, "Unknown mode.");
+    if (mode !== "plan" && mode !== "red" && mode !== "blue") throw new GateError(400, "Unknown mode.");
     if (action !== "message" && action !== "answer" && action !== "resume") throw new GateError(400, "Unknown action.");
 
     const engagement = await requireEngagement((await params).id);
@@ -28,6 +27,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     const client = langGraph();
+    if (mode === "blue" && !(await hasBlue(client))) throw new GateError(409, "The agent backend has no Blue agent yet. Update the backend first.");
     const assistant = MODE_ASSISTANT[mode];
     const now = new Date().toISOString();
     let target: string;
@@ -83,7 +83,8 @@ export async function POST(req: NextRequest, { params }: Params) {
         configurable: {
           engagement_name: engagement.name,
           workspace_path: workspacePath,
-          ...(scope.ready && { target_value: scope.target, target_type: "direct_scope", authorization_confirmed: true }),
+          // Blue only reads, so it gets no target to act on.
+          ...(mode !== "blue" && scope.ready && { target_value: scope.target, target_type: "direct_scope", authorization_confirmed: true }),
         },
       },
       ...STREAM_OPTIONS,
