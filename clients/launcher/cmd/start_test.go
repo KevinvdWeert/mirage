@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/updater"
 )
 
 // withProbeStubs swaps the WSL detection function variables for the
@@ -174,10 +174,10 @@ func TestCheckStartupUpdate_NoUpdateFlagAlwaysWins(t *testing.T) {
 
 func TestCheckDefaultCredentials_RefusesDefaults(t *testing.T) {
 	defaults := map[string][]string{
-		"LITELLM_MASTER_KEY": {"sk-decepticon-master"},
-		"LITELLM_SALT_KEY":   {"sk-decepticon-salt-change-me", "sk-decepticon-salt"},
-		"POSTGRES_PASSWORD":  {"decepticon"},
-		"NEO4J_PASSWORD":     {"decepticon-graph"},
+		"LITELLM_MASTER_KEY": {"sk-mirage-master"},
+		"LITELLM_SALT_KEY":   {"sk-mirage-salt-change-me", "sk-mirage-salt"},
+		"POSTGRES_PASSWORD":  {"mirage"},
+		"NEO4J_PASSWORD":     {"mirage-graph"},
 	}
 	custom := map[string]string{
 		"LITELLM_MASTER_KEY": "sk-9f2c1a7b3d5e",

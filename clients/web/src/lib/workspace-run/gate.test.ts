@@ -8,9 +8,9 @@ import { assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWo
 const refused = (status: number) => (error: unknown) => error instanceof GateError && error.status === status;
 
 test("the mounted engagement is read from the running backend, not from stale configuration", async () => {
-  const env = { DECEPTICON_LANGGRAPH_CONTAINER: "langgraph", DECEPTICON_RUNTIME_ENGAGEMENT: "stale" };
+  const env = { MIRAGE_LANGGRAPH_CONTAINER: "langgraph", MIRAGE_RUNTIME_ENGAGEMENT: "stale" };
   let current = "alpha";
-  const inspect = async () => `PATH=/bin\nDECEPTICON_RUNTIME_ENGAGEMENT=${current}\n`;
+  const inspect = async () => `PATH=/bin\nMIRAGE_RUNTIME_ENGAGEMENT=${current}\n`;
   assert.deepEqual(await readRuntimeBinding(env, inspect), { kind: "bound", engagement: "alpha" });
   current = "beta";
   assert.deepEqual(await readRuntimeBinding(env, inspect), { kind: "bound", engagement: "beta" });
@@ -23,13 +23,13 @@ test("a run is refused for an engagement the backend has not mounted", () => {
 });
 
 test("a backend that serves every engagement uses one directory per engagement", async () => {
-  const binding = await readRuntimeBinding({ DECEPTICON_RUNTIME_ENGAGEMENT: "" });
+  const binding = await readRuntimeBinding({ MIRAGE_RUNTIME_ENGAGEMENT: "" });
   assert.equal(runtimeWorkspacePath(binding, "alpha"), "/workspace/alpha");
 });
 
 test("a backend that cannot be identified refuses runs", async () => {
-  const stopped = await readRuntimeBinding({ DECEPTICON_LANGGRAPH_CONTAINER: "langgraph" }, async () => { throw new Error("down"); });
-  const silent = await readRuntimeBinding({ DECEPTICON_LANGGRAPH_CONTAINER: "langgraph" }, async () => "PATH=/bin\n");
+  const stopped = await readRuntimeBinding({ MIRAGE_LANGGRAPH_CONTAINER: "langgraph" }, async () => { throw new Error("down"); });
+  const silent = await readRuntimeBinding({ MIRAGE_LANGGRAPH_CONTAINER: "langgraph" }, async () => "PATH=/bin\n");
   for (const binding of [stopped, silent, await readRuntimeBinding({})]) {
     assert.throws(() => runtimeWorkspacePath(binding, "alpha"), refused(409));
   }

@@ -30,7 +30,7 @@ names; no implicit string guessing belongs in a core prompt.
 | Recon records exact `where` for endpoints, identities and flows | Core recon; technical recon methods | Every observation has a response/source/DNS/browser locator. Distinguish an existing boundary from a broken one and a reflected value from execution. |
 | Concrete hosts versus wildcard zones; no invented localhost target | Core recon | Names remain candidates until evidence establishes resolution/reachability. A failed guessed label does not exhaust a zone. Do not assume every task is production web; honor the supplied environment. |
 | Recon target-model JSON, mandatory final write, program brief first | Workflow/adapter artifact contract | Bounty-specific paths and sequencing are not universal recon identity. Core preserves its SUMMARY.md contract; adapters may request an additional structured model. |
-| Mechanism hypothesis, benign alternative, minimal oracle/control | Core decepticon and exploit | Dispatch a testable mechanism, not just a class label. Failed controls revise the hypothesis; variant search requires shared-cause evidence. No mandatory HYP numbering in core. |
+| Mechanism hypothesis, benign alternative, minimal oracle/control | Core mirage and exploit | Dispatch a testable mechanism, not just a class label. Failed controls revise the hypothesis; variant search requires shared-cause evidence. No mandatory HYP numbering in core. |
 | Hunter stops at exactly one PoC with no C2 or lateral activity | Bug-bounty workflow/RoE | Stop at the assigned proof boundary. Core remains usable for other authorized objectives; one PoC does not terminate unrelated assessment coverage. |
 | Reusable executable probes and prior-attempt context | Core exploit and finding_verifier | Save reproducible inputs/environment and review received scripts before execution. Independence means an independent judgment, not rebuilding the hunt from scratch. |
 | Validator challenges positive and negative conclusions | Core finding_verifier | Attempt the dispatched claim, including refuted/negative candidates. Fresh proof can overturn a false negative with explicit provenance and result-kind correction. |
@@ -62,7 +62,7 @@ adds a discovery prerequisite; proof → independent verification → report is 
 
 ## Modified core agent inventory
 
-Nineteen standard prompts changed: `decepticon`, `recon`, `exploit`, `postexploit`,
+Nineteen standard prompts changed: `mirage`, `recon`, `exploit`, `postexploit`,
 `analyst`, `cloud_hunter`, `ad_operator`, `reverser`, `contract_auditor`,
 `finding_verifier`, `finding_reporter`, `forensicator`, `ics_operator`, `iot_operator`,
 `mobile_operator`, `osint_operator`, `phisher`, `supply_chain_operator`,

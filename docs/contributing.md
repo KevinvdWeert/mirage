@@ -38,20 +38,20 @@ make dogfood
 ## Project Structure
 
 ```
-packages/decepticon/decepticon/  # Framework Python package (LangGraph agents, middleware, tools)
+packages/mirage/mirage/  # Framework Python package (LangGraph agents, middleware, tools)
 ├── agents/          # Agent factory functions (create_*_agent)
 ├── core/            # Legacy compatibility paths; canonical shared types/utils are in core package
 ├── llm/             # Model profiles, LiteLLM configuration
 ├── middleware/       # Skill retrieval, filesystem, OPPLAN, RoE, fallback, etc.
 └── tools/           # Bash, research (KG, CVE, chain planning), reporting
 
-packages/decepticon/decepticon/skills/  # Reusable capability knowledge
+packages/mirage/mirage/skills/  # Reusable capability knowledge
 
 clients/
 ├── launcher/        # Installed Go launcher
 ├── cli/             # TypeScript/Ink terminal UI
 ├── web/             # Next.js 16 web dashboard
-└── shared/          # Shared streaming utilities (@decepticon/streaming)
+└── shared/          # Shared streaming utilities (@mirage/streaming)
 
 config/              # LiteLLM proxy config (litellm.yaml)
 containers/          # Dockerfile per service
@@ -82,18 +82,18 @@ Minimum Python version: **3.13**
 ## Adding an Agent
 
 1. Create the agent module. Pick a bundle:
-   - `packages/decepticon/decepticon/agents/standard/{name}.py` for OSS-blessed agents shipped by default
-   - `packages/decepticon/decepticon/agents/plugins/{name}.py` to demonstrate the community-plugin shape
+   - `packages/mirage/mirage/agents/standard/{name}.py` for OSS-blessed agents shipped by default
+   - `packages/mirage/mirage/agents/plugins/{name}.py` to demonstrate the community-plugin shape
    The file exposes a `create_{name}_agent()` factory.
 2. Follow the middleware stack pattern from an existing agent (e.g., `standard/recon.py`)
 3. Define the agent's skill sources in the `SkillsMiddleware` configuration
 4. **Subagents only**: add a module-level `SUBAGENT_SPEC = SubAgentSpec(...)`
    declaring `parent_agents=(...)`, `bundle=...`, and `priority=...`. Register
-   it under `[project.entry-points."decepticon.subagents"]` in `packages/decepticon/pyproject.toml`.
+   it under `[project.entry-points."mirage.subagents"]` in `packages/mirage/pyproject.toml`.
    The relevant main agent picks it up automatically via
-   `load_subagents_for_parent(...)`. See `packages/decepticon-core/decepticon_core/plugin_loader.py` for the
+   `load_subagents_for_parent(...)`. See `packages/mirage-core/mirage_core/plugin_loader.py` for the
    contract.
-5. Create a skills directory at `packages/decepticon/decepticon/skills/{bundle}/{name}/` mirroring the agent
+5. Create a skills directory at `packages/mirage/mirage/skills/{bundle}/{name}/` mirroring the agent
    bundle (`standard/` or `plugins/`).
 
 ### Activating plugin bundles
@@ -102,45 +102,45 @@ Mirage defaults to the lean `standard` bundle. To activate additional
 bundles (e.g. the `plugins` bundle that ships `vulnresearch`), use the
 4-tier hierarchy (highest precedence wins):
 
-1. **`DECEPTICON_PLUGINS` env var** — runtime override:
+1. **`MIRAGE_PLUGINS` env var** — runtime override:
    ```bash
-   DECEPTICON_PLUGINS=standard,plugins langgraph dev   # or "*" for all
+   MIRAGE_PLUGINS=standard,plugins langgraph dev   # or "*" for all
    ```
-2. **`.decepticon.toml` in CWD** — per-checkout opt-in:
+2. **`.mirage.toml` in CWD** — per-checkout opt-in:
    ```toml
    [plugins]
    enabled = ["standard", "plugins"]
    ```
 3. **`pyproject.toml` in CWD** — project-default opt-in:
    ```toml
-   [tool.decepticon.plugins]
+   [tool.mirage.plugins]
    enabled = ["standard", "plugins"]
    ```
 4. **Hardcoded default** — `["standard"]`.
 
 The OSS repo itself ships with both bundles enabled via the project-level
 `pyproject.toml` (so `make dev` / `make benchmark` work out of the box).
-End-user installs that just `pip install decepticon` get the lean
+End-user installs that just `pip install mirage` get the lean
 `standard`-only default (neo4j and other heavy features are opt-in extras,
-e.g. `decepticon[neo4j]`). Downstream Docker images override via
-`ENV DECEPTICON_PLUGINS=standard,vendor` to activate their own bundle.
+e.g. `mirage[neo4j]`). Downstream Docker images override via
+`ENV MIRAGE_PLUGINS=standard,vendor` to activate their own bundle.
 
 The OSS-shipped `langgraph.json` matches the lean default — it only
 lists the 10 `standard` graphs. To expose plugin graphs to LangGraph
 Platform, emit the manifest dynamically:
 
 ```bash
-LANGSERVE_GRAPHS="$(python -m decepticon.graph_registry)" langgraph dev
+LANGSERVE_GRAPHS="$(python -m mirage.graph_registry)" langgraph dev
 ```
 
 That CLI emits the merged manifest of every active bundle plus any
-external `decepticon.agents` entry-points.
+external `mirage.agents` entry-points.
 
 ---
 
 ## Adding a Skill
 
-1. Create a directory: `packages/decepticon/decepticon/skills/{category}/{skill-name}/`
+1. Create a directory: `packages/mirage/mirage/skills/{category}/{skill-name}/`
 2. Write `SKILL.md` following the [skill format](skills.md#skill-format)
 3. Add `references/` for content over 100 lines
 4. Add `scripts/` for automation the agent should execute
@@ -153,7 +153,7 @@ need catalog synchronization. See [Skills](skills.md).
 
 ## Testing
 
-Python tests live in `packages/decepticon/tests/`. Run inside Docker for a clean environment:
+Python tests live in `packages/mirage/tests/`. Run inside Docker for a clean environment:
 
 ```bash
 make test            # pytest in container
@@ -163,10 +163,10 @@ make test-local      # pytest locally (requires: uv sync --dev)
 CLI tests run via `make quality-cli` (typecheck + build + vitest), or directly:
 
 ```bash
-npm run test --workspace=@decepticon/cli
+npm run test --workspace=@mirage/cli
 ```
 
-When adding a new agent or tool, add corresponding tests in `packages/decepticon/tests/`.
+When adding a new agent or tool, add corresponding tests in `packages/mirage/tests/`.
 
 ---
 

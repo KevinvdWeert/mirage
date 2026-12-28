@@ -5,4 +5,4 @@ build/
 .next/
 **/CHAGELOG.md
 clients/web/public/
-packages/decepticon/decepticon/skills/standard/decepticon/engagement-bundle/
+packages/mirage/mirage/skills/standard/mirage/engagement-bundle/

@@ -6,8 +6,8 @@ separate candidate; it cannot rewrite that protected scope. See
 [extension contract](../design/extension-contract.md).
 
 This guide follows the current
-[MachineEnforcement schema/evaluators](../../packages/decepticon-core/decepticon_core/types/roe.py)
-and [RoEGuardrailMiddleware](../../packages/decepticon/decepticon/middleware/roe.py).
+[MachineEnforcement schema/evaluators](../../packages/mirage-core/mirage_core/types/roe.py)
+and [RoEGuardrailMiddleware](../../packages/mirage/mirage/middleware/roe.py).
 Some source comments and older design notes describe an audit/warn/enforce
 migration. Those comments do not describe the current executable policy.
 
@@ -108,7 +108,7 @@ The real target authorization comes from the operator, not these example values.
 ## Network enforcement and limits
 
 The middleware attempts to compile and provision a separate sandbox egress
-policy from the same rules. `DECEPTICON_EGRESS_DISABLE=1` opts out. Provisioning
+policy from the same rules. `MIRAGE_EGRESS_DISABLE=1` opts out. Provisioning
 is best-effort: exceptions are logged and a later turn can retry. A successful
 model/tool call therefore does not prove nftables/DNS rules were installed.
 Inspect the daemon's reported policy state and exercise the relevant network

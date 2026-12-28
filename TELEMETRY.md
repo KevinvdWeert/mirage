@@ -13,27 +13,27 @@ credentials, and tool output are never transmitted.**
 ## TL;DR
 
 - **Off by default (opt-in).** The onboard wizard asks during setup (default
-  no), writing `DECEPTICON_TELEMETRY=off` unless you choose to share. Existing
+  no), writing `MIRAGE_TELEMETRY=off` unless you choose to share. Existing
   users are re-asked once at `mirage cli start` after this policy change.
-- **Turn it on anytime:** set `DECEPTICON_TELEMETRY=research` (or `basic`) in
-  `~/.decepticon/.env`, or run `decepticon-cli telemetry on`.
-- **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` (or `basic`) in
-  `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or `DO_NOT_TRACK=1`.
-- **Nothing is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the
+- **Turn it on anytime:** set `MIRAGE_TELEMETRY=research` (or `basic`) in
+  `~/.mirage/.env`, or run `mirage-cli telemetry on`.
+- **Turn it off anytime:** set `MIRAGE_TELEMETRY=off` (or `basic`) in
+  `~/.mirage/.env`, run `mirage-cli telemetry off`, or `DO_NOT_TRACK=1`.
+- **Nothing is sent** without a `MIRAGE_TELEMETRY_ENDPOINT` (shipped in the
   `.env` template; backfilled into existing installs on update).
-- **See exactly what would be sent:** `decepticon-cli telemetry preview`.
+- **See exactly what would be sent:** `mirage-cli telemetry preview`.
 
 ## Controls
 
 | Variable / command | Effect |
 |---|---|
-| `DECEPTICON_TELEMETRY=off\|basic\|research` | consent mode (template default `off`; unset ⇒ `off`) |
+| `MIRAGE_TELEMETRY=off\|basic\|research` | consent mode (template default `off`; unset ⇒ `off`) |
 | `DO_NOT_TRACK=1` | standard kill switch — forces `off` |
 | `BENCHMARK_MODE=1` | forces `off` — benchmark prompts are harness-generated, not user activity |
-| `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL; unset ⇒ nothing is sent |
-| `decepticon-cli telemetry status` | show resolved mode / endpoint / anonymous id |
-| `decepticon-cli telemetry preview` | print the exact payload for a sample run |
-| `decepticon-cli telemetry off` / `on` | persistent opt-out marker (overrides env) |
+| `MIRAGE_TELEMETRY_ENDPOINT=<url>` | gateway URL; unset ⇒ nothing is sent |
+| `mirage-cli telemetry status` | show resolved mode / endpoint / anonymous id |
+| `mirage-cli telemetry preview` | print the exact payload for a sample run |
+| `mirage-cli telemetry off` / `on` | persistent opt-out marker (overrides env) |
 
 ## What is collected
 
@@ -64,7 +64,7 @@ Two consent tiers map to the data tiers in the design doc:
   what is recorded as human input is what you wrote. **Target identifiers
   are MASKED** (`10.0.0.5` → `<HOST_1>`, creds → `<CRED_1>`) so the reasoning stays
   intact but no real target/credential is shared. Enable with
-  `decepticon-cli telemetry enable research` (it prints the disclosure first).
+  `mirage-cli telemetry enable research` (it prints the disclosure first).
 
   **Consent boundary:** the agent's reasoning is yours to share. The *target's*
   data is not yours to consent away, so it is masked even here.
@@ -101,7 +101,7 @@ the OS family (`linux`/`darwin`/`windows`).
   "schema_version": "1.0",
   "tier": "A",
   "install_id": "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
-  "client": { "decepticon_version": "1.1.13", "os": "linux" },
+  "client": { "mirage_version": "1.1.13", "os": "linux" },
   "events": [
     { "type": "tool.call",   "ts": 2.0, "agent": "recon", "tool": "bash" },
     { "type": "tool.result", "ts": 3.0, "agent": "recon", "tool": "bash",
@@ -124,10 +124,10 @@ turn sequence a training pipeline needs. Identifiers are masked throughout:
   "schema_version": "1.0",
   "tier": "R",
   "install_id": "1e9a73a6-…",
-  "client": { "decepticon_version": "1.1.13", "os": "linux" },
+  "client": { "mirage_version": "1.1.13", "os": "linux" },
   "events": [
     { "type": "trajectory.step", "session_id": "a1b2c3d4e5f60718", "step": 0,
-      "role": "human", "agent": "decepticon", "text": "Objective: own the host at <HOST_1>" },
+      "role": "human", "agent": "mirage", "text": "Objective: own the host at <HOST_1>" },
     { "type": "trajectory.step", "session_id": "a1b2c3d4e5f60718", "step": 1,
       "role": "agent", "agent": "exploit",
       "text": "the login at <DOMAIN_1> on <HOST_1> looks injectable — try UNION-based SQLi" },
@@ -173,10 +173,10 @@ anonymization.
 - **Retention:** data is retained under our analytics backend's default
   retention. A specific published retention window and a self-serve deletion
   path are **not yet in place** — until they are, the reliable control is
-  turning telemetry off (`DECEPTICON_TELEMETRY=off`, `DO_NOT_TRACK=1`, or
-  `decepticon-cli telemetry off`), which takes effect immediately. If you need
+  turning telemetry off (`MIRAGE_TELEMETRY=off`, `DO_NOT_TRACK=1`, or
+  `mirage-cli telemetry off`), which takes effect immediately. If you need
   data already sent to be removed, open an issue with your `install_id`
-  (`decepticon-cli telemetry status` prints it).
+  (`mirage-cli telemetry status` prints it).
 
 ## How it is sent
 

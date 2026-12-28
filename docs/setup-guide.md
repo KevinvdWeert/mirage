@@ -45,7 +45,7 @@ OSS install targets and what we test against:
 | **Linux amd64** (Ubuntu, Debian, Fedora, Kali) | `linux/amd64` | Native. |
 | **Linux arm64** (Raspberry Pi 5, Ampere, AWS Graviton, Asahi) | `linux/arm64` | Native — same multi-arch images as Apple Silicon. |
 | **WSL2** (Windows + Ubuntu/Kali on WSL2) | `linux/amd64` | Use Docker Desktop with the WSL2 backend, or install Docker natively inside the WSL distro. See [WSL2 notes](#wsl2-notes) below. |
-| **Windows amd64** (Windows 10/11, native) | `windows/amd64` | Native. Install via `irm https://decepticon.red/install.ps1 \| iex` in PowerShell. Requires Docker Desktop. |
+| **Windows amd64** (Windows 10/11, native) | `windows/amd64` | The launcher builds for Windows, but Mirage has no Windows installer or app. |
 | **Windows arm64** (Surface Pro X, ARM laptops) | `windows/arm64` | Native. Same PowerShell installer. |
 
 Native Windows is supported alongside WSL2 — choose whichever fits your toolchain. The Go launcher detects the OS during `mirage cli onboard` and adapts its remediation hints (Docker Desktop install URL, daemon-not-running fix, missing Compose v2).
@@ -66,14 +66,14 @@ OLLAMA_HOST=0.0.0.0:11434 ollama serve
 ```
 
 Other WSL caveats:
-- Install Mirage under your WSL home (`~/.decepticon`), not on a Windows-mounted drive (`/mnt/c/...`) — bind-mounted I/O across the boundary is much slower.
+- Install Mirage under your WSL home (`~/.mirage`), not on a Windows-mounted drive (`/mnt/c/...`) — bind-mounted I/O across the boundary is much slower.
 - WSL2 mirrored networking (Windows 11 22H2+) collapses the *Windows host ↔ WSL distro* split, but Docker bridge networks remain isolated. The `host.docker.internal` requirement still applies.
 
 #### WSL2 + Ollama troubleshooting flowchart
 
 If `OLLAMA_API_BASE=http://host.docker.internal:11434` is failing
 from the litellm container on WSL2, work through these checks in
-order. The `[decepticon ollama]` log lines in `mirage cli logs
+order. The `[mirage ollama]` log lines in `mirage cli logs
 litellm` will identify which class of failure you're hitting; this
 section names each class and its fix.
 
@@ -109,7 +109,7 @@ override).
 
 Verify from inside the container:
 ```bash
-decepticon exec litellm getent hosts host.docker.internal
+mirage exec litellm getent hosts host.docker.internal
 # Expected: 172.x.x.1  host.docker.internal
 # Wrong:    (no output)
 ```
@@ -122,7 +122,7 @@ Fix: confirm `docker-compose.yml` litellm service has:
 Workaround (if your override removed it): pin WSL distro IP in `.env`:
 ```bash
 WSL_IP=$(ip -4 addr show eth0 | awk '/inet / {print $2}' | cut -d/ -f1)
-echo "OLLAMA_API_BASE=http://$WSL_IP:11434" >> ~/.decepticon/.env
+echo "OLLAMA_API_BASE=http://$WSL_IP:11434" >> ~/.mirage/.env
 ```
 Note: the WSL IP changes across reboots. Prefer fixing the bridge
 resolution.
@@ -185,24 +185,24 @@ emits WSL2-specific guidance for every error class.
 ### Install the backend and the app
 
 ```bash
-curl -fsSL https://decepticon.red/install | VERSION=2.2.2 bash   # the agent backend
 git clone https://github.com/KevinvdWeert/mirage.git
 cd mirage
-make install-desktop
+make install
 ```
 
-The first line places the backend launcher in your PATH. The last one installs the Mirage app and the `mirage`
-command; `mirage cli` passes everything after it to the launcher. The app needs Linux and Node.js 22 or newer.
+`make install` builds the backend images, places the launcher in `~/.local/bin` and installs the Mirage app and the
+`mirage` command. It needs Linux, Docker, Node.js 22 or newer and Go 1.25 or newer. `make install ARGS=--all` also
+rebuilds the large sandbox, Sliver and Ghidra images.
 The notes for other systems in this guide apply to the backend and its terminal client.
 
 ### Using Podman instead of Docker
 
-Mirage detects Podman 4.4+ automatically. The launcher prefers Docker when both are available; set `DECEPTICON_CONTAINER_RUNTIME=podman` to force Podman:
+Mirage detects Podman 4.4+ automatically. The launcher prefers Docker when both are available; set `MIRAGE_CONTAINER_RUNTIME=podman` to force Podman:
 
 ```bash
 # Linux (rootless Podman, recommended)
 systemctl --user enable --now podman.socket          # enable the API socket
-export DECEPTICON_CONTAINER_RUNTIME=podman           # force Podman selection
+export MIRAGE_CONTAINER_RUNTIME=podman           # force Podman selection
 mirage cli start                                      # launcher detects + uses podman compose
 ```
 
@@ -218,7 +218,7 @@ Rootless Podman caveats:
 ### Using nerdctl
 
 ```bash
-export DECEPTICON_CONTAINER_RUNTIME=nerdctl
+export MIRAGE_CONTAINER_RUNTIME=nerdctl
 mirage cli start
 ```
 
@@ -230,8 +230,8 @@ Requires nerdctl ≥ 0.16 (built-in compose) and a running containerd (`containe
 — launcher onboard wizard, engagement picker, compose up, health checks,
 and the CLI all execute exactly as the `curl | bash` install path. The
 launcher and every service image come from the current checkout (tag
-`:dev`), with an isolated `$DECEPTICON_HOME` under `.dogfood/` so your
-real `~/.decepticon` is untouched.
+`:dev`), with an isolated `$MIRAGE_HOME` under `.dogfood/` so your
+real `~/.mirage` is untouched.
 
 ```bash
 git clone https://github.com/KevinvdWeert/mirage.git
@@ -262,10 +262,10 @@ mirage cli onboard
 # Enter: Your API key
 ```
 
-Or edit `~/.decepticon/.env` directly:
+Or edit `~/.mirage/.env` directly:
 
 ```bash
-DECEPTICON_AUTH_PRIORITY=anthropic_api,openai_api
+MIRAGE_AUTH_PRIORITY=anthropic_api,openai_api
 ANTHROPIC_API_KEY=sk-ant-api03-...
 OPENAI_API_KEY=sk-proj-...
 ```
@@ -335,7 +335,7 @@ default fallback chain; pick a specific route at runtime with `/model`
 
 > Cloudflare's base URL is per-account — set it to your gateway's
 > OpenAI-compat `…/compat` path. Qianfan model ids drift; override per
-> role with `DECEPTICON_MODEL_<ROLE>` if a default 404s.
+> role with `MIRAGE_MODEL_<ROLE>` if a default 404s.
 >
 > The generic OpenAI-compatible gateway is **DEFAULT OFF**: all three of
 > base URL, key, and model must be set. No vendor endpoint is hardcoded
@@ -406,7 +406,7 @@ billing, no key.
 - The `ollama_local` AuthMethod collapses HIGH/MID/LOW tiers to the
   same model — local hardware can't usually run three different models
   in parallel. Mix with cloud providers if you want tier degradation:
-  set `DECEPTICON_AUTH_PRIORITY=ollama_local,anthropic_api` to lead
+  set `MIRAGE_AUTH_PRIORITY=ollama_local,anthropic_api` to lead
   with local and fall back to Anthropic on local-side errors.
 
 **Per-role overrides:**
@@ -415,8 +415,8 @@ If you do have the GPU headroom, override individual agents to
 different Ollama models without touching yaml:
 
 ```bash
-DECEPTICON_MODEL_DECEPTICON=ollama_chat/qwen3-coder:30b   # HIGH agents
-DECEPTICON_MODEL_RECON=ollama_chat/llama3.2:3b             # LOW agents
+MIRAGE_MODEL_MIRAGE=ollama_chat/qwen3-coder:30b   # HIGH agents
+MIRAGE_MODEL_RECON=ollama_chat/llama3.2:3b             # LOW agents
 ```
 
 The dynamic config registrar picks these up at startup.
@@ -464,12 +464,12 @@ mirage cli onboard
 # Select: Profile (eco/max/test)
 ```
 
-Or edit `~/.decepticon/.env`:
+Or edit `~/.mirage/.env`:
 
 ```bash
-DECEPTICON_AUTH_PRIORITY=anthropic_oauth,anthropic_api
-DECEPTICON_AUTH_CLAUDE_CODE=true
-DECEPTICON_MODEL_PROFILE=eco
+MIRAGE_AUTH_PRIORITY=anthropic_oauth,anthropic_api
+MIRAGE_AUTH_CLAUDE_CODE=true
+MIRAGE_MODEL_PROFILE=eco
 ```
 
 4. Launch:
@@ -523,10 +523,10 @@ mirage cli onboard
 # Select: Profile (eco/max/test)
 ```
 
-Or edit `~/.decepticon/.env`:
+Or edit `~/.mirage/.env`:
 
 ```bash
-DECEPTICON_AUTH_CHATGPT=true
+MIRAGE_AUTH_CHATGPT=true
 ```
 
 2. Launch:
@@ -541,7 +541,7 @@ mirage cli
   and `auth/gpt-5.4`.
 - LiteLLM dynamic config maps those aliases through Mirage's custom
   `auth/` handler (`codex_chatgpt_handler`) only when
-  `DECEPTICON_AUTH_CHATGPT=true`.
+  `MIRAGE_AUTH_CHATGPT=true`.
 - `docker-compose.yml` mounts the host's Codex CLI credential file
   (`~/.codex/auth.json`) into the LiteLLM container at
   `/root/.codex/auth.json` (read-write, so the in-container refresh path
@@ -572,7 +572,7 @@ Use your Google One AI Premium subscription ($20/mo).
 2. Configure:
 
 ```bash
-DECEPTICON_AUTH_GEMINI=true
+MIRAGE_AUTH_GEMINI=true
 GEMINI_ACCESS_TOKEN=<your-google-oauth-token>
 ```
 
@@ -595,7 +595,7 @@ Use your Copilot Pro subscription ($20/mo) for GPT-4o/o1 access.
 2. Configure:
 
 ```bash
-DECEPTICON_AUTH_COPILOT=true
+MIRAGE_AUTH_COPILOT=true
 COPILOT_ACCESS_TOKEN=eyJ...your-ms-token
 ```
 
@@ -619,7 +619,7 @@ Use your X Premium+ subscription for Grok-3 access.
 2. Configure:
 
 ```bash
-DECEPTICON_AUTH_GROK=true
+MIRAGE_AUTH_GROK=true
 GROK_SESSION_TOKEN=your-x-auth-token
 ```
 
@@ -637,7 +637,7 @@ Use your Perplexity Pro subscription ($20/mo) for Sonar Pro access.
 2. Configure:
 
 ```bash
-DECEPTICON_AUTH_PERPLEXITY=true
+MIRAGE_AUTH_PERPLEXITY=true
 PERPLEXITY_SESSION_TOKEN=your-session-token
 ```
 
@@ -683,19 +683,19 @@ Complete list of all supported LLM providers and their pre-configured models:
 
 Current production LiteLLM routes missing from the base config are included in
 `config/litellm_prod_catalog.json`. At startup, OSS registers a catalog
-route when its provider API key is configured in `~/.decepticon/.env`;
+route when its provider API key is configured in `~/.mirage/.env`;
 `runyour/*` also needs `RUNYOUR_API_BASE`. The `/model` command lists
 the current model IDs. A listed route still requires its provider credential
 and provider-side access. The catalog omits SaaS tenant and admin aliases.
 The existing tier defaults stay in place; select a current route with
-`/model <model-id>` or `DECEPTICON_MODEL_<ROLE>`.
+`/model <model-id>` or `MIRAGE_MODEL_<ROLE>`.
 
-Set `DECEPTICON_MODEL` or `DECEPTICON_LITELLM_MODELS` and Mirage auto-generates the LiteLLM route at container startup:
+Set `MIRAGE_MODEL` or `MIRAGE_LITELLM_MODELS` and Mirage auto-generates the LiteLLM route at container startup:
 
 ```bash
-DECEPTICON_MODEL_PROFILE=custom
-DECEPTICON_MODEL=openrouter/anthropic/claude-3.7-sonnet
-DECEPTICON_LITELLM_MODELS=groq/llama-3.3-70b-versatile,together/deepseek-ai/DeepSeek-R1
+MIRAGE_MODEL_PROFILE=custom
+MIRAGE_MODEL=openrouter/anthropic/claude-3.7-sonnet
+MIRAGE_LITELLM_MODELS=groq/llama-3.3-70b-versatile,together/deepseek-ai/DeepSeek-R1
 ```
 
 ---
@@ -707,20 +707,20 @@ DECEPTICON_LITELLM_MODELS=groq/llama-3.3-70b-versatile,together/deepseek-ai/Deep
 | `eco` | Production engagements — balanced mix | $$ |
 | `max` | High-value targets — Opus everywhere | $$$$ |
 | `test` | Development and CI — Haiku only | $ |
-| `custom` | Bring your own model via `DECEPTICON_MODEL` | Varies |
+| `custom` | Bring your own model via `MIRAGE_MODEL` | Varies |
 
-Set in `~/.decepticon/.env`:
+Set in `~/.mirage/.env`:
 
 ```bash
-DECEPTICON_MODEL_PROFILE=eco
+MIRAGE_MODEL_PROFILE=eco
 ```
 
 Per-role overrides (any profile):
 
 ```bash
-DECEPTICON_MODEL_RECON=ollama_chat/qwen3-coder:30b
-DECEPTICON_MODEL_EXPLOIT=anthropic/claude-opus-4-7
-DECEPTICON_MODEL_EXPLOIT_TEMPERATURE=0.2
+MIRAGE_MODEL_RECON=ollama_chat/qwen3-coder:30b
+MIRAGE_MODEL_EXPLOIT=anthropic/claude-opus-4-7
+MIRAGE_MODEL_EXPLOIT_TEMPERATURE=0.2
 ```
 
 See [Models](models.md) for the full role-to-model mapping.
@@ -746,7 +746,7 @@ http://localhost:3000
 **Custom port:**
 
 ```bash
-# In ~/.decepticon/.env
+# In ~/.mirage/.env
 WEB_PORT=8080
 ```
 
@@ -790,10 +790,9 @@ Complete walkthrough from zero to a running autonomous engagement, covering ever
 ### Step 1: Install the CLI
 
 ```bash
-curl -fsSL https://decepticon.red/install | VERSION=2.2.2 bash   # the agent backend
 git clone https://github.com/KevinvdWeert/mirage.git
 cd mirage
-make install-desktop
+make install
 ```
 
 Verify:
@@ -819,7 +818,7 @@ The wizard walks through 6 screens:
 | 5 | Profile | `eco` (balanced), `max` (performance), `test` (dev), `custom` (any model) |
 | 6 | Observability | Optional LangSmith tracing |
 
-Configuration saves to `~/.decepticon/.env`. Re-run anytime with `mirage cli onboard --reset`.
+Configuration saves to `~/.mirage/.env`. Re-run anytime with `mirage cli onboard --reset`.
 
 ### Step 3: Launch the Platform
 
@@ -924,10 +923,10 @@ All commands execute inside the **sandboxed Kali container** — zero host expos
 
 ```bash
 # View findings
-ls ~/.decepticon/workspace/<engagement>/findings/
+ls ~/.mirage/workspace/<engagement>/findings/
 
 # View generated documents
-ls ~/.decepticon/workspace/<engagement>/plan/
+ls ~/.mirage/workspace/<engagement>/plan/
 
 # Export knowledge graph
 mirage cli logs neo4j
@@ -936,7 +935,7 @@ mirage cli logs neo4j
 mirage cli stop
 
 # Full reset (removes all data)
-cd ~/.decepticon && docker compose down -v
+cd ~/.mirage && docker compose down -v
 ```
 
 ### Quick Reference — Common Workflows
@@ -952,7 +951,7 @@ mirage cli           # Shows engagement picker → select existing
 
 ```bash
 mirage cli stop
-# Edit ~/.decepticon/.env → change DECEPTICON_AUTH_PRIORITY, DECEPTICON_AUTH_* toggles, or API keys
+# Edit ~/.mirage/.env → change MIRAGE_AUTH_PRIORITY, MIRAGE_AUTH_* toggles, or API keys
 mirage cli
 ```
 
@@ -989,11 +988,11 @@ GEMINI_API_KEY=AIza...
 
 ### Hybrid Auth (OAuth + API Keys)
 
-Set `DECEPTICON_AUTH_CLAUDE_CODE=true` to route Anthropic models through Claude Code OAuth while keeping API-key fallbacks active. The `DECEPTICON_AUTH_PRIORITY` list controls order:
+Set `MIRAGE_AUTH_CLAUDE_CODE=true` to route Anthropic models through Claude Code OAuth while keeping API-key fallbacks active. The `MIRAGE_AUTH_PRIORITY` list controls order:
 
 ```bash
-DECEPTICON_AUTH_PRIORITY=anthropic_oauth,anthropic_api,openai_api,google_api
-DECEPTICON_AUTH_CLAUDE_CODE=true      # Primary: Claude via OAuth (auth/* in LiteLLM)
+MIRAGE_AUTH_PRIORITY=anthropic_oauth,anthropic_api,openai_api,google_api
+MIRAGE_AUTH_CLAUDE_CODE=true      # Primary: Claude via OAuth (auth/* in LiteLLM)
 ANTHROPIC_API_KEY=sk-ant-...          # Fallback: Anthropic API
 OPENAI_API_KEY=sk-proj-...            # Fallback: GPT via API key
 GEMINI_API_KEY=AIza...                # Fallback: Gemini via API key
@@ -1004,7 +1003,7 @@ GEMINI_API_KEY=AIza...                # Fallback: Gemini via API key
 ```bash
 LANGSMITH_TRACING=true
 LANGSMITH_API_KEY=lsv2_...
-LANGSMITH_PROJECT=decepticon
+LANGSMITH_PROJECT=mirage
 ```
 
 ### Custom Ports
@@ -1019,7 +1018,7 @@ WEB_PORT=3000         # Dashboard
 ### Debug Mode
 
 ```bash
-DECEPTICON_DEBUG=true
+MIRAGE_DEBUG=true
 ```
 
 ---
@@ -1049,7 +1048,7 @@ picks up the refreshed file automatically (no container restart needed).
 
 ```bash
 # Verify key format
-grep _API_KEY ~/.decepticon/.env | head -5
+grep _API_KEY ~/.mirage/.env | head -5
 
 # Test directly
 curl -s https://api.anthropic.com/v1/messages \
@@ -1070,7 +1069,7 @@ Every container image is published multi-arch (linux/amd64 + linux/arm64), so th
 mirage cli update
 ```
 
-If your host arch is *not* amd64 or arm64 (rare — armv7, ppc64le, ...), the manifest list won't match. Force the amd64 fallback by adding `platform: linux/amd64` under the `sandbox:` and `c2-sliver:` services in `~/.decepticon/docker-compose.yml` and enable "Use Rosetta for x86_64/amd64 emulation" in Docker Desktop settings (or QEMU on Linux).
+If your host arch is *not* amd64 or arm64 (rare — armv7, ppc64le, ...), the manifest list won't match. Force the amd64 fallback by adding `platform: linux/amd64` under the `sandbox:` and `c2-sliver:` services in `~/.mirage/docker-compose.yml` and enable "Use Rosetta for x86_64/amd64 emulation" in Docker Desktop settings (or QEMU on Linux).
 
 **Services won't start:**
 
@@ -1097,7 +1096,7 @@ mirage cli kg-health
 
 ```bash
 mirage cli stop
-cd ~/.decepticon && docker compose down -v   # Remove all volumes
+cd ~/.mirage && docker compose down -v   # Remove all volumes
 mirage cli onboard --reset                    # Re-run setup
 mirage cli                                    # Fresh start
 ```

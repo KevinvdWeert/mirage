@@ -53,7 +53,7 @@ function humanize(name: string): string {
 }
 
 export function agentName(id: string): string {
-  return id === "decepticon" ? "Mirage" : humanize(id) || "Specialist";
+  return id === "mirage" ? "Mirage" : humanize(id) || "Specialist";
 }
 
 export function describeTool(step: ToolStep, objectives: Objective[] = []): { verb: string; detail: string } {
@@ -85,7 +85,7 @@ export function terminalEntries(items: Item[]): TerminalEntry[] {
     entries.push({ id: step.id, agent, command: step.args.command, output: step.result ?? "", status: step.status });
   };
   for (const item of items) {
-    if (item.kind === "tool") add(item, "decepticon");
+    if (item.kind === "tool") add(item, "mirage");
     else if (item.kind === "specialist") for (const step of item.steps) if (step.kind === "tool") add(step, item.agent);
   }
   return entries;

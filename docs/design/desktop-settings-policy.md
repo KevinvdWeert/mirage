@@ -16,10 +16,10 @@ an inapplicable planning grant must not crash loading every service graph.
 
 The native host provisions `settings.json` in an owned directory **outside**
 the agent-writable workspace. Mount that directory read-only into the runtime,
-and set `DECEPTICON_DESKTOP_POLICY_DIR` to its runtime path. Mounting the single
+and set `MIRAGE_DESKTOP_POLICY_DIR` to its runtime path. Mounting the single
 file is insufficient: host atomic rename must remain visible to the runtime.
-The host must also set `DECEPTICON_DESKTOP_WORKSPACE_ID` and
-`DECEPTICON_DESKTOP_ENGAGEMENT_ID` from its established runtime owner, never from
+The host must also set `MIRAGE_DESKTOP_WORKSPACE_ID` and
+`MIRAGE_DESKTOP_ENGAGEMENT_ID` from its established runtime owner, never from
 agent messages or unverified request configuration.
 
 The process uses one owned workspace/engagement. A policy schema includes
@@ -41,7 +41,7 @@ The transport follows the pinned runtime's
 [HTTP JSON registry adapter](https://github.com/BitterSecurity/Decepticon/blob/34414f866f9ec73d19487848bb1a0150ab119b57/packages/decepticon/decepticon/tools/mcp/registry.py).
 The launcher accepts the host's translated policy directory, checks that its
 canonical location is outside the writable workspace, and mounts the directory
-read-only only into langgraph at `/run/decepticon-desktop-policy`. It forwards
+read-only only into langgraph at `/run/mirage-desktop-policy`. It forwards
 the host owner identities there; the provider proxy receives no policy mount.
 Missing directories or partial owner identity fail before Compose starts.
 
@@ -61,7 +61,7 @@ and withholds a result that completed after revocation. Empty approval lists
 register no tools. Invalid, missing, oversized or redirected policy files fail
 closed. Agent-writable paths must never be mounted as policy custody.
 
-`GET /_decepticon/desktop/settings` reports protocol capability and whether the
+`GET /_mirage/desktop/settings` reports protocol capability and whether the
 current policy validated. `policy_revision` is not a claim of graph registration
 or runtime application. Native clients must separately observe applied runtime
 state. Older runtimes return no such capability and must be reported unsupported.

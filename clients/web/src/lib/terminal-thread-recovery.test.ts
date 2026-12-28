@@ -64,7 +64,7 @@ function server(options: {
       close(): void {}
     },
     pty: { spawn(_command: string, _args: string[], config: { env: Record<string, string> }) {
-      const term = { threadId: config.env.DECEPTICON_THREAD_ID, killed: false };
+      const term = { threadId: config.env.MIRAGE_THREAD_ID, killed: false };
       Object.defineProperty(term, "env", { value: config.env, enumerable: false });
       terms.push(term);
       return {
@@ -257,18 +257,18 @@ test("late validation from a disconnected socket cannot replace a successful rec
 
 for (const binding of ["", "owned-case"]) {
   test(`new web session separates local file access from runtime mount (${binding || "shared root"})`, async () => {
-    const fixture = server({ env: { DECEPTICON_RUNTIME_ENGAGEMENT: binding, WORKSPACE_PATH: "/host-view" } });
+    const fixture = server({ env: { MIRAGE_RUNTIME_ENGAGEMENT: binding, WORKSPACE_PATH: "/host-view" } });
     await fixture.connect(new Socket(), "");
     const expected = binding ? "/workspace" : "/workspace/owned-case";
     const created = JSON.parse(fixture.calls.find(call => call.method === "POST")!.body!);
     assert.equal(created.metadata.workspace_path, expected);
-    assert.equal(fixture.terms[0].env!.DECEPTICON_WORKSPACE_PATH, "/host-view/owned-case");
-    assert.equal(fixture.terms[0].env!.DECEPTICON_RUNTIME_WORKSPACE_PATH, expected);
+    assert.equal(fixture.terms[0].env!.MIRAGE_WORKSPACE_PATH, "/host-view/owned-case");
+    assert.equal(fixture.terms[0].env!.MIRAGE_RUNTIME_WORKSPACE_PATH, expected);
   });
 }
 
 test("a launcher bound to a sibling refuses before creating a thread or terminal", async () => {
-  const fixture = server({ env: { DECEPTICON_RUNTIME_ENGAGEMENT: "sibling" } });
+  const fixture = server({ env: { MIRAGE_RUNTIME_ENGAGEMENT: "sibling" } });
   const socket = new Socket();
   await fixture.connect(socket, "");
   assert.equal(socket.closeCode, 1008);
@@ -277,15 +277,15 @@ test("a launcher bound to a sibling refuses before creating a thread or terminal
 });
 
 test("existing web checkpoints retain their pre-upgrade workspace without replacement", async () => {
-  const fixture = server({ env: { DECEPTICON_RUNTIME_ENGAGEMENT: "owned-case" }, fetch: async () => ({ ...response(200), json: async () => ({ metadata: { engagement_name: "owned-case", workspace_path: "/workspace/owned-case" } }) }) });
+  const fixture = server({ env: { MIRAGE_RUNTIME_ENGAGEMENT: "owned-case" }, fetch: async () => ({ ...response(200), json: async () => ({ metadata: { engagement_name: "owned-case", workspace_path: "/workspace/owned-case" } }) }) });
   await fixture.connect(new Socket());
-  assert.equal(fixture.terms[0].env!.DECEPTICON_RUNTIME_WORKSPACE_PATH, "/workspace/owned-case");
+  assert.equal(fixture.terms[0].env!.MIRAGE_RUNTIME_WORKSPACE_PATH, "/workspace/owned-case");
   assert.deepEqual(fixture.calls.map(call => call.method), ["GET", "PATCH"]);
 });
 
 for (const metadata of [{ engagement_name: "sibling", workspace_path: "/workspace" }, { engagement_name: "owned-case", workspace_path: "/workspace/sibling" }]) {
   test(`foreign binding refuses without replacement: ${JSON.stringify(metadata)}`, async () => {
-    const fixture = server({ env: { DECEPTICON_RUNTIME_ENGAGEMENT: "owned-case" }, fetch: async () => ({ ...response(200), json: async () => ({ metadata }) }) });
+    const fixture = server({ env: { MIRAGE_RUNTIME_ENGAGEMENT: "owned-case" }, fetch: async () => ({ ...response(200), json: async () => ({ metadata }) }) });
     const socket = new Socket();
     await fixture.connect(socket);
     assert.equal(socket.closeCode, 1011);
@@ -295,26 +295,26 @@ for (const metadata of [{ engagement_name: "sibling", workspace_path: "/workspac
 }
 
 test("container web state is private to its engagement and mode", async () => {
-  const fixture = server({ env: { DECEPTICON_WEB_STATE_DIR: "/var/lib/decepticon-web" } });
+  const fixture = server({ env: { MIRAGE_WEB_STATE_DIR: "/var/lib/mirage-web" } });
   await fixture.connect(new Socket(), "");
-  assert.equal(fixture.terms[0].env!.DECEPTICON_STATE_DIR, "/var/lib/decepticon-web/owned-case/soundwave");
+  assert.equal(fixture.terms[0].env!.MIRAGE_STATE_DIR, "/var/lib/mirage-web/owned-case/soundwave");
 });
 
 test("an explicit CLI state override remains unchanged", async () => {
-  const fixture = server({ env: { DECEPTICON_WEB_STATE_DIR: "/var/lib/decepticon-web", DECEPTICON_STATE_DIR: "/operator-state" } });
+  const fixture = server({ env: { MIRAGE_WEB_STATE_DIR: "/var/lib/mirage-web", MIRAGE_STATE_DIR: "/operator-state" } });
   await fixture.connect(new Socket(), "");
-  assert.equal(fixture.terms[0].env!.DECEPTICON_STATE_DIR, "/operator-state");
+  assert.equal(fixture.terms[0].env!.MIRAGE_STATE_DIR, "/operator-state");
 });
 
 test("existing operator installation drafts and cursors keep their original location", async () => {
-  const fixture = server({ env: { DECEPTICON_WEB_STATE_DIR: "/var/lib/decepticon-web", DECEPTICON_HOME: "/existing-home" }, legacyState: true });
+  const fixture = server({ env: { MIRAGE_WEB_STATE_DIR: "/var/lib/mirage-web", MIRAGE_HOME: "/existing-home" }, legacyState: true });
   await fixture.connect(new Socket(), "");
-  assert.equal(fixture.terms[0].env!.DECEPTICON_STATE_DIR, undefined);
-  assert.equal(fixture.terms[0].env!.DECEPTICON_HOME, "/existing-home");
+  assert.equal(fixture.terms[0].env!.MIRAGE_STATE_DIR, undefined);
+  assert.equal(fixture.terms[0].env!.MIRAGE_HOME, "/existing-home");
 });
 
 test("an unmapped host installation path does not defeat the writable container state", async () => {
-  const fixture = server({ env: { DECEPTICON_WEB_STATE_DIR: "/var/lib/decepticon-web", DECEPTICON_HOME: "/host-only-home" } });
+  const fixture = server({ env: { MIRAGE_WEB_STATE_DIR: "/var/lib/mirage-web", MIRAGE_HOME: "/host-only-home" } });
   await fixture.connect(new Socket(), "");
-  assert.equal(fixture.terms[0].env!.DECEPTICON_STATE_DIR, "/var/lib/decepticon-web/owned-case/soundwave");
+  assert.equal(fixture.terms[0].env!.MIRAGE_STATE_DIR, "/var/lib/mirage-web/owned-case/soundwave");
 });

@@ -32,7 +32,7 @@ in the root [CHAGELOG.md](../CHAGELOG.md).
 | Qualify a release | [Release policy](../RELEASE.md), [release evidence](releases/) |
 
 Runtime knowledge lives under
-`packages/decepticon/decepticon/skills/**/SKILL.md` and is indexed by Skillogy.
+`packages/mirage/mirage/skills/**/SKILL.md` and is indexed by Skillogy.
 The external-agent skill teaches a host coding agent to operate the installed
 CLI; it is a separate distribution surface, documented in the integration guide.
 Business processes use `WORKFLOW.md` under the framework workflow catalog.
@@ -41,9 +41,9 @@ Business processes use `WORKFLOW.md` under the framework workflow catalog.
 
 | Directory | Responsibility |
 | --- | --- |
-| `packages/decepticon-core/` | Shared types and contracts |
-| `packages/decepticon/` | Agent framework, tools, runtime knowledge, workflow catalog |
-| `packages/decepticon-sdk/` | Client SDK |
+| `packages/mirage-core/` | Shared types and contracts |
+| `packages/mirage/` | Agent framework, tools, runtime knowledge, workflow catalog |
+| `packages/mirage-sdk/` | Client SDK |
 | `clients/launcher/` | Installed Go launcher |
 | `clients/cli/` | Interactive Ink terminal UI |
 | `clients/shared/` | Shared client libraries |

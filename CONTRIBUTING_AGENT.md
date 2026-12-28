@@ -54,9 +54,9 @@ without review, regardless of how green CI is.
    mega-PRs.
 5. **You do not weaken the offensive-security guard rails by accident.**
    Specifically:
-   - You did not remove or soften wording in `packages/decepticon/decepticon/skills/shared/opsec/**`,
+   - You did not remove or soften wording in `packages/mirage/mirage/skills/shared/opsec/**`,
      RoE enforcement, `SafeCommand`, `EngagementContext`, or any
-     `decepticon-no-*` Semgrep rule under `.semgrep/` without an
+     `mirage-no-*` Semgrep rule under `.semgrep/` without an
      accompanying ADR and an explicit threat-model paragraph in the
      PR body.
    - You did not add a tool to a skill's `allowed-tools:` frontmatter
@@ -169,8 +169,8 @@ should be asking someone else to look.
       sufficient; request a review.
 - [ ] **Tier-supply-chain** — `.github/workflows/**`,
       `pyproject.toml` / `uv.lock` / `package*.json` / `go.{mod,sum}`,
-      plugin contracts under `packages/decepticon-core/.../contracts/**`,
-      `scripts/install.sh`, `docker-compose.yml`,
+      plugin contracts under `packages/mirage-core/.../contracts/**`,
+      `scripts/install-backend.sh`, `docker-compose.yml`,
       `containers/*.Dockerfile`, `.semgrep/**`. A mistake here reaches
       every OSS user on the next release. **Ask for a review and wait
       for it**, even though you can merge without one.
@@ -198,7 +198,7 @@ If you ticked Tier-supply-chain, also confirm:
 - [ ] If you touched `docker-compose.yml`, you ran
       `pytest tests/test_compose_network_isolation.py` locally (or the
       whole `tests/` suite). The isolation invariants are not negotiable.
-- [ ] If you touched any agent prompt under `packages/decepticon/decepticon/agents/**/prompts/`,
+- [ ] If you touched any agent prompt under `packages/mirage/mirage/agents/**/prompts/`,
       you read the diff yourself and confirmed that no DO/DON'T item
       from [tradecraft & OPSEC](https://docs.decepticon.red/en/concepts/tradecraft)
       was weakened. (Prompts are not covered by Python tests; the
@@ -226,7 +226,7 @@ catching them yourself first.
 | Adding a `try/except Exception: pass` to "make a test pass" | Hides real failures in sandbox / network / LLM call paths where flakes are signal. |
 | Inserting `if not …: return None` defaults instead of raising | RoE / OPPLAN code that silently returns `None` produces ghost objectives downstream. Fail loud. |
 | "Helpfully" widening a function's signature with a new optional kwarg | Public-API surface change on the plugin contracts downstream authors build against. Justify it or drop it. |
-| Replacing `assert` with `if ... raise ...` *everywhere* | Already covered by `decepticon-no-assert-in-prod` for the right paths. Do not bulk-rewrite. |
+| Replacing `assert` with `if ... raise ...` *everywhere* | Already covered by `mirage-no-assert-in-prod` for the right paths. Do not bulk-rewrite. |
 | Adding a new dependency to fix a small thing | Supply-chain change. Justify in the PR body or remove the dep and inline the small thing. |
 | Generating a long Mermaid diagram or architecture doc as part of a code PR | Land docs separately. Mixed PRs make review pathological. |
 | Reformatting unrelated files because the formatter "thought they were dirty" | Revert. Match existing formatting; do not normalize the tree. |

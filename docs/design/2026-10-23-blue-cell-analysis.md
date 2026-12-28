@@ -53,7 +53,7 @@ red↔blue 상관)은 Cybertron에 남는다. 즉:
 
 ## 1. 전수 인벤토리 (파일별 분류)
 
-### 1.1 Python 프레임워크 — `packages/decepticon/decepticon/`
+### 1.1 Python 프레임워크 — `packages/mirage/mirage/`
 
 | 파일 (라인) | 역할 | 시스템 | 조치 |
 |---|---|---|---|
@@ -70,7 +70,7 @@ red↔blue 상관)은 Cybertron에 남는다. 즉:
 | `tools/defense/brief.py` (262) | Defense Brief 생성 | A | Cybertron |
 | `tools/defense/__init__.py` (39) | `DEFENSE_TOOLS` export | A | Cybertron |
 | `mcp_server/blue.py` (55) | `BlueClient` — receiver/monitor HTTP 래퍼 | **B** | **→ AutoBot** |
-| `mcp_server/tools_blue.py` (105) | `decepticon_blue_*` MCP 툴 8종 (status/sources/events/incidents/notifications/body/search/timeline) | **B** | **→ AutoBot** |
+| `mcp_server/tools_blue.py` (105) | `mirage_blue_*` MCP 툴 8종 (status/sources/events/incidents/notifications/body/search/timeline) | **B** | **→ AutoBot** |
 | `agents/prompts/` 내 `blue_cell` 롤 프롬프트 | Blue 시스템 프롬프트 | **B** | **→ AutoBot** |
 
 ### 1.2 센서 인프라 — `examples/blue-local-sensor/` (전부 System B → AutoBot)
@@ -99,14 +99,14 @@ red↔blue 상관)은 Cybertron에 남는다. 즉:
 | `cli/src/commands/{registry,help}.ts` | 커맨드 등록/도움말 | 게이팅 |
 | `web/src/app/api/blue/status/route.ts`, `engagements/[id]/layout.tsx` | Web Blue 컨트롤 | 게이팅 |
 
-### 1.4 Core 계약 — `packages/decepticon-core/` (이동 없음)
+### 1.4 Core 계약 — `packages/mirage-core/` (이동 없음)
 
 - `types/engagement.py`: Finding의 `detected_by_blue`, `detection_notes` — Red/Blue
   공유 계약, **core 유지**.
 - `types/kg.py`: `DetectionFired` 등 — System A가 씀. core 유지(Cybertron도 소비).
 - `plugin_loader.py`: 확장 계약. AutoBot이 의존.
 
-### 1.5 테스트 — `packages/decepticon/tests/unit/`
+### 1.5 테스트 — `packages/mirage/tests/unit/`
 
 `blue_cell/`(test_tap, test_rule_match*, test_scan, test_brief, test_resident_watch,
 test_sensor_normalization, test_sensor_tools), `agents/test_blue_cell_agent.py`,
@@ -162,7 +162,7 @@ syslog, cloudtrail, k8s audit, EDR …)를 추가할 방법이 없음.
 ### 3.2 source enum이 4곳에 하드코딩 🔴
 - `blue_receiver.py` `/timeline`(615), `metrics()`(438-445) — `("blue-ingress-proxy","target-log-file")`
 - `tools/defense/blue_sensor.py` `blue_sensor_timeline`(204)
-- `mcp_server/tools_blue.py` `decepticon_blue_timeline`(324)
+- `mcp_server/tools_blue.py` `mirage_blue_timeline`(324)
 → 에이전트가 **"모든 이벤트 열람"** 하려면 이 enum을 제거하고 `/sources`가
 반환하는 실제 소스 집합으로 구동. timeline `source` 필터는 자유 문자열 허용.
 
@@ -283,7 +283,7 @@ CoverageAdapter (entry-point group: "autobot.coverage")
   (`blue_cell_scan` → KG `DetectionFired`·MTTD·gap), `tools/defense/tools.py`
   (vaccine가 룰을 생성→push 오케스트레이션), `tools/defense/brief.py`(Defense Brief),
   vaccine 루프
-- `decepticon-core`의 detection-gap·KG 계약은 core 유지(셋 다 소비)
+- `mirage-core`의 detection-gap·KG 계약은 core 유지(셋 다 소비)
 
 > **경계 주의:** `tools/defense/tools.py`의 push 툴은 **연결기(AutoBot)**와
 > **vaccine 오케스트레이션(Cybertron)**이 한 파일에 섞여 있다. 분리 시

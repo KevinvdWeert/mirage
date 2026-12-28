@@ -67,7 +67,7 @@ func TestRuntime_Apply_NoOpWhenNoDockerHost(t *testing.T) {
 }
 
 func TestDetect_RespectsInvalidOverride(t *testing.T) {
-	t.Setenv("DECEPTICON_CONTAINER_RUNTIME", "kubernetes")
+	t.Setenv("MIRAGE_CONTAINER_RUNTIME", "kubernetes")
 	_, err := Detect()
 	if err == nil {
 		t.Fatal("Detect() should reject unknown runtime override")
@@ -82,7 +82,7 @@ func TestPodmanSocket_ReturnsEmptyWhenNothingExists(t *testing.T) {
 	// XDG_RUNTIME_DIR; getuid() will still be set but the rootless +
 	// rootful paths are very unlikely to exist on a CI runner that
 	// doesn't have podman installed.
-	t.Setenv("XDG_RUNTIME_DIR", "/tmp/does-not-exist-decepticon-test")
+	t.Setenv("XDG_RUNTIME_DIR", "/tmp/does-not-exist-mirage-test")
 	// Best-effort: this also succeeds on a runner with Podman
 	// installed, so just check it returns a string (path) or empty.
 	got := podmanSocket()

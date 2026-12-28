@@ -61,9 +61,9 @@ WORKDIR /app/clients/web
 
 # Build the shared streaming workspace first — its package.json main
 # points at dist/index.js, so the Next build's import resolution will
-# fail with "Module not found: @decepticon/streaming" otherwise.
+# fail with "Module not found: @mirage/streaming" otherwise.
 WORKDIR /app
-RUN npm run build --workspace=@decepticon/streaming
+RUN npm run build --workspace=@mirage/streaming
 WORKDIR /app/clients/web
 
 RUN npx prisma generate
@@ -126,13 +126,13 @@ RUN sed -i 's/\r$//' /web-entrypoint.sh
 
 # System users have /nonexistent as their home on Debian. Store web CLI drafts
 # and observation cursors in a private, non-root-writable volume instead.
-ENV DECEPTICON_WEB_STATE_DIR=/var/lib/decepticon-web
-RUN install -d -m 0700 -o nextjs -g nodejs /var/lib/decepticon-web
+ENV MIRAGE_WEB_STATE_DIR=/var/lib/mirage-web
+RUN install -d -m 0700 -o nextjs -g nodejs /var/lib/mirage-web
 
 USER nextjs
 
 # Check the actual runtime identity, not a root build-stage permission check.
-RUN node -e 'const fs=require("fs"),path=require("path");if(process.getuid()===0)throw Error("Web runtime must be non-root");const dir=fs.mkdtempSync(path.join(process.env.DECEPTICON_WEB_STATE_DIR,"permission-check-"));fs.writeFileSync(path.join(dir,"state.json"),"{}",{mode:0o600});fs.rmSync(dir,{recursive:true});'
+RUN node -e 'const fs=require("fs"),path=require("path");if(process.getuid()===0)throw Error("Web runtime must be non-root");const dir=fs.mkdtempSync(path.join(process.env.MIRAGE_WEB_STATE_DIR,"permission-check-"));fs.writeFileSync(path.join(dir,"state.json"),"{}",{mode:0o600});fs.rmSync(dir,{recursive:true});'
 
 EXPOSE 3000 3003
 

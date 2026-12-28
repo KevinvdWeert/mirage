@@ -50,7 +50,7 @@ func validateDesktopSandboxMounts(data []byte, expected string) error {
 }
 
 func checkDesktopSandboxMount(stackName, expected string) error {
-	container := "decepticon"
+	container := "mirage"
 	if stackName != "" {
 		container += "-" + stackName
 	}

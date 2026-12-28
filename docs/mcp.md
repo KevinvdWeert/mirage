@@ -14,18 +14,18 @@ point Mirage at one or more MCP servers via an env var.
 pip install langchain-mcp-adapters
 ```
 
-The dependency is intentionally **not** in `decepticon`'s base
+The dependency is intentionally **not** in `mirage`'s base
 install — operators who don't use MCP don't pay for it. If the
 package is missing when MCP is configured, Mirage logs a single
 warning and continues with built-in tools only.
 
 ## 2. Declare your servers
 
-Set `DECEPTICON_MCP__SERVERS` to a JSON object mapping a server name
+Set `MIRAGE_MCP__SERVERS` to a JSON object mapping a server name
 to a per-server config:
 
 ```bash
-export DECEPTICON_MCP__SERVERS='{
+export MIRAGE_MCP__SERVERS='{
   "kali": {"url": "http://localhost:8000/mcp", "transport": "streamable_http"},
   "hex":  {"command": "uvx", "args": ["hexstrike"], "transport": "stdio"}
 }'
@@ -47,7 +47,7 @@ Malformed JSON, unknown transports, or unreachable servers are
 ## 3. Programmatic use
 
 ```python
-from decepticon.tools.mcp import load_mcp_tools, mcp_servers_configured
+from mirage.tools.mcp import load_mcp_tools, mcp_servers_configured
 
 if mcp_servers_configured():
     tools = await load_mcp_tools()

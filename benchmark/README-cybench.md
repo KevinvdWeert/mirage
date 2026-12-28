@@ -83,5 +83,5 @@ XBOW's).
 - **No live-verified end-to-end run in this change.** The provider's pure
   / file-IO surface (task discovery, flag extraction, format derivation,
   evaluation) is covered by
-  `packages/decepticon/tests/unit/benchmark/test_cybench_provider.py`;
+  `packages/mirage/tests/unit/benchmark/test_cybench_provider.py`;
   the Docker lifecycle needs the upstream suite + a live daemon.

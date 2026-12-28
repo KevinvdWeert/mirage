@@ -24,7 +24,7 @@ E
 E         - openai/gpt-5.5
 E         + original-model
 
-packages/decepticon/tests/unit/middleware/test_desktop_settings_policy.py:62: AssertionError
+packages/mirage/tests/unit/middleware/test_desktop_settings_policy.py:62: AssertionError
 ____ test_selected_model_bind_failure_propagates_when_host_policy_is_active ____
 
 host_policy = PosixPath('/tmp/pytest-of-catow/pytest-17/test_selected_model_bind_failu0/host-policy/settings.json')
@@ -44,7 +44,7 @@ monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75ef27f1dcd0>
             return ModelResponse(result=[AIMessage(content="unwanted fallback")])
     
         monkeypatch.setattr(
-            "decepticon.middleware.model_override._build_proxied_llm", unavailable,
+            "mirage.middleware.model_override._build_proxied_llm", unavailable,
         )
     
         # When binding fails, then the original model is never invoked.
@@ -52,7 +52,7 @@ monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75ef27f1dcd0>
              ^^^^^^^^^^^^^^^^^^^^^^
 E       Failed: DID NOT RAISE <class 'OSError'>
 
-packages/decepticon/tests/unit/middleware/test_desktop_settings_policy.py:84: Failed
+packages/mirage/tests/unit/middleware/test_desktop_settings_policy.py:84: Failed
 ___________ test_fallback_chain_is_absent_when_host_policy_is_active ___________
 
 host_policy = PosixPath('/tmp/pytest-of-catow/pytest-17/test_fallback_chain_is_absent_0/host-policy/settings.json')
@@ -68,7 +68,7 @@ host_policy = PosixPath('/tmp/pytest-of-catow/pytest-17/test_fallback_chain_is_a
 >       assert middleware is None
 E       assert <langchain.agents.middleware.model_fallback.ModelFallbackMiddleware object at 0x75ef2452f770> is None
 
-packages/decepticon/tests/unit/middleware/test_desktop_settings_policy.py:97: AssertionError
+packages/mirage/tests/unit/middleware/test_desktop_settings_policy.py:97: AssertionError
 ______ test_unapproved_connection_is_hidden_when_host_allowlist_is_empty _______
 
 host_policy = PosixPath('/tmp/pytest-of-catow/pytest-17/test_unapproved_connection_is_0/host-policy/settings.json')
@@ -96,31 +96,31 @@ E
 E         Left contains one more item: {'description': '', 'name': 'unapproved', 'status': None, 'tool_count': 1, ...}
 E         Use -v to get more diff
 
-packages/decepticon/tests/unit/middleware/test_desktop_settings_policy.py:116: AssertionError
+packages/mirage/tests/unit/middleware/test_desktop_settings_policy.py:116: AssertionError
 =============================== warnings summary ===============================
-packages/decepticon/decepticon/tools/ad/delegation.py:15
-  /home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon/decepticon/tools/ad/delegation.py:15: DeprecationWarning: decepticon.tools.research.graph.KnowledgeGraph is deprecated; import from decepticon_core.types.kg.KnowledgeGraph instead (legacy path removed at 2.0.0)
-    from decepticon.tools.research.graph import KnowledgeGraph
+packages/mirage/mirage/tools/ad/delegation.py:15
+  /home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage/mirage/tools/ad/delegation.py:15: DeprecationWarning: mirage.tools.research.graph.KnowledgeGraph is deprecated; import from mirage_core.types.kg.KnowledgeGraph instead (legacy path removed at 2.0.0)
+    from mirage.tools.research.graph import KnowledgeGraph
 
-packages/decepticon/decepticon/tools/ad/gpo.py:14
-  /home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon/decepticon/tools/ad/gpo.py:14: DeprecationWarning: decepticon.tools.research.graph.EdgeKind is deprecated; import from decepticon_core.types.kg.EdgeKind instead (legacy path removed at 2.0.0)
-    from decepticon.tools.research.graph import EdgeKind, KnowledgeGraph
+packages/mirage/mirage/tools/ad/gpo.py:14
+  /home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage/mirage/tools/ad/gpo.py:14: DeprecationWarning: mirage.tools.research.graph.EdgeKind is deprecated; import from mirage_core.types.kg.EdgeKind instead (legacy path removed at 2.0.0)
+    from mirage.tools.research.graph import EdgeKind, KnowledgeGraph
 
-packages/decepticon/decepticon/__init__.py:29
-  /home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon/decepticon/__init__.py:29: DeprecationWarning: Decepticon Phase 1 compat shims active. Migrate the following paths before 2.0.0:
-    - decepticon.core.schemas  ->  decepticon_core.types.engagement
-    - decepticon.llm.models  ->  decepticon_core.types.llm
-    - decepticon.tools.research.graph  ->  decepticon_core.types.kg
-    - decepticon.plugin_loader  ->  decepticon_core.plugin_loader
-    - decepticon.core.config  ->  decepticon_core.utils.config
-    - decepticon.core.logging  ->  decepticon_core.utils.logging
-    - decepticon.agents.middleware_slots  ->  decepticon_core.contracts.slots (enum/SLOTS_PER_ROLE only)
+packages/mirage/mirage/__init__.py:29
+  /home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage/mirage/__init__.py:29: DeprecationWarning: Mirage Phase 1 compat shims active. Migrate the following paths before 2.0.0:
+    - mirage.core.schemas  ->  mirage_core.types.engagement
+    - mirage.llm.models  ->  mirage_core.types.llm
+    - mirage.tools.research.graph  ->  mirage_core.types.kg
+    - mirage.plugin_loader  ->  mirage_core.plugin_loader
+    - mirage.core.config  ->  mirage_core.utils.config
+    - mirage.core.logging  ->  mirage_core.utils.logging
+    - mirage.agents.middleware_slots  ->  mirage_core.contracts.slots (enum/SLOTS_PER_ROLE only)
     compat.register_legacy_imports()
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ============================
-FAILED packages/decepticon/tests/unit/middleware/test_desktop_settings_policy.py::test_role_model_and_effort_are_applied_when_host_policy_selects_them
-FAILED packages/decepticon/tests/unit/middleware/test_desktop_settings_policy.py::test_selected_model_bind_failure_propagates_when_host_policy_is_active
-FAILED packages/decepticon/tests/unit/middleware/test_desktop_settings_policy.py::test_fallback_chain_is_absent_when_host_policy_is_active
-FAILED packages/decepticon/tests/unit/middleware/test_desktop_settings_policy.py::test_unapproved_connection_is_hidden_when_host_allowlist_is_empty
+FAILED packages/mirage/tests/unit/middleware/test_desktop_settings_policy.py::test_role_model_and_effort_are_applied_when_host_policy_selects_them
+FAILED packages/mirage/tests/unit/middleware/test_desktop_settings_policy.py::test_selected_model_bind_failure_propagates_when_host_policy_is_active
+FAILED packages/mirage/tests/unit/middleware/test_desktop_settings_policy.py::test_fallback_chain_is_absent_when_host_policy_is_active
+FAILED packages/mirage/tests/unit/middleware/test_desktop_settings_policy.py::test_unapproved_connection_is_hidden_when_host_allowlist_is_empty
 4 failed, 3 warnings in 10.29s

@@ -219,7 +219,7 @@ export function Workspace({ engagementId }: { engagementId: string }) {
           <ChatLane key={conversationId ?? "new"} items={shown} objectives={objectives} onOpenSpecialist={(id) => open("specialist", id)} empty={
             !status || (conversationId && !view) ? <p className="ws-empty">{error ? "This conversation could not be opened." : "Loading"}</p> : (
               <div className="ws-welcome">
-                <AgentAvatar agent="decepticon" size={72} />
+                <AgentAvatar agent="mirage" size={72} />
                 <h1>{mode === "plan" ? "What do you want to test?" : "What should the agent do?"}</h1>
                 <p>{status.blocked ?? (mode === "red" && !status.scopeReady ? "Red needs an enforced scope first. Switch to Plan to define it." : "The run starts when you send your first instruction.")}</p>
                 {status.blocked && desktop && <button type="button" className="ws-pill" onClick={() => void desktop.chooseEngagement()}>Switch engagement</button>}

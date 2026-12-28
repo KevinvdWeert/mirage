@@ -44,7 +44,7 @@ This change does not establish hostile-link confinement or compare-and-swap.
 
 ## Local qualification
 
-`packages/decepticon/tests/unit/reporting/test_sarif_remote.py` executes real
+`packages/mirage/tests/unit/reporting/test_sarif_remote.py` executes real
 ToolNode injection, HTTPSandbox serialization, FastAPI upload/download routes,
 and DaemonSandbox file methods. Only the network endpoint, container mount
 namespace and graph-store environment are fixtures; files live under owned

@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-04
 **Status:** Draft — review required before implementation
-**Scope:** CONTRACT_TOOLS (`packages/decepticon/decepticon/tools/contracts/`) migration from the legacy `_state` shim + in-memory `KnowledgeGraph` to direct `KGStore.record_observations` calls.
+**Scope:** CONTRACT_TOOLS (`packages/mirage/mirage/tools/contracts/`) migration from the legacy `_state` shim + in-memory `KnowledgeGraph` to direct `KGStore.record_observations` calls.
 **Out of scope:** AD operator migration (see companion RFC `2026-06-04-bloodhound-kgstore-mapping.md`).
 
 ---
@@ -156,7 +156,7 @@ Two options, mirroring the BloodHound RFC.
 - Future tooling (Foundry trace ingest, Hardhat coverage, mythril output) can extend the Solidity node family without re-using overloaded kinds.
 
 **Cons**
-- `decepticon-core` enum churn (~7 new values for the contract auditor on top of the AD RFC's 14).
+- `mirage-core` enum churn (~7 new values for the contract auditor on top of the AD RFC's 14).
 - V003 / V004 migration must add composite-unique constraints + indexes per new label.
 
 ### Option B — Reuse existing kinds with `slither_type` prop
@@ -164,7 +164,7 @@ Two options, mirroring the BloodHound RFC.
 Keep `NodeKind` unchanged. Differentiate via a `slither_type` property (`slither_type="function"` on a `:CodeLocation` etc.).
 
 **Pros**
-- Zero `decepticon-core` change.
+- Zero `mirage-core` change.
 - Existing test patches untouched.
 
 **Cons**
@@ -184,7 +184,7 @@ Each step lands as a separate PR. Steps depend on the BloodHound RFC's 4.1 (`Nod
 
 ### 4.1 `NodeKind` extension for Solidity
 
-- `decepticon-core/types/kg.py`: add `STATE_VAR`, `FUNCTION`, `EVENT`, `CUSTOM_ERROR`, `ENUM`, `STRUCT`, `PRAGMA`. Add `EdgeKind.CALLS`.
+- `mirage-core/types/kg.py`: add `STATE_VAR`, `FUNCTION`, `EVENT`, `CUSTOM_ERROR`, `ENUM`, `STRUCT`, `PRAGMA`. Add `EdgeKind.CALLS`.
 - KGStore `V004__slither_schema.cypher`: composite uniqueness + per-label indexes.
 
 ### 4.2 Slither ingest core

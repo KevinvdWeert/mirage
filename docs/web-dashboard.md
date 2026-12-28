@@ -10,7 +10,7 @@ stops and resumes runs. The terminal client works on the same conversations, so 
 ## Running it
 
 ```bash
-make install-desktop      # once; run it again after moving the repository
+make install              # once; run it again after moving the repository
 mirage                    # open the app
 mirage --browser          # use the browser instead
 ```
@@ -38,12 +38,11 @@ Closing the window never stops a run. The app stops the workspace server only wh
 ### Memory
 
 Every window shares one connection to a run, because the backend rebuilds the whole run in memory for each connection.
-`mirage backend` also raises the limit of the backend from 2 GB to 4 GB: at the limit it is killed, and the
-conversation falls back to its last save.
+The backend may use up to 4 GB: at the limit it is killed, and the conversation falls back to its last save.
 
 ### Containers and development
 
-The upstream image still offers the dashboard from the terminal client with `/web`. For development, `make web-dev`
+`/web` in the terminal client runs the workspace in a container. Its image is only built by `make install ARGS=--all`. For development, `make web-dev`
 runs the Next.js server on the host, and `make dev` the full stack with hot reload.
 
 ---

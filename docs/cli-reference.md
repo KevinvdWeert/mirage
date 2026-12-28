@@ -4,7 +4,7 @@
 
 | Command | Description |
 |---------|-------------|
-| `decepticon` | Start the core services and open the terminal UI |
+| `mirage` | Start the core services and open the terminal UI |
 | `mirage cli onboard` | Interactive setup wizard (provider, API key, model profile, LangSmith) |
 | `mirage cli onboard --reset` | Reconfigure even if `.env` already exists |
 | `mirage cli stop` | Stop all services |
@@ -52,10 +52,10 @@ Select a business workflow at launch:
 mirage cli start --workflow pentest --workflow-version 1
 ```
 
-`start` is optional. Execution also accepts `DECEPTICON_WORKFLOW_ID` and
-`DECEPTICON_WORKFLOW_VERSION`. Optional Plan uses separate
-`DECEPTICON_PLANNING_WORKFLOW_ID` (default `planning`) and
-`DECEPTICON_PLANNING_WORKFLOW_VERSION`. The workflow is pinned to the execution
+`start` is optional. Execution also accepts `MIRAGE_WORKFLOW_ID` and
+`MIRAGE_WORKFLOW_VERSION`. Optional Plan uses separate
+`MIRAGE_PLANNING_WORKFLOW_ID` (default `planning`) and
+`MIRAGE_PLANNING_WORKFLOW_VERSION`. The workflow is pinned to the execution
 thread; changing the launch selection does not rewrite a resume pin. Use a new
 execution/thread to change business process. See the
 [extension contract](design/extension-contract.md).
@@ -104,8 +104,8 @@ The interactive CLI is built with React 19 + [Ink](https://github.com/vadimdemed
 Shift+Enter needs a distinct terminal key sequence. Compatible Kitty/WezTerm/Ghostty terminals negotiate enhanced keys automatically; unsupported terminals keep their existing input mode. If a terminal sends ordinary Enter for Shift+Enter, use `\` then Enter or Ctrl+J. Mirage does not rewrite terminal settings.
 
 Drafts and the latest 200 distinct prompts persist per API endpoint and engagement.
-They are private local files beneath `DECEPTICON_STATE_DIR`, `DECEPTICON_HOME`, or
-`~/.decepticon` (in that order). Large pasted prompts keep their full content while
+They are private local files beneath `MIRAGE_STATE_DIR`, `MIRAGE_HOME`, or
+`~/.mirage` (in that order). Large pasted prompts keep their full content while
 the editor displays a small window around the cursor. Terminal IME composition
 remains dependent on the user's terminal; use Ctrl+G for longer input if needed.
 
@@ -214,25 +214,25 @@ not establish that a remote provider login remains valid. A failed required chec
 returns a nonzero exit status; optional unavailable components do not.
 
 The `langgraph` check verifies host-side `GET /ok` and then
-`POST /assistants/search` for an exact `graph_id: decepticon` registration.
+`POST /assistants/search` for an exact `graph_id: mirage` registration.
 Docker's internal healthcheck only verifies `/ok` inside its container. A healthy
 container therefore does not establish host connectivity or assistant readiness.
 Startup and doctor now report the failed endpoint, transport error or HTTP status,
 invalid catalog, or missing graph separately. The startup deadline bounds both
-requests and retry delays; `DECEPTICON_STARTUP_TIMEOUT_SECONDS` remains available
+requests and retry delays; `MIRAGE_STARTUP_TIMEOUT_SECONDS` remains available
 for genuinely slow graph initialization. Increasing it does not repair an
 unreachable published port.
 
 The same startup budget now controls LiteLLM and LangGraph's Compose healthcheck
 grace, so a fixed shorter health window cannot end startup first. Export a positive
 integer in the launcher's environment, for example
-`DECEPTICON_STARTUP_TIMEOUT_SECONDS=1200 mirage cli start`. The default is 600
+`MIRAGE_STARTUP_TIMEOUT_SECONDS=1200 mirage cli start`. The default is 600
 seconds; invalid launcher values fall back to 600. A successful readiness probe
 marks the service healthy immediately, and the launcher still fails when its
 overall wait expires. Running Compose directly requires a valid duration value.
 
 For a host connectivity failure, check `LANGGRAPH_PORT` in the installation's
-`.env` and compare `docker port decepticon-langgraph 2024/tcp` with that value
+`.env` and compare `docker port mirage-langgraph 2024/tcp` with that value
 (use the corresponding container name for a named stack). Then test the host
 endpoint with `curl --connect-timeout 3 --max-time 5 http://127.0.0.1:2024/ok`,
 substituting the configured port. Keep the containers and data in place for
@@ -269,14 +269,14 @@ These can be set in your `.env` file (configure with `mirage cli onboard`) or as
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DECEPTICON_MODEL_PROFILE` | `eco` | Tier preset: `eco` (per-agent), `max` (all HIGH), or `test` (all LOW) |
-| `DECEPTICON_AUTH_PRIORITY` | (built-in order; see [Models](models.md)) | Comma-separated AuthMethod priority — first method primary, rest are fallbacks. When unset, the factory's built-in `_DEFAULT_AUTH_PRIORITY` order applies. Methods whose credential isn't configured are skipped at runtime. |
-| `DECEPTICON_AUTH_CLAUDE_CODE` | `false` | Set `true` to route Anthropic models via Claude Code OAuth (`auth/claude-*` in LiteLLM) |
-| `DECEPTICON_AUTH_CHATGPT` | `false` | Set `true` to route OpenAI models via ChatGPT subscription OAuth (`auth/gpt-*`) |
-| `DECEPTICON_AUTH_GEMINI` | `false` | Set `true` to route Google models via Gemini Advanced OAuth (`gemini-sub/*`) |
-| `DECEPTICON_AUTH_COPILOT` | `false` | Set `true` for Microsoft Copilot Pro OAuth (`copilot/*`) |
-| `DECEPTICON_AUTH_GROK` | `false` | Set `true` for xAI SuperGrok OAuth (`grok-sub/*`) |
-| `DECEPTICON_AUTH_PERPLEXITY` | `false` | Set `true` for Perplexity Pro OAuth (`pplx-sub/*`) |
+| `MIRAGE_MODEL_PROFILE` | `eco` | Tier preset: `eco` (per-agent), `max` (all HIGH), or `test` (all LOW) |
+| `MIRAGE_AUTH_PRIORITY` | (built-in order; see [Models](models.md)) | Comma-separated AuthMethod priority — first method primary, rest are fallbacks. When unset, the factory's built-in `_DEFAULT_AUTH_PRIORITY` order applies. Methods whose credential isn't configured are skipped at runtime. |
+| `MIRAGE_AUTH_CLAUDE_CODE` | `false` | Set `true` to route Anthropic models via Claude Code OAuth (`auth/claude-*` in LiteLLM) |
+| `MIRAGE_AUTH_CHATGPT` | `false` | Set `true` to route OpenAI models via ChatGPT subscription OAuth (`auth/gpt-*`) |
+| `MIRAGE_AUTH_GEMINI` | `false` | Set `true` to route Google models via Gemini Advanced OAuth (`gemini-sub/*`) |
+| `MIRAGE_AUTH_COPILOT` | `false` | Set `true` for Microsoft Copilot Pro OAuth (`copilot/*`) |
+| `MIRAGE_AUTH_GROK` | `false` | Set `true` for xAI SuperGrok OAuth (`grok-sub/*`) |
+| `MIRAGE_AUTH_PERPLEXITY` | `false` | Set `true` for Perplexity Pro OAuth (`pplx-sub/*`) |
 | `OLLAMA_API_BASE` / `OLLAMA_MODEL` | unset | When set, registers `ollama_chat/<OLLAMA_MODEL>` and enables the `ollama_local` AuthMethod |
 
 See [Models](models.md) for the full Tier × AuthMethod matrix and chain examples.
@@ -292,10 +292,10 @@ See [Models](models.md) for the full Tier × AuthMethod matrix and chain example
 
 Older installations that still use the public Compose fallback credentials are
 upgraded on the next `mirage cli start`. The launcher backs up `.env` to
-`~/.decepticon/.env.before-credential-migration`, rotates the LiteLLM admin
+`~/.mirage/.env.before-credential-migration`, rotates the LiteLLM admin
 key and database passwords without deleting existing data, and retries safely
 if the upgrade is interrupted. Each Compose project sharing the same
-`DECEPTICON_HOME` upgrades its own database volumes on its first start after
+`MIRAGE_HOME` upgrades its own database volumes on its first start after
 the shared `.env` changes. It retains an old LiteLLM encryption salt when
 needed so credentials already stored in the database remain readable. The
 backup contains secrets and is written with owner-only permissions.
@@ -329,10 +329,10 @@ Currently allowlisted workloads (the agent can call `ops_start("X")` for any of 
 |----------|-------------|
 | `LANGSMITH_TRACING` | Set to `true` to enable LangSmith tracing |
 | `LANGSMITH_API_KEY` | LangSmith API key |
-| `LANGSMITH_PROJECT` | LangSmith project name (default: `decepticon`) |
+| `LANGSMITH_PROJECT` | LangSmith project name (default: `mirage`) |
 
 ### Debug
 
 | Variable | Description |
 |----------|-------------|
-| `DECEPTICON_DEBUG` | Set to `true` for verbose debug output |
+| `MIRAGE_DEBUG` | Set to `true` for verbose debug output |

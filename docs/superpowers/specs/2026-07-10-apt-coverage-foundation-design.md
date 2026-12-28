@@ -4,7 +4,7 @@
 
 **Date:** 2026-07-10
 
-**Scope:** `BitterSecurity/Decepticon`, with later consumer PRs in `decepticon-saas`, documentation, and `decepticon-landing`
+**Scope:** `BitterSecurity/Decepticon`, with later consumer PRs in `mirage-saas`, documentation, and `mirage-landing`
 
 **Development policy:** Ponytail Full; one concern per PR; no direct pushes to `main`
 

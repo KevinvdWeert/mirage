@@ -1,5 +1,9 @@
 # Update channels
 
+> An installation made with `make install` is updated from the repository: `git pull && make install`. It never
+> downloads releases, and `mirage cli update` says so. The channels below apply only once Mirage publishes its own
+> releases.
+
 Maintainer versioning, publication gates and incident handling are defined in
 [RELEASE.md](../RELEASE.md). This page describes channel resolution behavior.
 
@@ -19,31 +23,27 @@ conservative users see it.
 
 `latest` is **not** "the main branch." It only moves when a release is
 cut — not on every commit. (To track a git branch's config instead of a
-release, use the separate `DECEPTICON_BRANCH` override.)
+release, use the separate `MIRAGE_BRANCH` override.)
 
 ## Selecting a channel
 
-The channel lives in `DECEPTICON_CHANNEL` in `~/.decepticon/.env` (default
+The channel lives in `MIRAGE_CHANNEL` in `~/.mirage/.env` (default
 `latest`; unrecognized values resolve to `latest`):
 
 ```bash
-# ~/.decepticon/.env
-DECEPTICON_CHANNEL=stable
+# ~/.mirage/.env
+MIRAGE_CHANNEL=stable
 # optional — override the stable soak window (days):
-DECEPTICON_STABLE_SOAK_DAYS=7
+MIRAGE_STABLE_SOAK_DAYS=7
 ```
 
-Three ways to set it:
+Two ways to set it:
 
-- **At install** — `curl -fsSL https://decepticon.red/install | CHANNEL=stable bash`
-  opts into the delayed channel; omit `CHANNEL` for the latest final release.
-- **In `.env`** — `DECEPTICON_CHANNEL=stable|latest`. The launch-time
+- **In `.env`** — `MIRAGE_CHANNEL=stable|latest`. The launch-time
   self-update and `mirage cli update` both honor it.
 - **Per command** — `mirage cli update --channel latest` (one run only).
 
-Pinning an exact version still wins over the channel: `curl -fsSL
-https://decepticon.red/install | VERSION=1.2.0 bash` (install) or
-`DECEPTICON_VERSION=1.2.0` (compose).
+Pinning an exact version still wins over the channel: `MIRAGE_VERSION=1.2.0` (compose).
 
 ## How it works
 
@@ -68,21 +68,18 @@ the check; `--no-update` disables it for one launch. Explicit
   - `latest` → GitHub `…/releases/latest` (newest final; the endpoint
     already excludes pre-releases and drafts).
   - `stable` → lists `…/releases` and picks the newest **final** whose
-    `published_at` is at least `DECEPTICON_STABLE_SOAK_DAYS` (default 7) in
+    `published_at` is at least `MIRAGE_STABLE_SOAK_DAYS` (default 7) in
     the past, by SemVer. If nothing has soaked yet, it falls back to the
     newest final so stable always resolves.
-- **Install** (`scripts/install.sh`) resolves the same way (the stable
-  date filter needs `python3`; without it, it falls back to the newest
-  final).
 - **Docker image tags**:
   - `:latest` is moved to every **final** release immediately by the
     release workflow's `publish-release` job.
   - `:stable` is moved to the newest soaked final by the **scheduled**
     `promote-stable.yml` workflow (daily), *not* on release.
   - Pre-releases move neither tag.
-- **Compose fallback.** When `DECEPTICON_VERSION` is unset, the images in
+- **Compose fallback.** When `MIRAGE_VERSION` is unset, the images in
   `docker-compose.yml` fall back to `:latest`.
-  In normal operation the launcher pins `DECEPTICON_VERSION` to a concrete
+  In normal operation the launcher pins `MIRAGE_VERSION` to a concrete
   version, so the fallback is only a safety net for direct `docker compose`
   use.
 
@@ -91,7 +88,7 @@ the check; `--no-update` disables it for one launch. Explicit
 - Pre-releases (`vX.Y.Z-rc.N`) are never auto-selected by either channel.
   Install one explicitly with `VERSION=…` if needed.
 - The channel is independent of `AUTO_UPDATE` (whether startup checks for
-  updates) and `DECEPTICON_BRANCH` (track a git branch's config
+  updates) and `MIRAGE_BRANCH` (track a git branch's config
   instead of a release tag).
 - Switching from `latest` to `stable` will not downgrade an
   already-installed newer version (updates are forward-only); stable simply

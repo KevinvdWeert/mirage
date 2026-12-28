@@ -17,8 +17,8 @@ import yaml
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 
-from decepticon.llm.factory import LLMFactory
-from decepticon_core.types.llm import METHOD_MODELS, LLMModelMapping, ProxyConfig
+from mirage.llm.factory import LLMFactory
+from mirage_core.types.llm import METHOD_MODELS, LLMModelMapping, ProxyConfig
 
 
 def main() -> None:
@@ -45,9 +45,9 @@ def main() -> None:
         row["model_name"] for routes in dynamic["_SUBSCRIPTION_ROUTES"].values() for row in routes
     )
     for name in (
-        "DECEPTICON_LLM_MAX_TOKENS",
-        "DECEPTICON_LLM_EXTRA_HEADERS",
-        "DECEPTICON_LLM_DISABLE_STREAMING",
+        "MIRAGE_LLM_MAX_TOKENS",
+        "MIRAGE_LLM_EXTRA_HEADERS",
+        "MIRAGE_LLM_DISABLE_STREAMING",
     ):
         os.environ.pop(name, None)
     factory = LLMFactory(

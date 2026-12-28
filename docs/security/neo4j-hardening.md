@@ -6,7 +6,7 @@
 ## TL;DR
 
 The Mirage `neo4j` container hosts the engagement knowledge graph
-and is **dual-homed across `sandbox-net` and `decepticon-net`** so the
+and is **dual-homed across `sandbox-net` and `mirage-net`** so the
 orchestrator on the management plane can read findings written by
 agents from inside the sandbox. That bridge is by design - but it also
 means Neo4j is the **shortest path** from a compromised sandbox into
@@ -84,7 +84,7 @@ patterns.
 ### What's still allowed
 
 Each entry in the allowlist below was kept because it's used by at
-least one tool in `packages/decepticon/decepticon/tools/research/`:
+least one tool in `packages/mirage/mirage/tools/research/`:
 
 | Procedure family | Why we keep it |
 |------------------|----------------|
@@ -115,11 +115,11 @@ least one tool in `packages/decepticon/decepticon/tools/research/`:
    - `apoc.spatial.geocode` (HTTP egress)
    - `apoc.metrics.*` (host-info disclosure)
 4. Update the client-side allowlist in
-   `packages/decepticon/decepticon/tools/research/_apoc_safety.py` to
+   `packages/mirage/mirage/tools/research/_apoc_safety.py` to
    match - the safety check rejects any procedure not in **both**
    server config and client allowlist.
 5. Extend the test in
-   `packages/decepticon/tests/unit/research/test_apoc_safety.py` to
+   `packages/mirage/tests/unit/research/test_apoc_safety.py` to
    verify the procedure now passes.
 
 ## Client-level controls
@@ -133,7 +133,7 @@ useful message) instead of silent (driver error deep inside Neo4j).
 Two functions:
 
 ```python
-from decepticon.tools.research._apoc_safety import (
+from mirage.tools.research._apoc_safety import (
     find_violations,
     ensure_safe,
     CypherSafetyError,
@@ -159,17 +159,17 @@ have a target:
 ### Per-engagement Cypher user (next)
 
 Today, every agent uses the single `neo4j` user with `${NEO4J_PASSWORD}`
-on both `decepticon-net` and `sandbox-net`. A sandbox compromise
+on both `mirage-net` and `sandbox-net`. A sandbox compromise
 extracts the same credentials the orchestrator uses.
 
 Plan:
-- Create a `decepticon-mgmt` user with full read/write access for the
+- Create a `mirage-mgmt` user with full read/write access for the
   orchestrator.
-- Create a `decepticon-sandbox-<engagement>` user on engagement open
+- Create a `mirage-sandbox-<engagement>` user on engagement open
   with write access to only that engagement's nodes (via label predicate
   or - on Enterprise - a dedicated database).
 - The `Neo4jConfig.from_env()` factory at
-  `packages/decepticon/decepticon/tools/research/neo4j_store.py` already
+  `packages/mirage/mirage/tools/research/neo4j_store.py` already
   takes a configurable user, so the wiring is in place.
 - Rotate the sandbox token on engagement close.
 

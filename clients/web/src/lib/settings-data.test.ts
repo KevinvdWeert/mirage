@@ -22,8 +22,8 @@ test("settings collections accept validated array payloads", async () => {
   ];
   const agents = [
     {
-      id: "decepticon",
-      name: "Decepticon",
+      id: "mirage",
+      name: "Mirage",
       description: "Orchestrator",
       role: "Orchestrator",
       color: "#ef4444",

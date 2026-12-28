@@ -8,7 +8,7 @@
 
 > **확정된 상위 의도 (2026-10-23 사용자):**
 > - **Cybertron = 최상위 오케스트레이션 레이어.** Mirage + AutoBot을 소비해
->   공·수를 조율한다. SaaS(`decepticon-saas`)의 백엔드로 쓰일 수 있다. (질문 B 해소)
+>   공·수를 조율한다. SaaS(`mirage-saas`)의 백엔드로 쓰일 수 있다. (질문 B 해소)
 > - **단기 목표(이번 범위) = Mirage 안의 Blue 계열을 AutoBot으로 분리.**
 >   Cybertron/Purple 통합은 후속 단계로 미룬다.
 > - **AutoBot의 정체성:** 사용자 환경에 꽂는 **SIEM급 독립 디펜스 시스템**.
@@ -45,8 +45,8 @@
 - AutoBot = **Defend** (방어 지능)
 - Cybertron = **Unite** (공·수를 잇는 통합 지능 레이어, Autonomous Purple Teaming)
 
-🟢 **확장 메커니즘이 이미 존재한다.** `decepticon-core`(순수 계약 레이어, langchain
-미의존) + entry-point 플러그인 시스템(`decepticon.agents/.tools/...`). 즉 "레포를
+🟢 **확장 메커니즘이 이미 존재한다.** `mirage-core`(순수 계약 레이어, langchain
+미의존) + entry-point 플러그인 시스템(`mirage.agents/.tools/...`). 즉 "레포를
 쪼개도 서로 꽂힌다"를 가능케 하는 토대가 이미 깔려 있음.
 
 ---
@@ -77,7 +77,7 @@
 세 레포가 **core 공유 계약 위에서 서로를 소비**하는 생태계:
 
 ```text
-                 decepticon-core  (공통 계약 — 셋 다 의존)
+                 mirage-core  (공통 계약 — 셋 다 의존)
                   ▲      ▲      ▲
           Mirage  AutoBot  Cybertron
             (Red)     (Blue)   (Purple/통합)
@@ -110,7 +110,7 @@
 ### 3.3 불변 제약 (사용자가 명시한 것 🟢)
 
 1. 🟢 **OSS 사용자가 Mirage 하나만 소비해도 분리된 Blue를 쓸 수 있어야 한다.**
-   (→ `decepticon[blue]` extra 또는 동등한 "있으면 켜짐" 메커니즘 필수)
+   (→ `mirage[blue]` extra 또는 동등한 "있으면 켜짐" 메커니즘 필수)
 2. 🟢 **각 분리물은 독립 사용 가능해야 한다.** (AutoBot 단독 설치로 Blue 동작)
 3. 🟢 **서로 소비하는 형태**로 수렴한다. (core 공유 + 상위가 하위를 조율)
 
@@ -128,7 +128,7 @@
   - (b) **서비스 간 호출** (MCP/HTTP) — 별도 프로세스, 느슨한 결합
   - (c) 둘 다 (코어는 플러그인, 런타임 연동은 MCP)
 
-  현재 토대는 (a)에 강하고, Blue는 이미 MCP(`decepticon_blue_*`)·센서 HTTP도
+  현재 토대는 (a)에 강하고, Blue는 이미 MCP(`mirage_blue_*`)·센서 HTTP도
   가짐 → (c)가 유력하나 네 의도 확인 필요.
 
 - 🟡 **질문 F**: 방향성 — Cybertron이 Mirage·AutoBot을 **위에서 조율**(top-down)
@@ -143,7 +143,7 @@
 이 생태계가 "완성"됐다고 말할 수 있는 조건. 네가 가감해줘.
 
 1. 🟢 세 레포가 각각 독립 설치·실행 가능하고, core를 공유한다.
-2. 🟢 `pip install decepticon[blue]`로 Red+Blue가 한 프로세스에서 조립된다.
+2. 🟢 `pip install mirage[blue]`로 Red+Blue가 한 프로세스에서 조립된다.
 3. 🟡 `pip install autobot`로 방어자가 Red 코드 없이 Blue를 쓴다.
 4. 🟡 Cybertron이 Mirage+AutoBot을 조율해 1회의 purple 루프
    (공격→탐지→검증→피드백)를 자동 수행한다.
@@ -159,7 +159,7 @@ Cybertron/Purple 통합은 명시적으로 **후속 단계**로 미룬다.
 
 **이번 범위 (AutoBot으로 이동):** 독립 센서/SIEM + 대응 —
 `agents/standard/blue_cell.py`, `tools/defense/blue_sensor.py`(5 센서 툴),
-`mcp_server`의 `decepticon_blue_*`(8 MCP 툴), 센서 스택
+`mcp_server`의 `mirage_blue_*`(8 MCP 툴), 센서 스택
 (`examples/blue-local-sensor/` → `autobot.sensor` 패키지화), blue 프롬프트·문서,
 그리고 **응답 연결기**(`tools/defense/{splunk,sentinel,elastic,edr}.py`,`conops.py`
 → response adapter). "탐지→대응" E2E가 1순위.
@@ -191,9 +191,9 @@ KG `DetectionFired`, MTTD/gap 상관. detection-gap·KG 계약은 **core 유지*
 ## 7. 아직 미정 (🔴)
 
 - 🔴 세 레포의 **라이선스** (현재 Mirage=Apache-2.0, AutoBot/Cybertron=TBD).
-- 🔴 `decepticon-core` 배포명·소유 레포 (Mirage 안? 별도 레포?).
+- 🔴 `mirage-core` 배포명·소유 레포 (Mirage 안? 별도 레포?).
 - 🔴 TS 클라이언트(CLI/Web)의 최종 소속 — 공유 UI vs 레포별 UI.
-- 🔴 Cybertron이 `decepticon-saas`(private)와 같은 것인지 다른 것인지.
+- 🔴 Cybertron이 `mirage-saas`(private)와 같은 것인지 다른 것인지.
 
 ---
 

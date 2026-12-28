@@ -29,7 +29,7 @@ def test_remapped_web_ports_preserve_internal_listener_and_browser_routes(tmp_pa
         "WEB_PORT": "13091",
         "TERMINAL_PORT": "13094",
         "LANGGRAPH_PORT": "12091",
-        "DECEPTICON_HOME": str(tmp_path),
+        "MIRAGE_HOME": str(tmp_path),
     }
     rendered = subprocess.run(
         [

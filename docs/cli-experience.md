@@ -70,7 +70,7 @@ changed. No release version is assigned here.
 
 The CLI Compose service mounts the selected engagement at `/workspace`, consistent
 with the agent workspace. Drafts, prompt history and Blue cursors prefer the
-persisted `DECEPTICON_HOME` mount, with `DECEPTICON_STATE_DIR` as an explicit
+persisted `MIRAGE_HOME` mount, with `MIRAGE_STATE_DIR` as an explicit
 override. Existing database and engagement volumes do not need resetting.
 
 Old conversations without engagement metadata are kept and discoverable using

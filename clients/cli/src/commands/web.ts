@@ -5,7 +5,7 @@ import type { Command, CommandContext } from "./types.js";
  * `/web` slash command — start, stop, or print the URL of the web dashboard.
  *
  * v1.1.8 dynamic-spawn model: the `web` compose service is gated behind
- * `profiles: [web]` so `decepticon start` no longer brings the dashboard
+ * `profiles: [web]` so `mirage cli start` no longer brings the dashboard
  * up by default. This command runs `docker compose --profile web up -d
  * web` against the host docker daemon (the CLI container has docker.sock
  * + the compose project bind-mounted, see docker-compose.yml `cli:`).
@@ -47,25 +47,25 @@ function printURL(context: CommandContext): void {
 }
 
 function composeArgs(): string[] {
-  const project = process.env["DECEPTICON_COMPOSE_PROJECT"] ?? "decepticon";
+  const project = process.env["MIRAGE_COMPOSE_PROJECT"] ?? "mirage";
   const composeFile =
-    process.env["DECEPTICON_COMPOSE_FILE"] ?? "/decepticon-home/docker-compose.yml";
+    process.env["MIRAGE_COMPOSE_FILE"] ?? "/mirage-home/docker-compose.yml";
   const envFile =
-    process.env["DECEPTICON_COMPOSE_ENV_FILE"] ?? "/decepticon-home/.env";
+    process.env["MIRAGE_COMPOSE_ENV_FILE"] ?? "/mirage-home/.env";
   return ["compose", "-p", project, "-f", composeFile, "--env-file", envFile];
 }
 
 function startWeb(context: CommandContext): Promise<void> {
-  const hostHome = process.env["DECEPTICON_HOST_HOME"];
+  const hostHome = process.env["MIRAGE_HOST_HOME"];
   if (!hostHome) {
-    context.addSystemEvent("✗ Cannot start web: host install path is unavailable. Update the Decepticon CLI stack and retry.");
+    context.addSystemEvent("✗ Cannot start web: host install path is unavailable. Update the Mirage CLI stack and retry.");
     return Promise.resolve();
   }
   return runDockerCompose(
     context,
     [...composeArgs(), "--profile", "web", "up", "-d", "--no-build", "--no-deps", "web"],
     {
-      env: { ...process.env, DECEPTICON_HOME: hostHome },
+      env: { ...process.env, MIRAGE_HOME: hostHome },
       pending: "Starting web dashboard…",
       success: () => `✓ Web dashboard up: ${url()}`,
       failure: (code, stderr) => formatComposeFailure("start", code, stderr),

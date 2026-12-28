@@ -25,16 +25,16 @@ For recon/exploit/postexploit/ad/cloud lanes:
 
 Default remains JSON for simplicity and portability:
 
-- `DECEPTICON_KG_BACKEND=json` (default)
-- `DECEPTICON_KG_PATH=/workspace/kg.json`
+- `MIRAGE_KG_BACKEND=json` (default)
+- `MIRAGE_KG_PATH=/workspace/kg.json`
 
 Optional Neo4j backend for larger engagements and multi-agent concurrency:
 
-- `DECEPTICON_KG_BACKEND=neo4j`
-- `DECEPTICON_NEO4J_URI=bolt://localhost:7687`
-- `DECEPTICON_NEO4J_USER=neo4j`
-- `DECEPTICON_NEO4J_PASSWORD=...`
-- `DECEPTICON_NEO4J_DATABASE=neo4j` (optional)
+- `MIRAGE_KG_BACKEND=neo4j`
+- `MIRAGE_NEO4J_URI=bolt://localhost:7687`
+- `MIRAGE_NEO4J_USER=neo4j`
+- `MIRAGE_NEO4J_PASSWORD=...`
+- `MIRAGE_NEO4J_DATABASE=neo4j` (optional)
 
 Operational notes:
 - `docker-compose.yml` includes a `neo4j` service and wires LangGraph to it.

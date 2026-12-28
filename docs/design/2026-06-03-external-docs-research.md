@@ -178,7 +178,7 @@ Third-party `Neo4jStore(BaseStore)` implementations exist (e.g., `langchain-neo4
 2. **No Cypher passthrough.** `BaseStore.search` is a semantic/keyword search over stored values, not a graph traversal query. Mirage's `kg_query_paths` tool (Dijkstra shortest path, reachability subgraphs) cannot be expressed as a `search(namespace, query=str)` call.
 3. **No batch transaction semantics.** `put` is single-item; atomic batch upserts across node + edge sets require multi-statement Cypher transactions.
 
-**Conclusion:** Implementing `BaseStore` for Neo4j is feasible for the scalar-memory use case (storing agent findings as blobs) but cannot express graph-native operations. The KGMiddleware should maintain a **separate `KGStore`** (wrapping `neo4j.AsyncDriver`) alongside the LangGraph store, rather than trying to conform to `BaseStore`. The existing `Neo4jStore` in `packages/decepticon/decepticon/tools/research/neo4j_store.py` (787 LOC) is the right foundation.
+**Conclusion:** Implementing `BaseStore` for Neo4j is feasible for the scalar-memory use case (storing agent findings as blobs) but cannot express graph-native operations. The KGMiddleware should maintain a **separate `KGStore`** (wrapping `neo4j.AsyncDriver`) alongside the LangGraph store, rather than trying to conform to `BaseStore`. The existing `Neo4jStore` in `packages/mirage/mirage/tools/research/neo4j_store.py` (787 LOC) is the right foundation.
 
 ---
 
@@ -191,7 +191,7 @@ Third-party `Neo4jStore(BaseStore)` implementations exist (e.g., `langchain-neo4
 
 ### 3.1 `MemoryMiddleware`
 
-`MemoryMiddleware` is a lightweight middleware that loads agent memory from `AGENTS.md` files (markdown skill catalogs) at `before_agent` time. It does not use the LangGraph `BaseStore` interface — it reads from the filesystem via the agent's backend. Mirage already has an equivalent mechanism via its skill catalog system (markdown files in `packages/decepticon/decepticon/skills/`).
+`MemoryMiddleware` is a lightweight middleware that loads agent memory from `AGENTS.md` files (markdown skill catalogs) at `before_agent` time. It does not use the LangGraph `BaseStore` interface — it reads from the filesystem via the agent's backend. Mirage already has an equivalent mechanism via its skill catalog system (markdown files in `packages/mirage/mirage/skills/`).
 
 ### 3.2 `FilesystemMiddleware`
 
@@ -220,7 +220,7 @@ Storage model: dual-tier via `CompositeBackend`. `StateBackend` handles short-te
 
 Configures subagent dispatch. Subagents are defined with: `name`, `description`, `system_prompt`, `tools`, optional `model`, optional `middleware`. A general-purpose subagent always exists for context-isolation tasks. Subagents can be either simple config objects or `CompiledSubAgent` wrappers around prebuilt LangGraph graphs.
 
-**Relevance to Mirage's 16-specialist architecture:** Mirage's specialists are spawned with clean context windows via `create_agent` factory calls in `packages/decepticon/decepticon/agents/`. These are not `SubAgentMiddleware`-managed subagents — they are peer agents in the graph, not children of a supervisor middleware. The `SubAgentMiddleware` pattern is for a different architecture (hierarchical supervisor with delegated subtasks). No migration needed.
+**Relevance to Mirage's 16-specialist architecture:** Mirage's specialists are spawned with clean context windows via `create_agent` factory calls in `packages/mirage/mirage/agents/`. These are not `SubAgentMiddleware`-managed subagents — they are peer agents in the graph, not children of a supervisor middleware. The `SubAgentMiddleware` pattern is for a different architecture (hierarchical supervisor with delegated subtasks). No migration needed.
 
 ### 3.4 Composition of DeepAgents middleware with custom `AgentMiddleware`
 

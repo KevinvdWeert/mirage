@@ -21,8 +21,8 @@ describe("/agent catalog discovery", () => {
     errorOffset = -1;
     delayMs = 0;
     setAssistantOverride("previous");
-    vi.stubEnv("DECEPTICON_WEB_TERMINAL", "false");
-    vi.stubEnv("DECEPTICON_ASSISTANT_ID", "launcher-default");
+    vi.stubEnv("MIRAGE_WEB_TERMINAL", "false");
+    vi.stubEnv("MIRAGE_ASSISTANT_ID", "launcher-default");
     server = createServer(async (request, response) => {
       if (request.method !== "POST" || request.url !== "/assistants/search") {
         response.writeHead(404).end();
@@ -48,7 +48,7 @@ describe("/agent catalog discovery", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     if (!address || typeof address === "string") throw new TypeError("Expected TCP listener");
-    vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+    vi.stubEnv("MIRAGE_API_URL", `http://127.0.0.1:${address.port}`);
   });
 
   afterEach(async () => {

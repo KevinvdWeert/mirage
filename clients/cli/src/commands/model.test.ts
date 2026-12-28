@@ -16,13 +16,13 @@ function run(args: string): { events: string[]; picker?: ChoicePickerRequest } {
 }
 
 it("does not show the whole catalogue without configured providers", () => {
-  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("MIRAGE_COMPOSE_ENV_FILE", "/nonexistent/mirage-test.env");
   const picker = run("").picker;
   expect(picker?.options).toEqual([{ label: "Default credential chain", value: "clear" }]);
 });
 
 it("offers only the configured provider in the picker and completion", () => {
-  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("MIRAGE_COMPOSE_ENV_FILE", "/nonexistent/mirage-test.env");
   vi.stubEnv("ANTHROPIC_API_KEY", `sk-ant-${"a".repeat(40)}`);
   const choices = run("").picker?.options.map((option) => option.value) ?? [];
   expect(choices).toContain("anthropic/claude-sonnet-4-6");

@@ -11,7 +11,7 @@ ship custom plugins layered on top of the OSS stack.
 ## 1. Install
 
 ```bash
-pip install decepticon
+pip install mirage
 ```
 
 For the full Docker stack (with sandbox container + LiteLLM proxy +
@@ -23,33 +23,33 @@ Use the installed version’s public exports and the compatibility policy in
 [RELEASE.md](../RELEASE.md). The following imports match current source:
 
 ```python
-from decepticon.agents import (
-    create_decepticon_agent,
+from mirage.agents import (
+    create_mirage_agent,
     create_soundwave_agent,
     create_recon_agent,
 )
-from decepticon.agents.build import build_middleware, build_tools
-from decepticon.backends import (
+from mirage.agents.build import build_middleware, build_tools
+from mirage.backends import (
     HTTPSandbox,
     build_sandbox_backend,
     make_agent_backend,
 )
-from decepticon.middleware import (
+from mirage.middleware import (
     EngagementContextMiddleware,
     FilesystemMiddleware,
     OPPLANMiddleware,
     SandboxNotificationMiddleware,
     SkillsMiddleware,
 )
-from decepticon.middleware.model_override import ModelOverrideMiddleware
-from decepticon.llm import LLMFactory, create_llm
+from mirage.middleware.model_override import ModelOverrideMiddleware
+from mirage.llm import LLMFactory, create_llm
 ```
 
-Plugin contracts come from `decepticon-core` (or via the
-`decepticon-sdk` re-export):
+Plugin contracts come from `mirage-core` (or via the
+`mirage-sdk` re-export):
 
 ```python
-from decepticon_sdk import (
+from mirage_sdk import (
     BackendProtocol, MiddlewareProtocol, ToolProtocol,
     PluginBundle, SubAgentSpec,
     RoleRegistry, PluginRegistry,
@@ -62,8 +62,8 @@ from decepticon_sdk import (
 The simplest path — use an OSS factory and pass it your own sandbox:
 
 ```python
-from decepticon.backends import build_sandbox_backend, make_agent_backend
-from decepticon.agents import create_recon_agent
+from mirage.backends import build_sandbox_backend, make_agent_backend
+from mirage.agents import create_recon_agent
 
 sandbox = build_sandbox_backend()
 backend = make_agent_backend(sandbox)
@@ -89,7 +89,7 @@ For fine-grained slot replacement (without rewriting the full
 stack), use a `PluginBundle`:
 
 ```python
-from decepticon_sdk import PluginBundle
+from mirage_sdk import PluginBundle
 
 
 VENDOR_OVERLAY = PluginBundle(
@@ -99,7 +99,7 @@ VENDOR_OVERLAY = PluginBundle(
 )
 ```
 
-Ship the bundle via the `decepticon.bundles` entry-point group; the
+Ship the bundle via the `mirage.bundles` entry-point group; the
 framework's `build_middleware` picks it up.
 
 ## 5. Mount per-tenant assets — `make_agent_backend(extra_routes=)`
@@ -108,7 +108,7 @@ For multi-tenant or B2B Enterprise deployments, mount your own
 asset trees onto the agent's filesystem:
 
 ```python
-from decepticon.backends import make_agent_backend
+from mirage.backends import make_agent_backend
 from deepagents.backends import FilesystemBackend
 
 
@@ -135,7 +135,7 @@ Add a new agent role to the framework's catalog. The LLM factory
 and middleware assembler will see it as first-class:
 
 ```python
-from decepticon_sdk import RoleRegistry, MiddlewareSlot
+from mirage_sdk import RoleRegistry, MiddlewareSlot
 
 RoleRegistry.register(
     "apt",
@@ -147,7 +147,7 @@ RoleRegistry.register(
         MiddlewareSlot.PROMPT_CACHING,
     }),
     skill_sources=("/skills/apt/", "/skills/shared/"),
-    llm_role_fallback="decepticon",   # falls back to OSS routing if no apt-specific model
+    llm_role_fallback="mirage",   # falls back to OSS routing if no apt-specific model
 )
 ```
 
@@ -161,13 +161,13 @@ snapshot — hashable, cacheable, suitable as an audit record key per
 run ID:
 
 ```python
-from decepticon_sdk import PluginRegistry
+from mirage_sdk import PluginRegistry
 
 reg = PluginRegistry.load()
 
 # Collision detection — surface plugin conflicts at boot
 for collision in reg.detect_collisions():
-    metrics.incr("decepticon.plugin.collision", tags=[
+    metrics.incr("mirage.plugin.collision", tags=[
         f"kind:{collision.kind}",
         f"key:{collision.key}",
         f"loser:{collision.previous_owner}",

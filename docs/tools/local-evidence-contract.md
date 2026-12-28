@@ -1,14 +1,14 @@
 # Local finding evidence contract
 
-`decepticon.tools.reporting.evidence_contract` validates references in local
+`mirage.tools.reporting.evidence_contract` validates references in local
 finding/report documents. It accepts the existing `evidence_pointer` format and
 optional structured metadata adapted from the SaaS finding document model.
 
 Run against a local engagement workspace on Linux/WSL:
 
 ```sh
-DECEPTICON_SKIP_BOOT=1 python -m decepticon.tools.reporting.evidence_contract \
-  --root ~/.decepticon/workspace/example findings/FIND-001.md
+MIRAGE_SKIP_BOOT=1 python -m mirage.tools.reporting.evidence_contract \
+  --root ~/.mirage/workspace/example findings/FIND-001.md
 ```
 
 The command prints JSON containing `valid`, `references`, and `errors`. Exit 0

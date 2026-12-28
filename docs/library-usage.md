@@ -24,7 +24,7 @@ The 16 agent factories ship preconfigured. Module-level `graph`
 constants are what LangGraph Platform picks up from `langgraph.json`.
 
 ```python
-from decepticon.agents.standard.recon import create_recon_agent, graph
+from mirage.agents.standard.recon import create_recon_agent, graph
 
 agent = create_recon_agent()  # default OSS configuration
 # `graph` is the same thing, built once at import time.
@@ -43,7 +43,7 @@ baseline (and apply any plugin overrides discovered via entry-points).
 ```python
 from langchain_core.tools import tool
 
-from decepticon.agents.standard.soundwave import create_soundwave_agent
+from mirage.agents.standard.soundwave import create_soundwave_agent
 
 @tool
 def vendor_slack_ask_user(question: str, header: str = "") -> str:
@@ -73,7 +73,7 @@ Available kwargs on every factory:
 
 > When `tools` / `middleware` / `system_prompt` is `None` (the
 > default), the factory builds the OSS baseline AND applies any plugin
-> overrides discovered via the `decepticon.bundles` entry-point group.
+> overrides discovered via the `mirage.bundles` entry-point group.
 > When an explicit value is supplied, the baseline AND the plugin
 > overrides for that surface are bypassed — the caller takes full
 > control.
@@ -90,18 +90,18 @@ from langchain.agents.middleware import ModelFallbackMiddleware
 from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 from deepagents.middleware.patch_tool_calls import PatchToolCallsMiddleware
 
-from decepticon.agents.prompts import load_prompt
-from decepticon.backends import build_sandbox_backend, make_agent_backend
-from decepticon.llm import LLMFactory
-from decepticon.middleware import (
+from mirage.agents.prompts import load_prompt
+from mirage.backends import build_sandbox_backend, make_agent_backend
+from mirage.llm import LLMFactory
+from mirage.middleware import (
     EngagementContextMiddleware,
     FilesystemMiddleware,
     SandboxNotificationMiddleware,
     SkillsMiddleware,
 )
-from decepticon.tools.bash import BASH_TOOLS
-from decepticon.tools.bash.bash import set_sandbox
-from decepticon.tools.research.tools import kg_query, kg_stats
+from mirage.tools.bash import BASH_TOOLS
+from mirage.tools.bash.bash import set_sandbox
+from mirage.tools.research.tools import kg_query, kg_stats
 
 sandbox = build_sandbox_backend()
 set_sandbox(sandbox)
@@ -138,10 +138,10 @@ system, safety gate, and plugin-override pipeline, pass an explicit
 
 ```python
 from langchain.agents import create_agent
-from decepticon.agents.build import build_middleware, build_tools
-from decepticon_core.contracts.slots import MiddlewareSlot
-from decepticon.agents.prompts import load_prompt
-from decepticon.llm import LLMFactory
+from mirage.agents.build import build_middleware, build_tools
+from mirage_core.contracts.slots import MiddlewareSlot
+from mirage.agents.prompts import load_prompt
+from mirage.llm import LLMFactory
 
 PRO_SLOTS = frozenset({
     MiddlewareSlot.ENGAGEMENT_CONTEXT,
@@ -160,15 +160,15 @@ PRO_SKILL_SOURCES = [
     "/skills/shared/",
 ]
 
-def create_decepticon_pro_agent(**kwargs):
+def create_mirage_pro_agent(**kwargs):
     # LLMFactory only knows OSS role assignments; pass default_role=
     # to inherit one as fallback until the plugin registers its own.
     llm_factory = LLMFactory()
-    llm = llm_factory.get_model("decepticon-pro", default_role="decepticon")
-    fallbacks = llm_factory.get_fallback_models("decepticon-pro", default_role="decepticon")
+    llm = llm_factory.get_model("mirage-pro", default_role="mirage")
+    fallbacks = llm_factory.get_fallback_models("mirage-pro", default_role="mirage")
 
     middleware = build_middleware(
-        role="decepticon-pro",         # custom role — NOT in SLOTS_PER_ROLE
+        role="mirage-pro",         # custom role — NOT in SLOTS_PER_ROLE
         slots=PRO_SLOTS,               # plugin author declares its slot set
         skill_sources=PRO_SKILL_SOURCES,  # bypass OSS skills_sources_for() lookup
         backend=..., llm=llm, fallback_models=fallbacks, subagents=[...],
@@ -195,13 +195,13 @@ Three plugin-orchestrator escape hatches converge here:
 
 Plugin authors who pip-install on top of an existing Mirage Docker
 image (rather than composing a service from scratch) ship a
-`PluginBundle` under the `decepticon.bundles` entry-point group.
+`PluginBundle` under the `mirage.bundles` entry-point group.
 Factories discover and apply it automatically — no factory kwargs
 needed.
 
 ```python
 # vendor_pkg/bundles.py
-from decepticon_sdk import PluginBundle
+from mirage_sdk import PluginBundle
 from vendor_pkg.tools import vendor_slack_ask
 from vendor_pkg.middleware import vendor_skills_factory
 
@@ -227,13 +227,13 @@ VENDOR_BUNDLE = PluginBundle(
 
 ```toml
 # vendor_pkg/pyproject.toml
-[project.entry-points."decepticon.bundles"]
+[project.entry-points."mirage.bundles"]
 vendor = "vendor_pkg.bundles:VENDOR_BUNDLE"
 ```
 
-Activation also honors the existing `DECEPTICON_PLUGINS` env / config
+Activation also honors the existing `MIRAGE_PLUGINS` env / config
 allowlist via `bundle="vendor"`. Set
-`DECEPTICON_PLUGINS=standard,vendor` to opt in.
+`MIRAGE_PLUGINS=standard,vendor` to opt in.
 
 ### Adding skills via entry-points
 
@@ -252,17 +252,17 @@ def skill_sources(role: str) -> list[str]:
 
 ```toml
 # vendor_pkg/pyproject.toml
-[project.entry-points."decepticon.skills"]
+[project.entry-points."mirage.skills"]
 vendor = "vendor_pkg.skills:skill_sources"
 ```
 
 Plugin paths are appended after the OSS baseline returned by
-`decepticon.agents.middleware_slots.skills_sources_for`, so OSS skills
+`mirage.agents.middleware_slots.skills_sources_for`, so OSS skills
 keep their priority in the progressive-disclosure budget.
 
 ### Override resolution order
 
-1. Plugin `decepticon.bundles` entries (merged across all installed
+1. Plugin `mirage.bundles` entries (merged across all installed
    plugins, last-write-wins on conflicts).
 2. Explicit kwargs passed to the factory (`tools=`, `middleware=`,
    `system_prompt=`, …). Always win.
@@ -286,7 +286,7 @@ A small allowlist of slots and tools is flagged safety-critical:
 
 Disabling or replacing any of these (whether via factory kwarg, plugin
 bundle, or both) raises `SafetyOverrideViolation` at agent-construction
-time unless `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` is set in the
+time unless `MIRAGE_ALLOW_SAFETY_OVERRIDES=1` is set in the
 environment. The gate exists so an accidentally-installed plugin
 cannot silently subvert the safety story — operators must explicitly
 opt in.
@@ -302,25 +302,25 @@ to honor the original semantics.
 
 | Import | Purpose |
 |--------|---------|
-| `decepticon.agents.standard.*`, `decepticon.agents.plugins.*` | Pre-built per-role agent factories |
-| `decepticon_core.contracts.slots` | `MiddlewareSlot` enum, `SLOTS_PER_ROLE`, `SAFETY_CRITICAL_SLOTS` |
-| `decepticon.agents.middleware_slots` | Framework-bound `DEFAULT_SLOT_FACTORIES` |
-| `decepticon.agents.build` | `build_middleware`, `build_tools`, `resolve_prompt_overrides`, `SafetyOverrideViolation` |
-| `decepticon.agents.prompts` | `load_prompt`, `PromptBuilder` |
-| `decepticon.middleware` | `SkillsMiddleware`, `FilesystemMiddleware`, `EngagementContextMiddleware`, `OPPLANMiddleware`, `SandboxNotificationMiddleware`, `KGMiddleware`, `SkillogyMiddleware`, … |
-| `decepticon.tools.bash` | `BASH_TOOLS` (the four bash tools) |
-| `decepticon.tools.bash.bash` | `set_sandbox` |
-| `decepticon.middleware.opscontrol_notifications` | `OpsControlNotificationMiddleware` |
-| `decepticon.tools.research`, `decepticon.tools.references` | KG / CVE / payload tools |
-| `decepticon.tools.interaction` | `ask_user_question`, `complete_engagement_planning` |
-| `decepticon.tools.ops` | `ops_start`, `ops_stop`, `ops_status` (orchestrator-only, ADR-0006) |
-| `decepticon.backends` | `HTTPSandbox`, `build_sandbox_backend`, `make_agent_backend` |
-| `decepticon.llm` | `LLMFactory` |
-| `decepticon_core.types.engagement` | `RoE`, `CONOPS`, `DeconflictionPlan`, `OPPLAN`, `ThreatProfile`, `CleanupPlan`, `AbortPlan`, `ContactPlan`, `DataHandlingPlan` |
-| `decepticon_core.types.kg` | `KnowledgeGraph`, `Node`, `Edge`, `EdgeKind` |
-| `decepticon_core.plugin_loader` | `PluginBundle`, `SubAgentSpec`, `is_bundle_enabled`, `load_plugin_*` |
+| `mirage.agents.standard.*`, `mirage.agents.plugins.*` | Pre-built per-role agent factories |
+| `mirage_core.contracts.slots` | `MiddlewareSlot` enum, `SLOTS_PER_ROLE`, `SAFETY_CRITICAL_SLOTS` |
+| `mirage.agents.middleware_slots` | Framework-bound `DEFAULT_SLOT_FACTORIES` |
+| `mirage.agents.build` | `build_middleware`, `build_tools`, `resolve_prompt_overrides`, `SafetyOverrideViolation` |
+| `mirage.agents.prompts` | `load_prompt`, `PromptBuilder` |
+| `mirage.middleware` | `SkillsMiddleware`, `FilesystemMiddleware`, `EngagementContextMiddleware`, `OPPLANMiddleware`, `SandboxNotificationMiddleware`, `KGMiddleware`, `SkillogyMiddleware`, … |
+| `mirage.tools.bash` | `BASH_TOOLS` (the four bash tools) |
+| `mirage.tools.bash.bash` | `set_sandbox` |
+| `mirage.middleware.opscontrol_notifications` | `OpsControlNotificationMiddleware` |
+| `mirage.tools.research`, `mirage.tools.references` | KG / CVE / payload tools |
+| `mirage.tools.interaction` | `ask_user_question`, `complete_engagement_planning` |
+| `mirage.tools.ops` | `ops_start`, `ops_stop`, `ops_status` (orchestrator-only, ADR-0006) |
+| `mirage.backends` | `HTTPSandbox`, `build_sandbox_backend`, `make_agent_backend` |
+| `mirage.llm` | `LLMFactory` |
+| `mirage_core.types.engagement` | `RoE`, `CONOPS`, `DeconflictionPlan`, `OPPLAN`, `ThreatProfile`, `CleanupPlan`, `AbortPlan`, `ContactPlan`, `DataHandlingPlan` |
+| `mirage_core.types.kg` | `KnowledgeGraph`, `Node`, `Edge`, `EdgeKind` |
+| `mirage_core.plugin_loader` | `PluginBundle`, `SubAgentSpec`, `is_bundle_enabled`, `load_plugin_*` |
 
-The schema / contract types live in **`decepticon-core`** (the contracts package); the framework re-exports them via the compat shim in `decepticon/__init__.py` through legacy paths (`decepticon.core.schemas`, `decepticon.plugin_loader`, `decepticon.agents.middleware_slots`). Their earlier planned removal at 2.0.0 did not occur; prefer canonical imports rather than assuming a removal date. New code should import from `decepticon_core.*` directly.
+The schema / contract types live in **`mirage-core`** (the contracts package); the framework re-exports them via the compat shim in `mirage/__init__.py` through legacy paths (`mirage.core.schemas`, `mirage.plugin_loader`, `mirage.agents.middleware_slots`). Their earlier planned removal at 2.0.0 did not occur; prefer canonical imports rather than assuming a removal date. New code should import from `mirage_core.*` directly.
 
 ---
 
@@ -329,13 +329,13 @@ The schema / contract types live in **`decepticon-core`** (the contracts package
 ### Add a single vendor tool to the default agent
 
 ```python
-from decepticon.agents.standard.recon import create_recon_agent
+from mirage.agents.standard.recon import create_recon_agent
 
-# Easiest: ship a PluginBundle (items=(my_tool,)) under decepticon.bundles
+# Easiest: ship a PluginBundle (items=(my_tool,)) under mirage.bundles
 # and the default factory picks it up automatically.
 
 # Or pass explicitly — but you have to include the full tool list:
-from decepticon.agents.standard.recon import _STANDARD_TOOLS
+from mirage.agents.standard.recon import _STANDARD_TOOLS
 all_tools = [*_STANDARD_TOOLS.values(), my_tool]
 agent = create_recon_agent(tools=all_tools)
 ```
@@ -370,14 +370,14 @@ Library path (full control):
 ### Disable a non-critical slot for one agent
 
 ```python
-from decepticon_core.contracts.slots import MiddlewareSlot
-from decepticon.agents.standard.soundwave import create_soundwave_agent
+from mirage_core.contracts.slots import MiddlewareSlot
+from mirage.agents.standard.soundwave import create_soundwave_agent
 
 # Drop AnthropicPromptCachingMiddleware (we have our own cache layer).
 # This is library-style direct call; for plugin-wide disable, use
 # PluginBundle(disabled_middleware=("prompt-caching",)).
 import os
-os.environ["DECEPTICON_ALLOW_SAFETY_OVERRIDES"] = "0"  # default — only non-critical slots ok
+os.environ["MIRAGE_ALLOW_SAFETY_OVERRIDES"] = "0"  # default — only non-critical slots ok
 # … then use the factory's `middleware=` kwarg with your own composed list,
 # or rely on a plugin bundle.
 ```
@@ -396,8 +396,8 @@ Install from PyPI and pin a compatible range in your `pyproject.toml`:
 ```toml
 [project]
 dependencies = [
-    "decepticon>=2.2,<3",           # framework; qualify your chosen release
-    # "decepticon[neo4j]>=2.2,<3",  # add the extra for the KG graph tools
+    "mirage>=2.2,<3",           # framework; qualify your chosen release
+    # "mirage[neo4j]>=2.2,<3",  # add the extra for the KG graph tools
 ]
 ```
 

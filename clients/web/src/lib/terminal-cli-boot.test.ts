@@ -21,7 +21,7 @@ test("web terminal boots the real CLI and persists PTY input without starting a 
     if (request.method !== "GET") mutations.push(`${request.method} ${request.url}`);
     if (request.url === "/threads" && request.method === "POST") { let body = ""; request.on("data", chunk => { body += chunk; }); request.on("end", () => { assert.equal(JSON.parse(body).metadata.workspace_path, "/workspace"); }); response.end(JSON.stringify({ thread_id: "loader-thread" })); return; }
     if (request.url === "/threads/loader-thread") {
-      response.end(JSON.stringify({ thread_id: "loader-thread", updated_at: "2026-10-24", metadata: { assistantId: "decepticon", engagement_name: "loader-test", workspace_path: "/workspace" } })); return;
+      response.end(JSON.stringify({ thread_id: "loader-thread", updated_at: "2026-10-24", metadata: { assistantId: "mirage", engagement_name: "loader-test", workspace_path: "/workspace" } })); return;
     }
     if (request.url === "/threads/loader-thread/state") { response.end(JSON.stringify({ values: { messages: [] }, tasks: [], next: [] })); return; }
     if (request.url === "/ok") { response.end('{}'); return; }
@@ -40,7 +40,7 @@ test("web terminal boots the real CLI and persists PTY input without starting a 
   await new Promise<void>(resolve => reservation.close(() => resolve()));
   const child = spawn(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../../server/terminal-server.ts", import.meta.url))], {
     cwd: fileURLToPath(new URL("../../", import.meta.url)),
-    env: { ...process.env, CI: "false", CONTINUOUS_INTEGRATION: "false", TERMINAL_PORT: String(address.port), WEB_PORT: "3000", LANGGRAPH_API_URL: apiUrl, BLUE_MONITOR_URL: apiUrl, WORKSPACE_PATH: join(root, "workspace"), DECEPTICON_RUNTIME_ENGAGEMENT: "loader-test", DECEPTICON_HOME: root, DECEPTICON_WEB_STATE_DIR: join(root, "web-state"), DECEPTICON_INITIAL_MESSAGE: "", DECEPTICON_LANGUAGE: "en" },
+    env: { ...process.env, CI: "false", CONTINUOUS_INTEGRATION: "false", TERMINAL_PORT: String(address.port), WEB_PORT: "3000", LANGGRAPH_API_URL: apiUrl, BLUE_MONITOR_URL: apiUrl, WORKSPACE_PATH: join(root, "workspace"), MIRAGE_RUNTIME_ENGAGEMENT: "loader-test", MIRAGE_HOME: root, MIRAGE_WEB_STATE_DIR: join(root, "web-state"), MIRAGE_INITIAL_MESSAGE: "", MIRAGE_LANGUAGE: "en" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let serverOutput = "";
@@ -53,7 +53,7 @@ test("web terminal boots the real CLI and persists PTY input without starting a 
       child.stdout.on("data", () => { if (serverOutput.includes("Listening on")) { clearTimeout(timer); resolve(); } });
       child.once("exit", () => { clearTimeout(timer); reject(new Error(serverOutput)); });
     });
-    socket = new WebSocket(`ws://127.0.0.1:${address.port}/terminal?engagementSlug=loader-test&agentId=decepticon`, { origin: "http://localhost:3000" });
+    socket = new WebSocket(`ws://127.0.0.1:${address.port}/terminal?engagementSlug=loader-test&agentId=mirage`, { origin: "http://localhost:3000" });
     const text = await new Promise<string>((resolve, reject) => {
       let output = "";
       const timer = setTimeout(() => reject(new Error(stripVTControlCharacters(output).slice(-1200) || serverOutput)), 90_000);
@@ -67,7 +67,7 @@ test("web terminal boots the real CLI and persists PTY input without starting a 
     });
     assert.match(text, /loader-test/);
     assert.doesNotMatch(text, /SyntaxError|Unexpected token|EACCES/);
-    const composer = join(root, "web-state", "loader-test", "decepticon", "composer");
+    const composer = join(root, "web-state", "loader-test", "mirage", "composer");
     socket.send("unsent web draft");
     let storedDraft = false;
     const deadline = Date.now() + 10_000;

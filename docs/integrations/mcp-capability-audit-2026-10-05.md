@@ -20,11 +20,11 @@ sensor control, and web startup.
 
 ## Evidence
 
-- `decepticon.mcp_server.server.build_server` registers the original 10
+- `mirage.mcp_server.server.build_server` registers the original 10
   engagement tools plus `tools_blue.py` and `tools_plugins.py`.
 - `mcp_server.engagements.EngagementClient.start` puts the engagement name and
   scan mode in `configurable`, but no `workspace_path`, target mount, or CLI
-  selected engagement. `tools_lifecycle.decepticon_start_engagement` accepts
+  selected engagement. `tools_lifecycle.mirage_start_engagement` accepts
   `instruction=""` and does not check the CLI planning marker.
 - `clients/cli/src/hooks/useAgent.ts` supplies the CLI-selected engagement
   name and `/workspace` in every run config. `clients/cli/src/commands/planMode.ts`

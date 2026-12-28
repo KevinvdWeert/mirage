@@ -17,9 +17,9 @@ def test_health_startup_grace_respects_operator_budget(tmp_path: Path, budget: s
     if shutil.which("docker") is None:
         pytest.skip("Docker CLI is unavailable")
     env = os.environ.copy()
-    env.pop("DECEPTICON_STARTUP_TIMEOUT_SECONDS", None)
+    env.pop("MIRAGE_STARTUP_TIMEOUT_SECONDS", None)
     if budget is not None:
-        env["DECEPTICON_STARTUP_TIMEOUT_SECONDS"] = budget
+        env["MIRAGE_STARTUP_TIMEOUT_SECONDS"] = budget
     dotenv = tmp_path / ".env"
     dotenv.write_text("")
     result = subprocess.run(

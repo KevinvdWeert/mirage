@@ -6,7 +6,7 @@ import type { CommandContext } from "./types.js";
 afterEach(() => { setModelOverride(""); vi.unstubAllEnvs(); });
 
 test("a configured Ollama model can be selected without a catalogue warning", () => {
-  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("MIRAGE_COMPOSE_ENV_FILE", "/nonexistent/mirage-test.env");
   vi.stubEnv("OLLAMA_API_BASE", "http://localhost:11434");
   vi.stubEnv("OLLAMA_MODEL", "qwen3-coder:30b");
   const messages: string[] = [];

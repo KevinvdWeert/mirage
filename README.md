@@ -23,14 +23,13 @@ Bitter Security. It is based on Decepticon 2.2.2, used and modified under the
 
 ## Install
 
-You need [Docker](https://docs.docker.com/get-docker/) with Compose v2, Node.js 22 or newer, and the agent backend.
-The backend is the published Decepticon 2.2.2 stack; Mirage does not build its own images.
+You need [Docker](https://docs.docker.com/get-docker/) with Compose v2, Node.js 22 or newer and Go 1.25 or newer.
+The first build of all images takes a while and needs several GB of disk space.
 
 ```bash
-curl -fsSL https://decepticon.red/install | VERSION=2.2.2 bash   # the agent backend
 git clone https://github.com/KevinvdWeert/mirage.git
 cd mirage
-make install-desktop       # the app, its menu entry and the mirage command
+make install               # the backend, the app, its menu entry and the mirage command
 mirage cli onboard         # provider, API key and model profile
 ```
 
@@ -44,9 +43,7 @@ mirage status              # what is running
 mirage --help
 ```
 
-`mirage cli` passes everything after it to the installed launcher. That launcher, the `decepticon` Python packages,
-the containers, `~/.decepticon` and the `DECEPTICON_*` settings keep their technical names, because the backend
-images and your saved sessions depend on them.
+Settings and engagements are in `~/.mirage`. To update, run `git pull && make install`.
 
 → **[The app](docs/web-dashboard.md)** · **[Quick start](docs/getting-started.md)** · **[Full setup walkthrough](docs/setup-guide.md)**
 
@@ -85,8 +82,8 @@ and [upgrade behavior](docs/cli-experience.md#upgrade-behavior).
 After starting Mirage, register its MCP server in your coding agent:
 
 ```bash
-claude mcp add --scope user decepticon -- mirage cli mcp serve
-codex mcp add decepticon -- mirage cli mcp serve
+claude mcp add --scope user mirage -- mirage cli mcp serve
+codex mcp add mirage -- mirage cli mcp serve
 ```
 
 Use the command for the coding agent you have installed, then run
@@ -99,11 +96,11 @@ tool workflow, and source installation path.
 Building on top of the agents — a product, a research integration, or a custom orchestrator? Install the SDK from PyPI:
 
 ```bash
-pip install decepticon              # core SDK
-pip install "decepticon[neo4j]"     # + the knowledge-graph attack-chain tools
+pip install mirage              # core SDK
+pip install "mirage[neo4j]"     # + the knowledge-graph attack-chain tools
 ```
 
-`decepticon` is a **client SDK**: it ships the agent factories, middleware, tools, and skills, and routes LLM calls and sandbox execution to runtime services over HTTP (`DECEPTICON_LLM__PROXY_URL`, `SANDBOX_URL`). Running agents still needs those services — use the Docker stack above, or point the URLs at your own equivalents. See **[Mirage as a library](docs/library-usage.md)** for the factory override surface, declarative `PluginBundle` plugins, and the safety gate.
+`mirage` is a **client SDK**: it ships the agent factories, middleware, tools, and skills, and routes LLM calls and sandbox execution to runtime services over HTTP (`MIRAGE_LLM__PROXY_URL`, `SANDBOX_URL`). Running agents still needs those services — use the Docker stack above, or point the URLs at your own equivalents. See **[Mirage as a library](docs/library-usage.md)** for the factory override surface, declarative `PluginBundle` plugins, and the safety gate.
 
 ---
 
@@ -142,7 +139,7 @@ Every Red engagement starts with an operator-approved target and RoE. Optional P
 
 **Interactive shells, actually.** Real offensive tools are interactive (`msfconsole`, `sliver-client`, `evil-winrm`). Mirage runs every command inside persistent tmux sessions with automatic prompt detection — so when a tool drops into an interactive prompt, the agent sends follow-up commands without workarounds.
 
-**Hardened sandbox isolation.** All commands run inside a Kali Linux sandbox on a dedicated operational network (`sandbox-net`), separate from the management plane (`decepticon-net`). LangGraph drives the sandbox via the Docker socket. → **[Architecture](docs/architecture.md)**
+**Hardened sandbox isolation.** All commands run inside a Kali Linux sandbox on a dedicated operational network (`sandbox-net`), separate from the management plane (`mirage-net`). LangGraph drives the sandbox via the Docker socket. → **[Architecture](docs/architecture.md)**
 
 **Offense serves defense.** The planned [Offensive Vaccine](docs/offensive-vaccine.md) loop will turn findings into defense improvements through an attack → defend → verify cycle.
 
@@ -154,7 +151,7 @@ Every Red engagement starts with an operator-approved target and RoE. Optional P
   <img src="assets/mirage_infra.svg" alt="Mirage Infrastructure" width="680">
 </div>
 
-Two-network design. The **always-on** management plane (LiteLLM, PostgreSQL, Skillogy, LangGraph) and the always-on sandbox plane stay up across the whole engagement; everything else is **dynamic-spawn** — the workspace runs on the host when you open the app, and specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra, …) come up only when the orchestrator calls `ops_start(...)` (see [ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Networks: management on `decepticon-net`; sandbox + C2 server + targets on `sandbox-net`. Neo4j is dual-homed so the agent (on management) can persist findings written from inside the sandbox.
+Two-network design. The **always-on** management plane (LiteLLM, PostgreSQL, Skillogy, LangGraph) and the always-on sandbox plane stay up across the whole engagement; everything else is **dynamic-spawn** — the workspace runs on the host when you open the app, and specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra, …) come up only when the orchestrator calls `ops_start(...)` (see [ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Networks: management on `mirage-net`; sandbox + C2 server + targets on `sandbox-net`. Neo4j is dual-homed so the agent (on management) can persist findings written from inside the sandbox.
 
 → **[Architecture deep dive](docs/architecture.md)** · **[Knowledge graph](docs/knowledge-graph.md)**
 
@@ -193,7 +190,7 @@ Configure via `mirage cli onboard`. → **[Full model reference & fallback examp
 |-------|-----|
 | Installation and first engagement | [Getting Started](docs/getting-started.md) |
 | Complete setup, OAuth, providers, dashboard | [Setup Guide](docs/setup-guide.md) |
-| Coding-agent CLI wrapper | [Mirage skill](skills/decepticon/SKILL.md) |
+| Coding-agent CLI wrapper | [Mirage skill](skills/mirage/SKILL.md) |
 | Documentation and repository map | [Documentation index](docs/README.md) |
 | All CLI commands and keyboard shortcuts | [CLI Reference](docs/cli-reference.md) |
 | All `make` targets | [Makefile Reference](docs/makefile-reference.md) |
@@ -249,7 +246,7 @@ integrates, and learns from.
 | [REA](https://github.com/morluto/rea) and [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | Optional reverse engineering workload and evidence-backed binary analysis. [Integration details](docs/features/rea-reversing.md). |
 | [Deep Agents](https://github.com/langchain-ai/deepagents) and [LangGraph](https://github.com/langchain-ai/langgraph) | Agent harness, orchestration, streaming and persistent execution state. |
 | [LiteLLM](https://github.com/BerriAI/litellm) | Model gateway and provider routing. |
-| [insane-search](https://github.com/fivetaku/insane-search) | Upstream engine adapted for sandbox web access. [Adaptation notice](packages/decepticon/decepticon/sandbox_web/NOTICE.md). |
+| [insane-search](https://github.com/fivetaku/insane-search) | Upstream engine adapted for sandbox web access. [Adaptation notice](packages/mirage/mirage/sandbox_web/NOTICE.md). |
 | [Playwright](https://github.com/microsoft/playwright) | Browser automation for web investigation. |
 | [Caddy](https://github.com/caddyserver/caddy) and [Fluent Bit](https://github.com/fluent/fluent-bit) | Local Blue sensor ingress and log collection. [Blue Cell architecture](docs/features/blue-cell.md). |
 | [Ink](https://github.com/vadimdemedes/ink), [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Huh](https://github.com/charmbracelet/huh) | Interactive CLI rendering and launcher forms. |

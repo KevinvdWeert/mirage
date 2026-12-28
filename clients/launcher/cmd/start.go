@@ -16,17 +16,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/cmd/infracontrol"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/engagement"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/health"
-	opsinternal "github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/migrate"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/starprompt"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
+	"github.com/KevinvdWeert/mirage/clients/launcher/cmd/infracontrol"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/compose"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/engagement"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/health"
+	opsinternal "github.com/KevinvdWeert/mirage/clients/launcher/internal/infracontrol"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/migrate"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/platform"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/ui"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/updater"
 	"github.com/spf13/cobra"
 )
 
@@ -51,7 +50,7 @@ func checkStartupUpdate(env map[string]string, version string, skip bool) {
 		return
 	}
 	// Which release stream to track (stable | latest). Default latest.
-	ch := updater.ResolveChannel(config.Get(env, "DECEPTICON_CHANNEL", ""))
+	ch := updater.ResolveChannel(config.Get(env, "MIRAGE_CHANNEL", ""))
 	switch strings.ToLower(strings.TrimSpace(config.Get(env, "AUTO_UPDATE", ""))) {
 	case "false", "0", "no", "off":
 		return
@@ -73,14 +72,14 @@ var startCmd = &cobra.Command{
 	Use: "start [thread-id]",
 	Long: `Start the agent stack, verify service and assistant readiness, then launch the CLI.
 
-The launcher checks updates, prepares the selected engagement, starts the Compose services, verifies LangGraph and opens a session. Services stay running after the CLI exits; use decepticon stop to shut them down.
+The launcher checks updates, prepares the selected engagement, starts the Compose services, verifies LangGraph and opens a session. Services stay running after the CLI exits; use mirage cli stop to shut them down.
 Use --resume to pick a session, --resume=THREAD_ID or --resume THREAD_ID for a known session, or --continue for the latest session.`,
-	Example: `  decepticon start
-  decepticon start --no-update
-  decepticon start --resume
-  decepticon start --resume=THREAD_ID
-  decepticon start --continue`,
-	Short: "Start Decepticon services and launch the CLI",
+	Example: `  mirage cli start
+  mirage cli start --no-update
+  mirage cli start --resume
+  mirage cli start --resume=THREAD_ID
+  mirage cli start --continue`,
+	Short: "Start Mirage services and launch the CLI",
 	RunE:  runStart,
 }
 
@@ -88,12 +87,12 @@ func init() {
 	rootCmd.AddCommand(startCmd)
 
 	// PersistentFlag on root → inherited by `start`, so both
-	// `decepticon --no-update` (no subcommand → runStart) and
-	// `decepticon start --no-update` accept the flag.
+	// `mirage cli --no-update` (no subcommand → runStart) and
+	// `mirage cli start --no-update` accept the flag.
 	rootCmd.PersistentFlags().BoolVar(&skipUpdate, "no-update", false,
 		"Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)")
-	rootCmd.PersistentFlags().String("workflow", "", "Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)")
-	rootCmd.PersistentFlags().String("model", "", "Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env")
+	rootCmd.PersistentFlags().String("workflow", "", "Execution workflow ID (defaults to MIRAGE_WORKFLOW_ID in environment or .env)")
+	rootCmd.PersistentFlags().String("model", "", "Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides MIRAGE_MODEL_OVERRIDE in environment or .env")
 	rootCmd.PersistentFlags().String("fallback-model", "", "Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback")
 	rootCmd.PersistentFlags().String("effort", "", "Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)")
 	rootCmd.PersistentFlags().String("autocompact", "", "Per-session context compaction: auto or token threshold (1024–10000000)")
@@ -106,7 +105,7 @@ func init() {
 	startCmd.MarkFlagsMutuallyExclusive("resume", "continue")
 
 	startCmd.Flags().BoolVar(&backgroundRun, "background", false,
-		"Start services and prepare the engagement without opening the interactive CLI; attach later with 'decepticon attach <name>'")
+		"Start services and prepare the engagement without opening the interactive CLI; attach later with 'mirage cli attach <name>'")
 
 	rootCmd.RunE = func(cmd *cobra.Command, args []string) error {
 		return runStart(cmd, args)
@@ -159,7 +158,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if !config.EnvExists() {
 		if existingEngagement != "" {
 			if desktopRuntime == nil {
-				return fmt.Errorf("complete Decepticon CLI setup before starting the desktop service")
+				return fmt.Errorf("complete Mirage CLI setup before starting the desktop service")
 			}
 			if err := bootstrapDesktopEnv(); err != nil {
 				return err
@@ -193,7 +192,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	if config.Get(env, "DECEPTICON_MOUSE", "") == "0" {
+	if config.Get(env, "MIRAGE_MOUSE", "") == "0" {
 		ui.DisableMouse = true
 	}
 
@@ -210,7 +209,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			return err
 		}
 	} else {
-		os.Unsetenv("DECEPTICON_DESKTOP_API_KEY")
+		os.Unsetenv("MIRAGE_DESKTOP_API_KEY")
 	}
 
 	ui.Info("[2/5] Check · verifying Docker and Compose")
@@ -236,17 +235,20 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 
 	// 2.3. Ensure config files exist (docker-compose.yml, litellm.yaml, workspace)
-	home := config.DecepticonHome()
+	home := config.MirageHome()
 	composePath := filepath.Join(home, "docker-compose.yml")
 	if _, err := os.Stat(composePath); os.IsNotExist(err) {
 		// Use installed version tag; fall back to branch for dev builds
 		ref := "v" + version
 		if version == "dev" || version == "" {
-			ref = config.Get(env, "DECEPTICON_BRANCH", "main")
+			ref = config.Get(env, "MIRAGE_BRANCH", "")
+			if ref == "" {
+				return fmt.Errorf("%s is missing; run `make install` in the Mirage repository", composePath)
+			}
 		}
 		ui.Info("Downloading configuration files...")
 		// release == nil here: this branch only triggers when compose
-		// files are missing on launch (e.g. user wiped ~/.decepticon), so
+		// files are missing on launch (e.g. user wiped ~/.mirage), so
 		// we lack the prefetched Release object that ApplyUpdate carries.
 		// SyncConfigFiles falls back to unverified download with a
 		// warning — the install.sh path is the verified-by-default entry.
@@ -265,12 +267,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return err
 	}
 
-	// Ensure DECEPTICON_HOME is set in .env (Docker Compose needs absolute path)
-	if config.Get(env, "DECEPTICON_HOME", "") == "" {
-		env["DECEPTICON_HOME"] = home
+	// Ensure MIRAGE_HOME is set in .env (Docker Compose needs absolute path)
+	if config.Get(env, "MIRAGE_HOME", "") == "" {
+		env["MIRAGE_HOME"] = home
 		if desktopRuntime == nil {
-			if err := config.AppendEnvLine(config.EnvPath(), "DECEPTICON_HOME", home); err != nil {
-				ui.Warning("Could not set DECEPTICON_HOME in .env: " + err.Error())
+			if err := config.AppendEnvLine(config.EnvPath(), "MIRAGE_HOME", home); err != nil {
+				ui.Warning("Could not set MIRAGE_HOME in .env: " + err.Error())
 			}
 		}
 	}
@@ -315,12 +317,6 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// stay unmounted. Ordinary CLI startup keeps its existing discovery.
 	applyDesktopAccountFile(desktopRuntime)
 
-	// 2.6. One-time GitHub star ask. Idempotent across launches — the
-	// ack file at $DECEPTICON_HOME/.starred suppresses the prompt
-	// after the user has been through it once. Silent no-op on
-	// non-interactive stdin, so CI / piped invocations are untouched.
-	starprompt.PromptIfNotStarred()
-
 	// 3. Engagement picker — must run BEFORE compose Up so the sandbox
 	// container starts with /workspace bound to the chosen engagement
 	// directory. Without this, the operator would briefly see the whole
@@ -331,20 +327,20 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if existingEngagement == "" {
 		choice, err = engagement.Select(home)
 	} else {
-		choice, err = engagement.ResolveExistingAt(home, existingEngagement, os.Getenv("DECEPTICON_DESKTOP_WORKSPACE"))
+		choice, err = engagement.ResolveExistingAt(home, existingEngagement, os.Getenv("MIRAGE_DESKTOP_WORKSPACE"))
 	}
 	if err != nil {
 		return err
 	}
-	ui.Info("Mode: Red · Decepticon")
+	ui.Info("Mode: Red · Mirage")
 	if !choice.AuthorizationConfirmed {
 		ui.Info("No engagement scope: create the engagement with targets, or import plan/roe.json with /scope import <file> --confirm. Optional planning: /mode plan.")
 	} else {
 		ui.Info("Target scope loaded. Red enforces this scope; /mode plan is optional.")
 	}
 	// Export the bind path. composeEnv() forwards os.Environ(), so docker
-	// compose interpolates ${DECEPTICON_ENGAGEMENT_WORKSPACE} from this var.
-	if err := os.Setenv("DECEPTICON_ENGAGEMENT_WORKSPACE", choice.WorkspacePath); err != nil {
+	// compose interpolates ${MIRAGE_ENGAGEMENT_WORKSPACE} from this var.
+	if err := os.Setenv("MIRAGE_ENGAGEMENT_WORKSPACE", choice.WorkspacePath); err != nil {
 		return fmt.Errorf("set engagement workspace env: %w", err)
 	}
 	// Bind the service namespace independently of the web container host view.
@@ -352,14 +348,14 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if desktopRuntime == nil {
 		runtimeEngagement = choice.Engagement
 	}
-	if err := os.Setenv("DECEPTICON_RUNTIME_ENGAGEMENT", runtimeEngagement); err != nil {
+	if err := os.Setenv("MIRAGE_RUNTIME_ENGAGEMENT", runtimeEngagement); err != nil {
 		return fmt.Errorf("set runtime engagement: %w", err)
 	}
 	if err := opsinternal.RecordEngagementWorkspace(choice.Engagement, choice.WorkspacePath); err != nil {
 		return fmt.Errorf("record engagement workspace for opscontrol: %w", err)
 	}
 	if existingEngagement != "" {
-		if err := checkDesktopSandboxMount(strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME")), choice.WorkspacePath); err != nil {
+		if err := checkDesktopSandboxMount(strings.TrimSpace(os.Getenv("MIRAGE_STACK_NAME")), choice.WorkspacePath); err != nil {
 			return err
 		}
 	}
@@ -375,12 +371,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		// override: agent ops_* tools will return a "daemon
 		// unreachable" diagnostic rather than crashing the boot.
 		ui.Warning("infracontrol daemon not started: " + err.Error())
-	} else if err := os.Setenv("DECEPTICON_OPSCONTROL_SOCK_HOST", sock); err != nil {
-		ui.Warning("set DECEPTICON_OPSCONTROL_SOCK_HOST: " + err.Error())
+	} else if err := os.Setenv("MIRAGE_OPSCONTROL_SOCK_HOST", sock); err != nil {
+		ui.Warning("set MIRAGE_OPSCONTROL_SOCK_HOST: " + err.Error())
 	}
 
 	// 4.5. Refuse to start with default credentials. The compose file
-	// ships sk-decepticon-master / decepticon as fallbacks so a bare
+	// ships sk-mirage-master / mirage as fallbacks so a bare
 	// `docker compose up` still works for dev, but the launcher is the
 	// supported path — a default-keyed LiteLLM proxy on a reachable host
 	// is a free LLM proxy for anyone who finds it. Fail loud with the fix.
@@ -397,12 +393,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		}
 		defer os.Remove(overlay)
 		c.OverlayFile = overlay
-		c.ExtraEnv = []string{"DECEPTICON_DESKTOP_MODEL=" + desktopRuntime.model}
+		c.ExtraEnv = []string{"MIRAGE_DESKTOP_MODEL=" + desktopRuntime.model}
 		if version != "" && version != "dev" {
-			c.ExtraEnv = append(c.ExtraEnv, "DECEPTICON_VERSION="+strings.TrimPrefix(version, "v"))
+			c.ExtraEnv = append(c.ExtraEnv, "MIRAGE_VERSION="+strings.TrimPrefix(version, "v"))
 		}
 		if desktopRuntime.secret != "" {
-			c.ExtraEnv = append(c.ExtraEnv, "DECEPTICON_DESKTOP_API_KEY="+desktopRuntime.secret)
+			c.ExtraEnv = append(c.ExtraEnv, "MIRAGE_DESKTOP_API_KEY="+desktopRuntime.secret)
 		}
 	}
 
@@ -437,14 +433,14 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		startServices = c.UpDesktop
 	}
 	if err := startServices(); err != nil {
-		return fmt.Errorf("start services: %w; inspect with `decepticon doctor` and `decepticon logs` (services kept)", err)
+		return fmt.Errorf("start services: %w; inspect with `mirage cli doctor` and `mirage cli logs` (services kept)", err)
 	}
 
 	c.RefreshPorts(env)
 
 	// 5. Health checks
 	if err := waitForStartupServices(cmd.Context(), c, env, existingEngagement); err != nil {
-		return fmt.Errorf("service readiness: %w; inspect `decepticon doctor` and `decepticon logs` (services kept)", err)
+		return fmt.Errorf("service readiness: %w; inspect `mirage cli doctor` and `mirage cli logs` (services kept)", err)
 	}
 
 	// The desktop agent service ends here — it serves host clients and has
@@ -460,10 +456,10 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			if err != nil {
 				return err
 			}
-			fmt.Println("DECEPTICON_DESKTOP_TERMINAL=" + string(encoded))
+			fmt.Println("MIRAGE_DESKTOP_TERMINAL=" + string(encoded))
 		}
 		ui.Success("Desktop agent service ready for " + choice.Engagement)
-		fmt.Println("DECEPTICON_DESKTOP_ASSISTANT=" + choice.AssistantID)
+		fmt.Println("MIRAGE_DESKTOP_ASSISTANT=" + choice.AssistantID)
 		return nil
 	}
 
@@ -472,22 +468,22 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	ui.Info("[5/5] Connect · launching the conversation")
 
 	cliEnv := map[string]string{
-		"DECEPTICON_VERSION":        version,
-		"DECEPTICON_ASSISTANT_ID":   choice.AssistantID,
-		"DECEPTICON_RUN_MODE":       choice.Mode,
-		"DECEPTICON_ENGAGEMENT":     choice.Engagement,
-		"DECEPTICON_WORKSPACE_PATH": "/workspace",
+		"MIRAGE_VERSION":        version,
+		"MIRAGE_ASSISTANT_ID":   choice.AssistantID,
+		"MIRAGE_RUN_MODE":       choice.Mode,
+		"MIRAGE_ENGAGEMENT":     choice.Engagement,
+		"MIRAGE_WORKSPACE_PATH": "/workspace",
 	}
-	for _, key := range []string{"DECEPTICON_TUI", "DECEPTICON_MOUSE"} {
+	for _, key := range []string{"MIRAGE_TUI", "MIRAGE_MOUSE"} {
 		if value := config.Get(env, key, ""); value != "" {
 			cliEnv[key] = value
 		}
 	}
 	if disabled, _ := cmd.Flags().GetBool("no-alt-screen"); disabled {
-		cliEnv["DECEPTICON_TUI"] = "inline"
+		cliEnv["MIRAGE_TUI"] = "inline"
 	}
 	if disabled, _ := cmd.Flags().GetBool("no-mouse"); disabled {
-		cliEnv["DECEPTICON_MOUSE"] = "0"
+		cliEnv["MIRAGE_MOUSE"] = "0"
 	}
 	for key, value := range workflowEnv {
 		cliEnv[key] = value
@@ -496,15 +492,15 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		cliEnv[key] = value
 	}
 	if modelFlag, _ := cmd.Flags().GetString("model"); modelFlag != "" {
-		cliEnv["DECEPTICON_MODEL_OVERRIDE"] = modelFlag
+		cliEnv["MIRAGE_MODEL_OVERRIDE"] = modelFlag
 	}
 	applyResumeEnv(cliEnv, thread, continueThread)
 	if choice.Target != "" {
-		cliEnv["DECEPTICON_TARGET"] = choice.Target
-		cliEnv["DECEPTICON_TARGET_TYPE"] = "direct_scope"
+		cliEnv["MIRAGE_TARGET"] = choice.Target
+		cliEnv["MIRAGE_TARGET_TYPE"] = "direct_scope"
 	}
 	if choice.AuthorizationConfirmed {
-		cliEnv["DECEPTICON_AUTHORIZATION_CONFIRMED"] = "true"
+		cliEnv["MIRAGE_AUTHORIZATION_CONFIRMED"] = "true"
 	}
 	if port := config.Get(env, "WEB_PORT", "3000"); port != "" {
 		cliEnv["WEB_PORT"] = port
@@ -514,12 +510,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// skip the interactive CLI and let the operator attach later.
 	if backgroundRun {
 		ui.Success("Engagement " + choice.Engagement + " ready in the background (thread: " + threadOrPickerHint(thread) + ").")
-		ui.DimText("Attach with 'decepticon attach " + choice.Engagement + "'. Services kept running.")
+		ui.DimText("Attach with 'mirage cli attach " + choice.Engagement + "'. Services kept running.")
 		return nil
 	}
 
 	// Pass through terminal. Services are intentionally left running on CLI exit
-	// so re-entry is fast (cold start is ~75s); use 'decepticon stop' to shut
+	// so re-entry is fast (cold start is ~75s); use 'mirage cli stop' to shut
 	// the stack down.
 	if err := c.RunInteractive(
 		[]string{compose.Profiles.CLI},
@@ -530,7 +526,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("cli: %w", err)
 	}
 
-	ui.DimText("CLI exited. Services kept running — run 'decepticon stop' to shut down.")
+	ui.DimText("CLI exited. Services kept running — run 'mirage cli stop' to shut down.")
 	return nil
 }
 
@@ -575,14 +571,14 @@ func checkDefaultCredentials(env map[string]string) error {
 	slices.Sort(insecure)
 	return fmt.Errorf(
 		"refusing to start with missing or default credentials in %s: %s.\n"+
-			"For a new install, delete %s and run `decepticon onboard`.\n"+
+			"For a new install, delete %s and run `mirage cli onboard`.\n"+
 			"For an initialized install, do not change database passwords in .env alone; "+
-			"back up the engagement, run `decepticon remove`, then onboard again so credentials and volumes are recreated together.",
+			"back up the engagement, run `mirage cli remove`, then onboard again so credentials and volumes are recreated together.",
 		config.EnvPath(), strings.Join(insecure, ", "), config.EnvPath())
 }
 
 func probeOllamaIfSelected(env map[string]string) {
-	priority := strings.ToLower(env["DECEPTICON_AUTH_PRIORITY"])
+	priority := strings.ToLower(env["MIRAGE_AUTH_PRIORITY"])
 	hasOllama := strings.Contains(","+priority+",", ",ollama_local,")
 	base := strings.TrimSpace(env["OLLAMA_API_BASE"])
 	if !hasOllama && base == "" {

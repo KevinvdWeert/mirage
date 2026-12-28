@@ -128,12 +128,13 @@ test("only changed items are sent again", () => {
 
 test("tool output loses the wrapper meant for the model but keeps a failing exit code", () => {
   const wrap = (body: string) => `<UNTRUSTED_TOOL_OUTPUT origin="bash" tool_call_id="x" risk="low">\n${body}\n</UNTRUSTED_TOOL_OUTPUT>`;
-  assert.equal(unwrapOutput(wrap("total 8\n[cwd: /workspace]\n[DCPTN_COMPLETE exit=0]")), "total 8");
-  assert.equal(unwrapOutput(wrap("nope\n[cwd: /workspace]\n[DCPTN_COMPLETE exit=2]")), "nope\n[exit 2]");
-  assert.equal(unwrapOutput(wrap("[ERROR] busy\n[DCPTN_STATUS incomplete]")), "[ERROR] busy");
+  assert.equal(unwrapOutput(wrap("total 8\n[cwd: /workspace]\n[MIRAGE_COMPLETE exit=0]")), "total 8");
+  assert.equal(unwrapOutput(wrap("old\n[cwd: /workspace]\n[DCPTN_COMPLETE exit=0]")), "old");
+  assert.equal(unwrapOutput(wrap("nope\n[cwd: /workspace]\n[MIRAGE_COMPLETE exit=2]")), "nope\n[exit 2]");
+  assert.equal(unwrapOutput(wrap("[ERROR] busy\n[MIRAGE_STATUS incomplete]")), "[ERROR] busy");
   assert.equal(unwrapOutput("<untrusted_tool_output>\n[]\n</untrusted_tool_output>"), "[]");
   assert.equal(unwrapOutput("plain [cwd: x] text"), "plain [cwd: x] text");
-  assert.equal(unwrapOutput(wrap("[cwd: /workspace]\n[DCPTN_COMPLETE exit=0]")), "");
+  assert.equal(unwrapOutput(wrap("[cwd: /workspace]\n[MIRAGE_COMPLETE exit=0]")), "");
 });
 
 test("a specialist keeps its identity once its session starts, so an open tab stays valid", () => {

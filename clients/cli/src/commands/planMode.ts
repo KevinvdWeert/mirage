@@ -1,10 +1,10 @@
-import { machineScopeTargets } from "@decepticon/streaming";
+import { machineScopeTargets } from "@mirage/streaming";
 import { lstat, open } from "node:fs/promises";
 import path from "node:path";
 
 function workspaceRoot(): string | null {
-  if (!process.env.DECEPTICON_ENGAGEMENT) return null;
-  return process.env.DECEPTICON_WORKSPACE_PATH || "/workspace";
+  if (!process.env.MIRAGE_ENGAGEMENT) return null;
+  return process.env.MIRAGE_WORKSPACE_PATH || "/workspace";
 }
 
 // Red is gated on the engagement's enforced machine scope: creating the

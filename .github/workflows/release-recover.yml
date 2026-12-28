@@ -42,14 +42,14 @@ jobs:
         run: |
           set -euo pipefail
           images=(
-            decepticon-litellm
-            decepticon-langgraph
-            decepticon-sandbox
-            decepticon-cli
-            decepticon-skillogy
-            decepticon-c2-sliver
-            decepticon-rea
-            decepticon-web
+            mirage-litellm
+            mirage-langgraph
+            mirage-sandbox
+            mirage-cli
+            mirage-skillogy
+            mirage-c2-sliver
+            mirage-rea
+            mirage-web
           )
           for img in "${images[@]}"; do
             ref="ghcr.io/bittersecurity/${img}:${VERSION}"
@@ -64,14 +64,14 @@ jobs:
         run: |
           set -euo pipefail
           images=(
-            decepticon-litellm
-            decepticon-langgraph
-            decepticon-sandbox
-            decepticon-cli
-            decepticon-skillogy
-            decepticon-c2-sliver
-            decepticon-rea
-            decepticon-web
+            mirage-litellm
+            mirage-langgraph
+            mirage-sandbox
+            mirage-cli
+            mirage-skillogy
+            mirage-c2-sliver
+            mirage-rea
+            mirage-web
           )
           for img in "${images[@]}"; do
             src="ghcr.io/bittersecurity/${img}:${VERSION}"

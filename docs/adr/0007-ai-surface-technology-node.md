@@ -22,9 +22,9 @@ versioned products that CVE cross-referencing assumes as input). Both clusters w
 first-class graph node representing "a named piece of technology running on / behind a service," with a
 category and a detection provenance.
 
-KG node kinds live in `packages/decepticon-core/decepticon_core/types/kg.py` and are part of the
-public type surface (exercised by `packages/decepticon-core/tests/test_public_api_stability.py` and
-`packages/decepticon-core/tests/test_kg_detection_types.py`). Adding one is a deliberate schema
+KG node kinds live in `packages/mirage-core/mirage_core/types/kg.py` and are part of the
+public type surface (exercised by `packages/mirage-core/tests/test_public_api_stability.py` and
+`packages/mirage-core/tests/test_kg_detection_types.py`). Adding one is a deliberate schema
 decision, not an incidental change —
 hence this ADR rather than a drive-by type addition.
 

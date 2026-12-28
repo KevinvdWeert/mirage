@@ -126,9 +126,9 @@ enforcing it is self-blocking while there is a single code owner).
 Review is therefore a convention, not a branch rule. Ask for one when
 the change is one you would want a second pair of eyes on — and
 supply-chain surfaces are still where that pays off most:
-`.github/workflows/**`, `scripts/install.sh`, `docker-compose.yml` and
+`.github/workflows/**`, `scripts/install-backend.sh`, `docker-compose.yml` and
 `containers/*.Dockerfile`, package manifests and lockfiles, and the
-plugin contracts under `packages/decepticon-core/decepticon_core/`. The
+plugin contracts under `packages/mirage-core/mirage_core/`. The
 *Blast radius* section of the PR template exists to make you name which
 of those you are touching.
 

@@ -1,6 +1,6 @@
-# Decepticon version history
+# Mirage version history
 
-All notable changes to the Decepticon project. Format based on
+All notable changes to Mirage, and to the Decepticon project it is based on. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning
 follows [Semantic Versioning](https://semver.org/) from `1.0.0`
 onward (the `0.x` cycle is pre-stable per the core/framework/sdk split
@@ -24,11 +24,13 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed single style (no PR yet): the dashboard and all other pages use the workspace style. The embedded web terminal
   page and its agent canvas are removed; the workspace replaced them. Findings are recognised by document type, so
   drafts named after their severity are listed.
-- Proposed documentation rename (no PR yet): guides, design notes and READMEs use the name Mirage. Version history,
-  licence notices and technical names are unchanged.
-- Proposed rename to Mirage (no PR yet): the web app and README carry the new name, and the new `mirage`
-  command (`make install-command`) starts, stops and shows the workspace as a user service; `mirage cli` opens the
-  existing terminal client. Internal `decepticon` names are unchanged for compatibility with the installed backend.
+- Proposed full rename to Mirage (no PR yet), **breaking**: packages, commands, containers, images, settings
+  (`MIRAGE_*`), the home folder (`~/.mirage`), the main agent and the documentation carry the new name. `make install`
+  builds the images and installs the backend, app and `mirage` command from this repository; the upstream installers,
+  the GitHub star prompt and upstream artwork are removed, and a source install never updates itself from releases.
+  Plugins must use the `mirage.*` entry-point groups. Existing Decepticon volumes, databases, saved conversations and
+  settings need a one-time conversion. Licence notices, credits and released history keep the original name.
+- Proposed sandbox fix (no PR yet): install `nftables`, so the engagement's egress allowlist can be enforced.
 - Proposed Next.js security update (no PR yet): 16.4.3 to 16.5.3.
 - Proposed Linux web workspace (no PR yet): `make web-local` runs the web app on the
   host against an installed, running stack. `/` opens an agent workspace with a live conversation, specialist cards,

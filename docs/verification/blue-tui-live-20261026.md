@@ -7,8 +7,8 @@ interactive surface itself.
 
 ## What was driven
 
-Session env: `DECEPTICON_ENGAGEMENT=tui-live`,
-`DECEPTICON_BLUE_WORKSPACE=/tmp/tui-live/blue-root`,
+Session env: `MIRAGE_ENGAGEMENT=tui-live`,
+`MIRAGE_BLUE_WORKSPACE=/tmp/tui-live/blue-root`,
 compose files pointed at the repo's `compose.runtime.yaml` /
 `compose.engagement.yaml`, and a PATH wrapper so `cliBin()` resolves the
 headless CLI. Commands typed into the real prompt:

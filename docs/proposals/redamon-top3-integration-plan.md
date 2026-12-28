@@ -7,8 +7,8 @@ each PR is **1 logical concern, ≤ 400 runtime lines, ≤ 10 files**, with a re
 verification statement. File paths below were confirmed against the current `main` tree.
 
 > **Prerequisite that shapes everything:** the AI-surface cluster needs a `Technology` KG node kind.
-> KG node kinds live in `packages/decepticon-core/decepticon_core/types/kg.py` and are exercised by
-> `packages/decepticon-core/tests/test_public_api_stability.py` + `test_kg_detection_types.py` —
+> KG node kinds live in `packages/mirage-core/mirage_core/types/kg.py` and are exercised by
+> `packages/mirage-core/tests/test_public_api_stability.py` + `test_kg_detection_types.py` —
 > i.e. a **public-type-surface change**. `types/**` is *not* in `.github/CODEOWNERS` today (only
 > `contracts/**`, `protocols/**`, `registry/**` are), so it may self-merge on green — but because it
 > is load-bearing public API, it should land via a short **ADR** (`docs/adr/**`, which *is*
@@ -21,7 +21,7 @@ verification statement. File paths below were confirmed against the current `mai
 **Why first:** closes Mirage's single biggest categorical blind spot — the `llm-redteam` plugin
 can attack Ollama/vLLM/LangChain/MLflow targets it currently cannot *find*. Pure-Python regex
 catalogs ported from `redamon/recon/helpers/ai_signal_catalog.py`; they drop into the existing
-`kg_ingest_*` fan-in in `packages/decepticon/decepticon/tools/research/tools.py`.
+`kg_ingest_*` fan-in in `packages/mirage/mirage/tools/research/tools.py`.
 
 | PR | Concern | Files (≈) | Tier | CODEOWNERS-gated? |
 |----|---------|-----------|------|-------------------|
@@ -66,7 +66,7 @@ land on URL nodes and a high-risk param raises an objective.
 
 **Why:** the biggest operator-control gap — steer a long autonomous run without kill/restart.
 Reuses the proven `before_model` injection seam (the notifications middleware;
-`packages/decepticon/.../middleware` + `tests/unit/middleware/test_notifications.py`). Use a
+`packages/mirage/.../middleware` + `tests/unit/middleware/test_notifications.py`). Use a
 **file-backed per-engagement inbox with a byte-offset cursor** (mirror `FileBackedApprovalTransport`),
 **not** Redamon's in-process `asyncio.Queue` (wrong fit for the LangGraph Platform thread/run model).
 

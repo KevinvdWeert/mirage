@@ -26,7 +26,7 @@ it("refuses Blue through the no-argument mode picker without a sensor", async ()
 
 it("selects a model through the no-argument model picker", async () => {
   // Given a CLI context that presents choices
-  vi.stubEnv("DECEPTICON_AUTH_CHATGPT", "true");
+  vi.stubEnv("MIRAGE_AUTH_CHATGPT", "true");
   const requests: ChoicePickerRequest[] = [];
   await model.execute("", context(requests));
   const picker = requests[0];
@@ -40,7 +40,7 @@ it("selects a model through the no-argument model picker", async () => {
 
 it("preserves web terminal mode restrictions when a picker callback exists", async () => {
   // Given a web terminal with the same context contract
-  vi.stubEnv("DECEPTICON_WEB_TERMINAL", "true");
+  vi.stubEnv("MIRAGE_WEB_TERMINAL", "true");
   const requests: ChoicePickerRequest[] = [];
   // When /mode is invoked
   await mode.execute("", context(requests));

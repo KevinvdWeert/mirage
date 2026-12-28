@@ -26,28 +26,28 @@ describe("CLI run modes", () => {
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); setAssistantOverride(""); });
 
   it("keeps Plan explicit and switches to Red with an enforced scope", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "decepticon-mode-command-"));
+    const root = await mkdtemp(path.join(tmpdir(), "mirage-mode-command-"));
     await mkdir(path.join(root, "plan"));
     await writeFile(path.join(root, "plan", "roe.json"), JSON.stringify({
       engagement_name: "direct",
       machine_enforcement: { mode: "enforce", in_scope: ["example.com"], out_of_scope: [] },
     }));
-    vi.stubEnv("DECEPTICON_ENGAGEMENT", "direct");
-    vi.stubEnv("DECEPTICON_WORKSPACE_PATH", root);
+    vi.stubEnv("MIRAGE_ENGAGEMENT", "direct");
+    vi.stubEnv("MIRAGE_WORKSPACE_PATH", root);
     const { ctx, selected } = context();
     await mode.execute("plan", ctx);
     expect(getAssistantOverride()).toBe("soundwave");
     expect(selected).toEqual(["soundwave"]);
     await mode.execute("red", ctx);
-    expect(getAssistantOverride()).toBe("decepticon");
-    expect(selected).toEqual(["soundwave", "decepticon"]);
+    expect(getAssistantOverride()).toBe("mirage");
+    expect(selected).toEqual(["soundwave", "mirage"]);
   });
 
   it("selects Red directly without a prior Plan conversation", async () => {
     const { ctx, messages, selected } = context();
     await mode.execute("red", ctx);
-    expect(getAssistantOverride()).toBe("decepticon");
-    expect(selected).toEqual(["decepticon"]);
+    expect(getAssistantOverride()).toBe("mirage");
+    expect(selected).toEqual(["mirage"]);
     expect(messages.at(-2)).toContain("enforces the engagement scope");
   });
 
@@ -68,9 +68,9 @@ describe("CLI run modes", () => {
   });
 
   it("attempts the sensor boot on Blue entry and stays out on failure", async () => {
-    vi.stubEnv("DECEPTICON_ENGAGEMENT", "tui-live");
+    vi.stubEnv("MIRAGE_ENGAGEMENT", "tui-live");
     const configRoot = mkdtempSync(path.join(tmpdir(), "mode-blue-config-"));
-    vi.stubEnv("DECEPTICON_BLUE_WORKSPACE", configRoot);
+    vi.stubEnv("MIRAGE_BLUE_WORKSPACE", configRoot);
     writeFileSync(
       path.join(configRoot, "blue.json"),
       JSON.stringify({ version: 1, targets: [{ id: "local-target", upstream: "http://127.0.0.1:3000", enabled: true }] }),
@@ -87,17 +87,17 @@ describe("CLI run modes", () => {
   });
 
   it("selects Red even without a scope file", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "decepticon-unapproved-mode-"));
-    vi.stubEnv("DECEPTICON_ENGAGEMENT", "unapproved");
-    vi.stubEnv("DECEPTICON_WORKSPACE_PATH", root);
+    const root = await mkdtemp(path.join(tmpdir(), "mirage-unapproved-mode-"));
+    vi.stubEnv("MIRAGE_ENGAGEMENT", "unapproved");
+    vi.stubEnv("MIRAGE_WORKSPACE_PATH", root);
     const { ctx, selected } = context();
     await mode.execute("red", ctx);
-    expect(selected).toEqual(["decepticon"]);
-    expect(getAssistantOverride()).toBe("decepticon");
+    expect(selected).toEqual(["mirage"]);
+    expect(getAssistantOverride()).toBe("mirage");
   });
 
   it("keeps web terminal mode routing with the web selector", async () => {
-    vi.stubEnv("DECEPTICON_WEB_TERMINAL", "true");
+    vi.stubEnv("MIRAGE_WEB_TERMINAL", "true");
     const { ctx, messages, selected } = context();
     await mode.execute("plan", ctx);
     expect(selected).toEqual([]);

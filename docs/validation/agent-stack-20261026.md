@@ -94,7 +94,7 @@ E2B policy test.
 
 ## SaaS adoption
 
-The inspected SaaS source pins Deep Agents 0.6.12 and Decepticon/core/SDK 1.2.5,
+The inspected SaaS source pins Deep Agents 0.6.12 and Mirage/core/SDK 1.2.5,
 and installs under the LangGraph API base image's constraints. The inspected
 base constraints allow the candidate LangGraph/checkpoint/core ranges, but that
 does not make the old Mirage filesystem integration compatible with 0.7.

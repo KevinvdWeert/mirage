@@ -17,7 +17,7 @@ one execution attempt on that thread. Keep these identities separate:
 | Workspace | Trusted `workspace_path`; native adapters also bind workspace/engagement owner IDs | Launcher/native host or authenticated server |
 | Session | `thread_id` | LangGraph thread metadata and checkpoint |
 | Attempt | `run_id` | LangGraph run metadata |
-| Role/mode | `assistantId` / `decepticon_assistant`; trusted registered role purpose | Server role registry |
+| Role/mode | `assistantId` / `mirage_assistant`; trusted registered role purpose | Server role registry |
 | Workflow | Persisted `workflow_snapshot` or `planning_workflow_snapshot` ID/version/SHA | Server-owned workflow catalog and checkpoint |
 | Scope | Canonical workspace `plan/roe.json` | Operator-provisioned scope; runtime enforcement |
 
@@ -36,12 +36,12 @@ proxy assumptions; exposing them remotely requires authenticated transport.
 
 | Operation | OSS launcher/TUI | MCP / LangGraph boundary |
 | --- | --- | --- |
-| List | `mirage cli engagements`; `/sessions` lists scoped threads | `decepticon_list_engagements`; scoped thread search |
-| Prepare/start | `mirage cli start`; `start --background` prepares services and engagement without opening the TUI | `decepticon_start_engagement` starts an actual run and returns its handle |
+| List | `mirage cli engagements`; `/sessions` lists scoped threads | `mirage_list_engagements`; scoped thread search |
+| Prepare/start | `mirage cli start`; `start --background` prepares services and engagement without opening the TUI | `mirage_start_engagement` starts an actual run and returns its handle |
 | Attach | `mirage cli attach <name> --continue` or `--resume=THREAD_ID` | Read the selected thread and join an active run; explicit resume starts its next turn |
-| Observe | `mirage cli logs --engagement <name>`; TUI transcript | `decepticon_transcript(after_index, limit)`; `decepticon_watch`; resumable SSE |
-| Message | TUI submit / structured question answer | `decepticon_send_message`; existing thread run input/command |
-| Cancel | `mirage cli cancel <name|thread-id>` | `decepticon_cancel_engagement`; cancel the active run on that thread |
+| Observe | `mirage cli logs --engagement <name>`; TUI transcript | `mirage_transcript(after_index, limit)`; `mirage_watch`; resumable SSE |
+| Message | TUI submit / structured question answer | `mirage_send_message`; existing thread run input/command |
+| Cancel | `mirage cli cancel <name|thread-id>` | `mirage_cancel_engagement`; cancel the active run on that thread |
 
 Preparation is not execution. Background launcher startup does not imply an
 agent has started attacking. Attach/observe do not create a duplicate run or
@@ -102,7 +102,7 @@ ownership separately from configuration checks. See
 The OSS launcher binds the selected engagement at `/workspace` in the agent,
 sandbox and CLI containers. The web container retains a parent workspace mount,
 so its CLI child reads local operator files at `/workspace/<slug>` while sending
-`/workspace` to LangGraph for new sessions. `DECEPTICON_RUNTIME_ENGAGEMENT` is a
+`/workspace` to LangGraph for new sessions. `MIRAGE_RUNTIME_ENGAGEMENT` is a
 launcher-owned process binding; it cannot be replaced through run input. The web
 adapter refuses sibling connections, and the runtime rechecks this binding before
 model/tool dispatch, including resumed checkpoints after a service rebind.

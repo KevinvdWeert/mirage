@@ -15,10 +15,10 @@ provider. Model selection never grants tools or changes approved scope.
 
 | Option | Environment / `.env` key | Values |
 | --- | --- | --- |
-| `--model` | `DECEPTICON_MODEL_OVERRIDE` | Existing per-session model ID override |
-| `--fallback-model` | `DECEPTICON_LLM__FALLBACK_MODELS` | Up to 8 unique comma-separated IDs or a JSON array; `auto` restores the configured chain; `none` disables fallbacks |
-| `--effort` | `DECEPTICON_LLM__EFFORT` | `auto`, `low`, `medium`, `high`, `max` |
-| `--autocompact` | `DECEPTICON_LLM__AUTOCOMPACT` | `auto` or a token threshold from 1024 to 10000000 |
+| `--model` | `MIRAGE_MODEL_OVERRIDE` | Existing per-session model ID override |
+| `--fallback-model` | `MIRAGE_LLM__FALLBACK_MODELS` | Up to 8 unique comma-separated IDs or a JSON array; `auto` restores the configured chain; `none` disables fallbacks |
+| `--effort` | `MIRAGE_LLM__EFFORT` | `auto`, `low`, `medium`, `high`, `max` |
+| `--autocompact` | `MIRAGE_LLM__AUTOCOMPACT` | `auto` or a token threshold from 1024 to 10000000 |
 
 Flags take precedence over the invoking process environment, then the installation
 `.env`. These overrides travel with the CLI run input and persist in that thread's

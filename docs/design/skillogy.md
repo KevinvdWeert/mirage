@@ -43,7 +43,7 @@ Skill source files (`SKILL.md`) are unchanged. They continue to be the ground tr
 
 ### 1.1 Current skill system
 
-`SkillsMiddleware` ([packages/decepticon/decepticon/middleware/skills.py](../../packages/decepticon/decepticon/middleware/skills.py)) implements three-stage progressive disclosure:
+`SkillsMiddleware` ([packages/mirage/mirage/middleware/skills.py](../../packages/mirage/mirage/middleware/skills.py)) implements three-stage progressive disclosure:
 
 | Stage | What loads | Token cost | Trigger |
 |---|---|---|---|
@@ -59,7 +59,7 @@ The agent picks a skill by matching the natural-language `description` and `meta
 |---|---|
 | Native LLM tool selection drops to ~49 % at 100 + tools | Opus 4 measurements; RAG-MCP study |
 | Vector RAG over flat tool list degrades to near-random past 100 entries | RAG-MCP |
-| `when_to_use` is a comma-separated keyword string — no ranking, no relations | [packages/decepticon/decepticon/skills/standard/recon/passive-recon/SKILL.md](../../packages/decepticon/decepticon/skills/standard/recon/passive-recon/SKILL.md) frontmatter |
+| `when_to_use` is a comma-separated keyword string — no ranking, no relations | [packages/mirage/mirage/skills/standard/recon/passive-recon/SKILL.md](../../packages/mirage/mirage/skills/standard/recon/passive-recon/SKILL.md) frontmatter |
 | Routing skills (e.g. `exploit/web/SKILL.md`) hand-list 30 + sub-skills; adding a sub-skill requires editing the parent | `skills/standard/exploit/web/SKILL.md` |
 | Catalog injected at every agent boot — ~4 KB even before any tool call | Measured |
 | No machine-readable relation between skills (prereq, composes-with, substitutes, forbidden) | Frontmatter schema |
@@ -252,7 +252,7 @@ Mapping policy:
 - All MITRE IDs in `metadata.mitre_attack` MUST be `T\d{4}(\.\d{3})?` — never `TA0xxx`.
 - `:Skill {kind: 'offensive'}` MUST have `≥ 1` `IMPLEMENTS` edge after build (validator rule).
 - `:Skill {kind: 'reporting' | 'analytic'}` is exempt from MITRE mapping.
-- The framework itself (`:Agent {name: 'decepticon'}`) `OBTAINS` `:Capability {name: 'ai-provider-access', mitre: 'T1588.007'}` — captures the fact that Mirage acquires AI capability as attack infrastructure.
+- The framework itself (`:Agent {name: 'mirage'}`) `OBTAINS` `:Capability {name: 'ai-provider-access', mitre: 'T1588.007'}` — captures the fact that Mirage acquires AI capability as attack infrastructure.
 - Soundwave (`:Agent {name: 'soundwave'}`) `IMPLEMENTS` `:SubTechnique {id: 'T1683.001'}` — captures AI-generated planning artifacts authorizing social engineering.
 
 The STIX importer pins the bundle version explicitly:
@@ -279,7 +279,7 @@ MATCH (cap:Capability {name: 'valid-credential'})
 MERGE (cred)-[:REALIZES]->(cap);
 
 // 3. Framework/agent obtains an AI provider → OBTAINS capability
-MATCH (a:Agent {name: 'decepticon'})
+MATCH (a:Agent {name: 'mirage'})
 MATCH (c:Capability {name: 'ai-provider-access'})
 MERGE (a)-[:OBTAINS]->(c);
 ```
@@ -345,7 +345,7 @@ Backward chaining: returns one or more skill sequences that reach `target_capabi
 
 ## 6. SkillogyMiddleware
 
-Replaces `SkillsMiddleware`. Lives at `packages/decepticon/decepticon/middleware/skillogy.py`.
+Replaces `SkillsMiddleware`. Lives at `packages/mirage/mirage/middleware/skillogy.py`.
 
 ```python
 class SkillogyMiddleware(BaseMiddleware):
@@ -408,12 +408,12 @@ About 300 tokens. The agent doesn't see the 146-skill catalog; it sees the *navi
 
 ## 7. Build Pipeline
 
-A new Python package `graph_builder/` under `packages/decepticon/` (alongside `middleware/`, `agents/`, `skills/`).
+A new Python package `graph_builder/` under `packages/mirage/` (alongside `middleware/`, `agents/`, `skills/`).
 
 ### 7.1 Module layout
 
 ```
-packages/decepticon/decepticon/graph_builder/
+packages/mirage/mirage/graph_builder/
 ├── __init__.py
 ├── build_skill_graph.py       # entry point — orchestrates the 12 stages below
 ├── extract_frontmatter.py     # SKILL.md → :Skill + explicit edges
@@ -673,7 +673,7 @@ Skillogy ships behind a feature flag during transition.
 | 4 | Default flip | If benchmark passes, `skillogy` becomes the default; `SkillsMiddleware` enters deprecation |
 | 5 | Remove | After one release cycle, delete `SkillsMiddleware` |
 
-`SKILL.md` authoring is unchanged across all steps. Plugin authors are unaffected — `decepticon-sdk` continues to read frontmatter the same way; the graph build just sees their files too.
+`SKILL.md` authoring is unchanged across all steps. Plugin authors are unaffected — `mirage-sdk` continues to read frontmatter the same way; the graph build just sees their files too.
 
 ---
 

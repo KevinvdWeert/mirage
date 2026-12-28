@@ -1,25 +1,25 @@
 [project]
-name = "decepticon-workspace"
+name = "mirage-workspace"
 # Workspace umbrella — never published. Per-package versions are stamped
 # from the git tag at Docker build time. This root carries only the
 # shared tooling config (ruff/basedpyright/pytest/coverage) so the dev
 # workflow runs uniformly across the three published packages under
 # ``packages/``.
 version = "0.0.0"
-description = "Decepticon monorepo workspace (core / framework / sdk split)"
+description = "Mirage monorepo workspace (core / framework / sdk split)"
 requires-python = ">=3.13"
 dependencies = [
-    "decepticon",
-    "decepticon-core",
-    "decepticon-sdk",
+    "mirage",
+    "mirage-core",
+    "mirage-sdk",
 ]
 
 [project.optional-dependencies]
 # Passthrough extras so ``uv sync --extra neo4j`` from the workspace
 # root activates the framework's neo4j driver. Without this, the extra
 # is invisible at root because uv treats extras as per-project.
-neo4j = ["decepticon[neo4j]"]
-mcp = ["decepticon[mcp]"]
+neo4j = ["mirage[neo4j]"]
+mcp = ["mirage[mcp]"]
 
 [tool.uv]
 # Virtual root — no wheel built from the workspace umbrella. Real
@@ -31,20 +31,20 @@ package = false
 members = ["packages/*"]
 
 [tool.uv.sources]
-decepticon = { workspace = true }
-decepticon-core = { workspace = true }
-decepticon-sdk = { workspace = true }
+mirage = { workspace = true }
+mirage-core = { workspace = true }
+mirage-sdk = { workspace = true }
 
-# Project-level plugin activation, read by ``decepticon.plugin_loader``
+# Project-level plugin activation, read by ``mirage.plugin_loader``
 # from the CWD's pyproject.toml. Kept at the workspace root so the
 # in-checkout dev workflow (``make dev``, ``langgraph dev``,
 # ``make benchmark``) automatically activates both OSS bundles
 # without forcing every contributor to remember the env var.
 # OSS end-user installs that don't clone this repo fall back to the
 # hardcoded ``["standard"]`` default; downstream Docker images override via
-# ``ENV DECEPTICON_PLUGINS=standard,vendor``.
+# ``ENV MIRAGE_PLUGINS=standard,vendor``.
 
-[tool.decepticon.plugins]
+[tool.mirage.plugins]
 enabled = ["standard", "plugins"]
 
 [dependency-groups]
@@ -86,37 +86,37 @@ extend-exclude = [
 
 [tool.ruff.lint]
 # TID251 = flake8-tidy-imports banned-api. Enables the
-# decepticon-core langchain-free guarantee at lint time
+# mirage-core langchain-free guarantee at lint time
 # (complements the runtime test_no_runtime_deps subprocess check).
 select = ["E", "F", "I", "W", "TID251"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
 # Mark all three workspace packages as first-party so isort groups
-# them together instead of treating ``decepticon_core`` /
-# ``decepticon_sdk`` as third-party.
-known-first-party = ["decepticon", "decepticon_core", "decepticon_sdk"]
+# them together instead of treating ``mirage_core`` /
+# ``mirage_sdk`` as third-party.
+known-first-party = ["mirage", "mirage_core", "mirage_sdk"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-# Spec §11.4: ``decepticon-core`` must never import these. The
+# Spec §11.4: ``mirage-core`` must never import these. The
 # per-file-ignores section below scopes the rule to the core layer
 # only — the framework + SDK packages legitimately use them.
-"langchain".msg = "decepticon-core must stay langchain-free (spec §11.4)"
-"langchain_core".msg = "decepticon-core must stay langchain-free (spec §11.4)"
-"langchain_anthropic".msg = "decepticon-core must stay langchain-free (spec §11.4)"
-"langchain_openai".msg = "decepticon-core must stay langchain-free (spec §11.4)"
-"langgraph".msg = "decepticon-core must stay langchain-free (spec §11.4)"
-"deepagents".msg = "decepticon-core must stay langchain-free (spec §11.4)"
-"httpx".msg = "decepticon-core must stay langchain-free (spec §11.4)"
-"fastapi".msg = "decepticon-core must stay langchain-free (spec §11.4)"
-"uvicorn".msg = "decepticon-core must stay langchain-free (spec §11.4)"
+"langchain".msg = "mirage-core must stay langchain-free (spec §11.4)"
+"langchain_core".msg = "mirage-core must stay langchain-free (spec §11.4)"
+"langchain_anthropic".msg = "mirage-core must stay langchain-free (spec §11.4)"
+"langchain_openai".msg = "mirage-core must stay langchain-free (spec §11.4)"
+"langgraph".msg = "mirage-core must stay langchain-free (spec §11.4)"
+"deepagents".msg = "mirage-core must stay langchain-free (spec §11.4)"
+"httpx".msg = "mirage-core must stay langchain-free (spec §11.4)"
+"fastapi".msg = "mirage-core must stay langchain-free (spec §11.4)"
+"uvicorn".msg = "mirage-core must stay langchain-free (spec §11.4)"
 
 [tool.ruff.lint.per-file-ignores]
-# Scope banned-api to decepticon-core: the framework, SDK, LiteLLM
+# Scope banned-api to mirage-core: the framework, SDK, LiteLLM
 # config handlers, benchmark harness, and clients legitimately depend
 # on langchain / langgraph / deepagents / httpx / fastapi.
-"packages/decepticon/**" = ["TID251"]
-"packages/decepticon-sdk/**" = ["TID251"]
+"packages/mirage/**" = ["TID251"]
+"packages/mirage-sdk/**" = ["TID251"]
 "benchmark/**" = ["TID251"]
 "clients/**" = ["TID251"]
 "scripts/**" = ["TID251"]
@@ -132,14 +132,14 @@ asyncio_mode = "auto"
 # subprocess, so this is the deterministic path.
 pythonpath = [
     ".",
-    "packages/decepticon-core",
-    "packages/decepticon",
-    "packages/decepticon-sdk",
+    "packages/mirage-core",
+    "packages/mirage",
+    "packages/mirage-sdk",
 ]
 testpaths = [
-    "packages/decepticon-core/tests",
-    "packages/decepticon/tests",
-    "packages/decepticon-sdk/tests",
+    "packages/mirage-core/tests",
+    "packages/mirage/tests",
+    "packages/mirage-sdk/tests",
 ]
 markers = [
     "asyncio: mark test as async (pytest-asyncio)",
@@ -155,14 +155,14 @@ addopts = [
 
 [tool.coverage.run]
 source = [
-    "packages/decepticon/decepticon",
-    "packages/decepticon-core/decepticon_core",
-    "packages/decepticon-sdk/decepticon_sdk",
+    "packages/mirage/mirage",
+    "packages/mirage-core/mirage_core",
+    "packages/mirage-sdk/mirage_sdk",
 ]
 branch = true
 omit = [
-    "packages/decepticon/decepticon/__main__.py",
-    "packages/decepticon/decepticon/auth/providers/*",
+    "packages/mirage/mirage/__main__.py",
+    "packages/mirage/mirage/auth/providers/*",
 ]
 
 [tool.coverage.html]
@@ -182,19 +182,19 @@ skip_covered = false
 [tool.basedpyright]
 pythonVersion = "3.13"
 include = [
-    "packages/decepticon-core",
-    "packages/decepticon-core/tests",
-    "packages/decepticon",
-    "packages/decepticon/tests",
-    "packages/decepticon-sdk",
-    "packages/decepticon-sdk/tests",
+    "packages/mirage-core",
+    "packages/mirage-core/tests",
+    "packages/mirage",
+    "packages/mirage/tests",
+    "packages/mirage-sdk",
+    "packages/mirage-sdk/tests",
     "benchmark",
 ]
 exclude = [
     "**/__pycache__",
     "**/node_modules",
     "reference",
-    "packages/decepticon/decepticon/auth/providers",
+    "packages/mirage/mirage/auth/providers",
     "benchmark/xbow-validation-benchmarks",
     "benchmark/MHBench",
     "benchmark/results",
@@ -255,9 +255,9 @@ skips = ["B101", "B404", "B603"]
 [tool.mypy]
 python_version = "3.13"
 files = [
-    "packages/decepticon-core/decepticon_core",
-    "packages/decepticon/decepticon",
-    "packages/decepticon-sdk/decepticon_sdk",
+    "packages/mirage-core/mirage_core",
+    "packages/mirage/mirage",
+    "packages/mirage-sdk/mirage_sdk",
 ]
 exclude = [
     "tests/",
@@ -320,9 +320,9 @@ ignore = [
 
 [tool.vulture]
 paths = [
-    "packages/decepticon-core/decepticon_core",
-    "packages/decepticon/decepticon",
-    "packages/decepticon-sdk/decepticon_sdk",
+    "packages/mirage-core/mirage_core",
+    "packages/mirage/mirage",
+    "packages/mirage-sdk/mirage_sdk",
 ]
 exclude = [
     "tests/",

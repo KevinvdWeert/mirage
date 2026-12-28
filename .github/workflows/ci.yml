@@ -63,9 +63,9 @@ jobs:
               - 'Makefile'
               - '.github/workflows/ci.yml'
             python:
-              - 'packages/decepticon/**'
-              - 'packages/decepticon-core/**'
-              - 'packages/decepticon-sdk/**'
+              - 'packages/mirage/**'
+              - 'packages/mirage-core/**'
+              - 'packages/mirage-sdk/**'
               - 'pyproject.toml'
               - 'uv.lock'
               - 'scripts/export_audit_requirements.py'
@@ -106,9 +106,9 @@ jobs:
           filters: |
             langgraph:
               - 'containers/langgraph.Dockerfile'
-              - 'packages/decepticon/**'
-              - 'packages/decepticon-core/**'
-              - 'packages/decepticon-sdk/**'
+              - 'packages/mirage/**'
+              - 'packages/mirage-core/**'
+              - 'packages/mirage-sdk/**'
               - 'pyproject.toml'
               - 'uv.lock'
               - '.github/workflows/ci.yml'
@@ -119,10 +119,10 @@ jobs:
             sandbox:
               - 'containers/sandbox.Dockerfile'
               # Skills no longer ship in the sandbox image — they live under
-              # packages/decepticon/src/decepticon/skills and are read
+              # packages/mirage/src/mirage/skills and are read
               # in-process by the langgraph service (see
-              # packages/decepticon/src/decepticon/backends/__init__.py).
-              # Skill changes rebuild langgraph (via the packages/decepticon/**
+              # packages/mirage/src/mirage/backends/__init__.py).
+              # Skill changes rebuild langgraph (via the packages/mirage/**
               # filter above), not the sandbox.
               - '.github/workflows/ci.yml'
             cli:
@@ -160,7 +160,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       # The compose files reference a project-local ``.env`` for the
       # runtime stack. CI doesn't ship one (and shouldn't — keys live
-      # in the user's $DECEPTICON_HOME), so the validator runs against
+      # in the user's $MIRAGE_HOME), so the validator runs against
       # an empty .env so it only catches YAML/structure drift.
       - name: Stub empty .env for config-only validation
         run: touch .env
@@ -174,7 +174,7 @@ jobs:
   python:
     # ubuntu-only by design: the Python backend ships and runs inside the
     # langgraph Docker image (python:3.13-slim — Linux), never natively on
-    # a developer's macOS/Windows host. The pip-installable `decepticon`
+    # a developer's macOS/Windows host. The pip-installable `mirage`
     # SDK is a thin client that routes execution to those Linux services
     # over HTTP, so there is no macOS/Windows Python runtime to validate.
     # Testing Python on macOS only bought 10x CI minutes, flakiness, and a
@@ -226,7 +226,7 @@ jobs:
       - name: Skill corpus audit (strict mode)
         run: make audit-skills-strict
       - name: Capability contracts and held-out scorecards
-        run: uv run pytest -q packages/decepticon/tests/unit/capabilities
+        run: uv run pytest -q packages/mirage/tests/unit/capabilities
       # Phase 1a graph builder — assert the checked-in skills.cypher
       # matches what the builder produces from the current SKILL.md +
       # seed YAML + pinned MITRE STIX bundle. Authors who edit a
@@ -240,8 +240,8 @@ jobs:
           ec=$?
           if [ $ec -ne 0 ]; then
             echo "::group::Diff against checked-in dump"
-            uv run python -m decepticon.skillogy.builder --frozen-built-at --out /tmp/built.cypher
-            diff -u packages/decepticon/decepticon/skills/.graph/skills.cypher /tmp/built.cypher | head -200 || true
+            uv run python -m mirage.skillogy.builder --frozen-built-at --out /tmp/built.cypher
+            diff -u packages/mirage/mirage/skills/.graph/skills.cypher /tmp/built.cypher | head -200 || true
             echo "::endgroup::"
             exit $ec
           fi
@@ -415,13 +415,13 @@ jobs:
             macOS-X64)   npm install --no-save @rollup/rollup-darwin-x64 ;;
             Windows-X64) npm install --no-save @rollup/rollup-win32-x64-msvc ;;
           esac
-      # @decepticon/streaming now ships as a built ESM package
+      # @mirage/streaming now ships as a built ESM package
       # (package.json main → dist/index.js). cli's tsc + web's next build
       # resolve the workspace by walking that main, so the dist has to
       # exist before either downstream build runs.
       - name: Build shared streaming workspace
         if: needs.changes.outputs.cli == 'true'
-        run: npm run build --workspace=@decepticon/streaming
+        run: npm run build --workspace=@mirage/streaming
       - if: needs.changes.outputs.cli == 'true'
         run: cd clients/cli && npm run typecheck
       - name: Run CLI tests
@@ -451,7 +451,7 @@ jobs:
         run: npm ci
       - name: Build shared streaming workspace
         if: needs.changes.outputs.web == 'true'
-        run: npm run build --workspace=@decepticon/streaming
+        run: npm run build --workspace=@mirage/streaming
       - name: Generate Prisma client
         if: needs.changes.outputs.web == 'true'
         run: cd clients/web && npx prisma generate
@@ -465,7 +465,7 @@ jobs:
         if: needs.changes.outputs.web == 'true'
         run: cd clients/web && npm run build
         env:
-          NEXT_PUBLIC_DECEPTICON_EDITION: oss
+          NEXT_PUBLIC_MIRAGE_EDITION: oss
 
   # Go launcher: vet + test. Mirrors what release.yml runs before GoReleaser
   # builds the binaries on tag push, so a broken `go test ./...` is caught
@@ -530,7 +530,7 @@ jobs:
           file: containers/${{ matrix.image }}.Dockerfile
           push: false
           load: true
-          tags: decepticon-${{ matrix.image }}:ci
+          tags: mirage-${{ matrix.image }}:ci
           cache-from: type=gha
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }}
       # Informational scan. The hotfix scope (1.0.27) keeps this as a
@@ -543,7 +543,7 @@ jobs:
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
-          image-ref: decepticon-${{ matrix.image }}:ci
+          image-ref: mirage-${{ matrix.image }}:ci
           format: sarif
           output: trivy-${{ matrix.image }}.sarif
           severity: CRITICAL,HIGH
@@ -596,7 +596,7 @@ jobs:
           # Dockerfile path on the target arch.
           load: false
           platforms: linux/arm64
-          tags: decepticon-${{ matrix.image }}:ci-arm64
+          tags: mirage-${{ matrix.image }}:ci-arm64
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }},scope=arm64
 

@@ -23,7 +23,7 @@ func TestLabeledComposeOverrideScopesEveryService(t *testing.T) {
 	}
 	for _, service := range []string{"bhce", "bhce-neo4j"} {
 		labels := document["services"][service]["labels"]
-		if labels["decepticon.engagement"] != "eng-1" || labels["decepticon.run"] != "run-1" || labels["decepticon.workload"] != "ad" {
+		if labels["mirage.engagement"] != "eng-1" || labels["mirage.run"] != "run-1" || labels["mirage.workload"] != "ad" {
 			t.Fatalf("%s labels = %#v", service, labels)
 		}
 	}

@@ -31,7 +31,7 @@ test("tools read as actions on something", () => {
 
 test("the terminal shows only commands that really ran", () => {
   const items = [tool("a", "read_file"), tool("b", "bash", { command: "id" }, { result: "uid=0" }), specialist("s", { steps: [tool("c", "bash", { command: "nmap" })] })];
-  assert.deepEqual(terminalEntries(items).map((entry) => [entry.agent, entry.command, entry.output]), [["decepticon", "id", "uid=0"], ["recon", "nmap", ""]]);
+  assert.deepEqual(terminalEntries(items).map((entry) => [entry.agent, entry.command, entry.output]), [["mirage", "id", "uid=0"], ["recon", "nmap", ""]]);
 });
 
 test("activity follows the last unfinished step", () => {

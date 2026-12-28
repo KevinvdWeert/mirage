@@ -2,9 +2,9 @@
 
 import os
 
-# Set the single-component guard before importing the Decepticon agent.
-os.environ.setdefault("DECEPTICON_SKIP_BOOT", "1")
+# Set the single-component guard before importing the Mirage agent.
+os.environ.setdefault("MIRAGE_SKIP_BOOT", "1")
 
-from benchmark.terminal_bench.agent import DecepticonTerminalBenchAgent  # noqa: E402
+from benchmark.terminal_bench.agent import MirageTerminalBenchAgent  # noqa: E402
 
-__all__ = ["DecepticonTerminalBenchAgent"]
+__all__ = ["MirageTerminalBenchAgent"]

@@ -36,7 +36,7 @@ No decompiled proprietary implementation was used. Public documentation describe
 
 ## Use
 
-On interactive terminals the conversation opens fullscreen. `mirage cli --no-alt-screen` selects native scrollback, and `--no-mouse` disables capture. Installation environment options are `DECEPTICON_TUI=inline|fullscreen` and `DECEPTICON_MOUSE=0|1`; explicit launcher flags take priority. In-session `/tui inline|fullscreen` and `/mouse on|off` change the current presentation without discarding conversation state.
+On interactive terminals the conversation opens fullscreen. `mirage cli --no-alt-screen` selects native scrollback, and `--no-mouse` disables capture. Installation environment options are `MIRAGE_TUI=inline|fullscreen` and `MIRAGE_MOUSE=0|1`; explicit launcher flags take priority. In-session `/tui inline|fullscreen` and `/mouse on|off` change the current presentation without discarding conversation state.
 
 `/resume` opens saved sessions for the current engagement. Search and click/Enter to restore, then send a message to continue. `/sessions all` and `/sessions legacy` retain their explicit broader views; workspace validation still applies. For a paused current conversation, send a follow-up. `/answer` reopens its pending question. Changing terminal mode is independent of Red/Plan/Blue mode.
 

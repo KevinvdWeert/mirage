@@ -35,7 +35,7 @@ it("uses the guarded mode transition when /plan is selected", async () => {
 
 it("retains web terminal restrictions when /plan is selected", async () => {
   // Given a web terminal whose mode controls live outside the CLI
-  vi.stubEnv("DECEPTICON_WEB_TERMINAL", "true");
+  vi.stubEnv("MIRAGE_WEB_TERMINAL", "true");
   const ctx = context();
   // When the shortcut is executed
   await findCommand("plan")?.execute("", ctx);
@@ -57,7 +57,7 @@ it.each(["new", "plan"])("rejects unsupported arguments instead of dropping the 
 
 it("shows both workspace and process paths when the CLI is containerized", async () => {
   // Given a target workspace different from the CLI process directory
-  vi.stubEnv("DECEPTICON_WORKSPACE_PATH", "/workspace/example");
+  vi.stubEnv("MIRAGE_WORKSPACE_PATH", "/workspace/example");
   const ctx = context();
   // When the operator checks the directory
   await findCommand("pwd")?.execute("", ctx);

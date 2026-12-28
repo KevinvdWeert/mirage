@@ -12,7 +12,7 @@ Three trust planes:
 1. **Operator plane.** The human running Mirage, their workstation,
    their Claude/OpenAI/Codex OAuth tokens, the `.env` file with API
    keys.
-2. **Management plane.** Everything on `decepticon-net`: LangGraph,
+2. **Management plane.** Everything on `mirage-net`: LangGraph,
    LiteLLM, PostgreSQL, Neo4j, the Next.js web dashboard.
 3. **Operational plane.** Everything on `sandbox-net`: the Kali
    sandbox, Sliver C2 server (when active), target infrastructure.
@@ -27,7 +27,7 @@ Bridges between planes are the highest-impact compromise paths.
                           │ keys, OAuth, RoE authoring
                           ▼
             ┌────────────────────────────┐
-            │   decepticon-net (mgmt)    │
+            │   mirage-net (mgmt)    │
             │                            │
             │  langgraph ──► litellm ──► [Anthropic/OpenAI/...]
             │      │           ▲
@@ -58,7 +58,7 @@ The following bridges are relevant to the threat model (not a proof of current i
 |--------|---------|----------------|
 | **Neo4j dual-homing** | Cypher / APOC procedures | sandbox → mgmt plane RCE if APOC procedures are unrestricted |
 | **LiteLLM** | OAuth files + provider API keys | full LLM-provider compromise; engagement spend; cross-customer cred theft |
-| **Plugin entry-points** | Arbitrary Python on `import decepticon` | `pip install` of one malicious bundle → agent-startup RCE |
+| **Plugin entry-points** | Arbitrary Python on `import mirage` | `pip install` of one malicious bundle → agent-startup RCE |
 | **Web dashboard** | OPPLAN edits, operator overrides, engagement state | full agent control if web is exposed without auth (PR #338) |
 
 LangGraph also joins `sandbox-net` to reach the HTTP daemon. The diagram above
@@ -79,7 +79,7 @@ Per-asset analysis.
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
 | **Spoofing** | Shared single-user Cypher creds across sandbox + mgmt | Per-engagement Cypher user (planned, see "Future hardening" below) | Open |
-| **Tampering** | Cypher injection via interpolated label | `_apoc_safety.ensure_safe` + parameter-bound queries | Done ([apoc-safety](../../packages/decepticon/decepticon/tools/research/_apoc_safety.py)) |
+| **Tampering** | Cypher injection via interpolated label | `_apoc_safety.ensure_safe` + parameter-bound queries | Done ([apoc-safety](../../packages/mirage/mirage/tools/research/_apoc_safety.py)) |
 | **Repudiation** | No audit of Cypher writes per engagement | RoE audit ledger covers tool calls; KG-internal writes not yet logged | Partial |
 | **Information disclosure** | `apoc.cypher.runFile('file:///proc/self/environ')` reads mgmt env | APOC allowlist + file-I/O procedures disabled | Done ([hardening](./neo4j-hardening.md)) |
 | **Information disclosure** | Web `engagements/[id]/graph` route returned full graph | Per-engagement label scoping + Prisma ownership check | Done |
@@ -90,11 +90,11 @@ Per-asset analysis.
 
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
-| **Spoofing** | Default master key `sk-decepticon-master` documented | `.env.example` warns; web health route refuses to fall back | Partial — operator must rotate |
+| **Spoofing** | Default master key `sk-mirage-master` documented | `.env.example` warns; web health route refuses to fall back | Partial — operator must rotate |
 | **Tampering** | LiteLLM admin UI mutates routing | Master key never exposed to sandbox network | Done |
-| **Information disclosure** | OAuth credential files bind-mounted (Claude/Codex) | Bind RO; LiteLLM container itself is on `decepticon-net` only | Done |
+| **Information disclosure** | OAuth credential files bind-mounted (Claude/Codex) | Bind RO; LiteLLM container itself is on `mirage-net` only | Done |
 | **Information disclosure** | Health endpoint hardcoded master key as fallback | Removed; health refuses without explicit `LITELLM_API_KEY` | Done |
-| **Denial of service** | Per-engagement model-tier spend not capped | `BudgetEnforcementMiddleware` (in `_BASE_SLOTS`) hard-pauses at the per-engagement / per-agent USD cap | Done — opt-in via `DECEPTICON_BUDGET__*` ([security-controls](./security-controls.md)) |
+| **Denial of service** | Per-engagement model-tier spend not capped | `BudgetEnforcementMiddleware` (in `_BASE_SLOTS`) hard-pauses at the per-engagement / per-agent USD cap | Done — opt-in via `MIRAGE_BUDGET__*` ([security-controls](./security-controls.md)) |
 | **Elevation of privilege** | Compromised LiteLLM → upstream provider impersonation | Provider keys held server-side; client can't extract | Done (LiteLLM design) |
 
 ### Asset: Sandbox container
@@ -103,7 +103,7 @@ Per-asset analysis.
 |--------|--------|-----------|--------|
 | **Spoofing** | Sandbox HTTP daemon has no auth by default | `SANDBOX_TOKEN` env enables Bearer auth; loopback-only deploys are fine without | Partial |
 | **Tampering** | Agent's command rewritten by hostile banner | UntrustedOutputMiddleware + injection detector | Done ([prompt-injection-defense](./prompt-injection-defense.md)) |
-| **Tampering** | Out-of-scope target reached | RoEEnforcementMiddleware refuses + chained audit log | Done ([RoE schema + middleware](../../packages/decepticon-core/decepticon_core/types/roe.py)) |
+| **Tampering** | Out-of-scope target reached | RoEEnforcementMiddleware refuses + chained audit log | Done ([RoE schema + middleware](../../packages/mirage-core/mirage_core/types/roe.py)) |
 | **Repudiation** | Operator denies engagement actions | HMAC-chained audit ledger (`<workspace>/audit/roe-decisions.jsonl`) | Done |
 | **Information disclosure** | One Kali container shared across engagements | Per-engagement sandbox containers (planned, see Tier 3) | Open |
 | **Denial of service** | Tool processes can exhaust resources within their limits | Compose enforces `mem_limit: 4g` and `pids_limit: 4096` for the sandbox | Bounded, not eliminated |
@@ -113,12 +113,12 @@ Per-asset analysis.
 
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
-| **Spoofing** | Plugin entry-point hijack | `DECEPTICON_PLUGINS` env explicit allowlist; signed bundles (planned) | Partial |
+| **Spoofing** | Plugin entry-point hijack | `MIRAGE_PLUGINS` env explicit allowlist; signed bundles (planned) | Partial |
 | **Tampering** | Prompt-injection in subagent output reaches orchestrator | UntrustedOutputMiddleware wraps every `task()` result | Done |
 | **Repudiation** | OPPLAN object reordered post-hoc | OPPLAN edits via tool calls land in the RoE audit ledger as decision records | Done |
 | **Information disclosure** | OPPLAN dumped to a tool that reads `/workspace` content | EngagementFilesystemBackend scopes paths to engagement workspace | Done |
 | **Denial of service** | Infinite recursion via `task()` -> orchestrator -> `task()` | Per-agent `recursion_limit` defaults (200-1000 depending on role) | Done |
-| **Elevation of privilege** | Compromised orchestrator dispatches arbitrary subagents | SubAgent allowlist via `decepticon.subagents` entry-point group | Partial — relies on operator trust of installed plugins |
+| **Elevation of privilege** | Compromised orchestrator dispatches arbitrary subagents | SubAgent allowlist via `mirage.subagents` entry-point group | Partial — relies on operator trust of installed plugins |
 
 ### Asset: Web dashboard (Next.js)
 
@@ -127,8 +127,8 @@ Per-asset analysis.
 | **Spoofing** | No auth on non-localhost deploys | PR #338 (open) adds password / bind-restriction | Open |
 | **Tampering** | OPPLAN edits via API | API requires `requireAuth()` (currently no-op in OSS) | Partial |
 | **Information disclosure** | `engagements/[id]/graph` route ignored `[id]`, returned full graph | Prisma ownership + per-engagement scoped Cypher | Done |
-| **Information disclosure** | `engagements/[id]/graph` fell back to public Neo4j password | Refuses to query with `decepticon-graph` | Done |
-| **Information disclosure** | Health route hardcoded `LITELLM_API_KEY = "sk-decepticon-master"` | Removed; refuses without explicit env | Done |
+| **Information disclosure** | `engagements/[id]/graph` fell back to public Neo4j password | Refuses to query with `mirage-graph` | Done |
+| **Information disclosure** | Health route hardcoded `LITELLM_API_KEY = "sk-mirage-master"` | Removed; refuses without explicit env | Done |
 | **Denial of service** | `MATCH (n)` cypher dump on every dashboard render | Per-engagement filtering bounds the query | Done |
 | **Elevation of privilege** | Operator override without audit | Audit trail logs OPERATOR_OVERRIDE event class | Partial |
 
@@ -136,10 +136,10 @@ Per-asset analysis.
 
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
-| **Spoofing** | `pip install decepticon-plugin-evil` typosquat | Operator-explicit `DECEPTICON_PLUGINS` allowlist; no auto-enable | Done |
-| **Tampering** | PluginBundle replaces ENGAGEMENT_CONTEXT or RoE middleware | `SAFETY_CRITICAL_SLOTS` gate requires `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` | Done |
+| **Spoofing** | `pip install mirage-plugin-evil` typosquat | Operator-explicit `MIRAGE_PLUGINS` allowlist; no auto-enable | Done |
+| **Tampering** | PluginBundle replaces ENGAGEMENT_CONTEXT or RoE middleware | `SAFETY_CRITICAL_SLOTS` gate requires `MIRAGE_ALLOW_SAFETY_OVERRIDES=1` | Done |
 | **Repudiation** | Plugin issues tool calls without audit | All tool calls flow through middleware stack; ledger captures them | Done |
-| **Information disclosure** | Plugin reads `~/.config/decepticon/` | Plugin code runs in agent process; no FS sandboxing | Open |
+| **Information disclosure** | Plugin reads `~/.config/mirage/` | Plugin code runs in agent process; no FS sandboxing | Open |
 | **Denial of service** | Plugin import hangs | Entry-point loading timeout (planned) | Open |
 | **Elevation of privilege** | Plugin escalates to bypass middleware | SAFETY_CRITICAL gate; threat-model doc this file documents | Partial |
 
@@ -153,17 +153,17 @@ The chains that matter, ranked by realistic damage:
 
 3. **Operator workstation → LiteLLM OAuth file read.** Operator's `~/.claude/.credentials.json` is bind-mounted RO into LiteLLM. Compromised host with read on that file gets the OAuth token. **Mitigation**: the file is RO mounted into LiteLLM and LangGraph, not into the sandbox; standard OS file perms (600) apply to operator host. **Status**: partial — relies on operator host hygiene.
 
-4. **Plugin entry-point poisoning.** Operator runs `pip install decepticon-plugin-foo` from a typosquat. Bundle's `__init__.py` exfiltrates `.env` at agent startup. **Not closed by bundle activation filtering**: installed Python entry-point code can execute during loading, and unlabelled contributions can be always-load. Treat plugin installation as trusted code; signed-bundle verification remains separate.
+4. **Plugin entry-point poisoning.** Operator runs `pip install mirage-plugin-foo` from a typosquat. Bundle's `__init__.py` exfiltrates `.env` at agent startup. **Not closed by bundle activation filtering**: installed Python entry-point code can execute during loading, and unlabelled contributions can be always-load. Treat plugin installation as trusted code; signed-bundle verification remains separate.
 
-5. **Prompt-injection-driven RCE via docker socket.** The old `DockerSandbox` transport mounted `/var/run/docker.sock` into the LangGraph container; any agent-controlled command could escape to the host. The LangGraph socket mount was removed by the HTTP-only sandbox transport rewrite (predates this PR; see [`backends/factory.py`](../../packages/decepticon/decepticon/backends/factory.py)).
+5. **Prompt-injection-driven RCE via docker socket.** The old `DockerSandbox` transport mounted `/var/run/docker.sock` into the LangGraph container; any agent-controlled command could escape to the host. The LangGraph socket mount was removed by the HTTP-only sandbox transport rewrite (predates this PR; see [`backends/factory.py`](../../packages/mirage/mirage/backends/factory.py)).
 
 ## Future hardening
 
 Tracked in this PR's roadmap, in order of priority:
 
-1. **Per-engagement Cypher user** (`decepticon-sandbox-<engagement>`, rotating Bolt token). Caps the impact of a single sandbox compromise to that engagement's portion of the graph.
+1. **Per-engagement Cypher user** (`mirage-sandbox-<engagement>`, rotating Bolt token). Caps the impact of a single sandbox compromise to that engagement's portion of the graph.
 2. **Per-engagement sandbox container** (Docker SDK based lifecycle, one container per engagement open). Eliminates the "Engagement A's `.scratch/` is visible to Engagement B" leak. Tier 3 of this PR ships the design + compose hardening; full lifecycle ships in a follow-up.
-3. ~~**Per-engagement budget cap**~~ — **shipped.** `BudgetEnforcementMiddleware` (in `_BASE_SLOTS`) soft-warns at a configurable fraction of the cap and hard-pauses the run at 100%, scoped per-engagement and per-agent. Enable via `DECEPTICON_BUDGET__ENGAGEMENT_USD` / `DECEPTICON_BUDGET__PER_AGENT_USD`; see [security-controls](./security-controls.md). Automatic model-tier downgrade at threshold is not implemented.
+3. ~~**Per-engagement budget cap**~~ — **shipped.** `BudgetEnforcementMiddleware` (in `_BASE_SLOTS`) soft-warns at a configurable fraction of the cap and hard-pauses the run at 100%, scoped per-engagement and per-agent. Enable via `MIRAGE_BUDGET__ENGAGEMENT_USD` / `MIRAGE_BUDGET__PER_AGENT_USD`; see [security-controls](./security-controls.md). Automatic model-tier downgrade at threshold is not implemented.
 4. **Plugin bundle signature** (PluginBundle ships an Ed25519 signature; operator pins trust set; `pip install` of an unpinned bundle is rejected at boot).
 5. **Firecracker microVM sandbox** (one ~125ms-boot microVM per objective). Kernel boundary instead of namespace boundary. Multi-tenant deployments only; OSS keeps Docker.
 6. **Sigstore-style transparent log** for the RoE audit ledger. Today the ledger lives next to the engagement workspace; the HMAC key is operator-held. For paid engagements, ship the chain hash to a third-party transparency log (Rekor) so even the operator can't rewrite history.

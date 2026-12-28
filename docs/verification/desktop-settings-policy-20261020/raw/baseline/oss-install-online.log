@@ -1,6 +1,6 @@
-   Building decepticon @ file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon
-   Building decepticon-core @ file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon-core
-   Building decepticon-sdk @ file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon-sdk
+   Building mirage @ file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage
+   Building mirage-core @ file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage-core
+   Building mirage-sdk @ file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage-sdk
 Downloading aiohttp (1.7MiB)
 Downloading litellm (26.8MiB)
 Downloading nodejs-wheel-binaries (57.4MiB)
@@ -9,10 +9,10 @@ Downloading botocore (15.3MiB)
 Downloading harbor (1.6MiB)
 Downloading basedpyright (11.8MiB)
 Downloading ruff (10.9MiB)
-      Built decepticon-core @ file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon-core
-      Built decepticon-sdk @ file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon-sdk
+      Built mirage-core @ file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage-core
+      Built mirage-sdk @ file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage-sdk
  Downloading openai
-      Built decepticon @ file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon
+      Built mirage @ file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage
  Downloading harbor
  Downloading aiohttp
  Downloading ruff
@@ -44,9 +44,9 @@ Installed 161 packages in 402ms
  + coverage==7.14.0
  + croniter==6.2.2
  + cryptography==50.0.0
- + decepticon==0.0.0 (from file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon)
- + decepticon-core==0.0.0 (from file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon-core)
- + decepticon-sdk==0.0.0 (from file:///home/catow/GIT/decepticon-oss-desktop-settings-policy-20261020/packages/decepticon-sdk)
+ + mirage==0.0.0 (from file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage)
+ + mirage-core==0.0.0 (from file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage-core)
+ + mirage-sdk==0.0.0 (from file:///home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage-sdk)
  + deepagents==0.6.8
  + defusedxml==0.7.1
  + deprecation==2.1.0

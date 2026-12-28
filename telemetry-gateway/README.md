@@ -10,8 +10,8 @@ cannot, and to hold the backend secret so the OSS client never has to.
 > **PoC status.** Working, tested gateway (schema + Tier-C scanner + PostHog
 > forward + rate-limit) **plus** a Python client that emits to it: consent
 > resolution, sanitizer, batch exporter, and a sink wired into
-> `EventLogMiddleware` (`packages/decepticon/decepticon/telemetry/`), the
-> `decepticon-cli telemetry` subcommand, and `TELEMETRY.md`. Remaining: MITRE
+> `EventLogMiddleware` (`packages/mirage/mirage/telemetry/`), the
+> `mirage-cli telemetry` subcommand, and `TELEMETRY.md`. Remaining: MITRE
 > tagging at the agent layer (the heatmap source) and production hardening.
 
 ## Why a gateway (and not client → a third-party analytics backend directly)

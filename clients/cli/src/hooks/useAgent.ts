@@ -24,7 +24,7 @@ import {
   STREAM_OPTIONS,
   extractText,
   stripResultTags,
-} from "@decepticon/streaming";
+} from "@mirage/streaming";
 import { getModelOverride } from "../commands/modelOverride.js";
 import { getAssistantOverride, setAssistantOverride } from "../commands/assistantOverride.js";
 import { restoredQuestion } from "../utils/sessionQuestion.js";
@@ -53,25 +53,25 @@ function buildConfigurable(purpose: RolePurpose, workspacePath: string): Record<
   readRunControls();
   const configurable: Record<string, unknown> = {};
   if (purpose === "planning") {
-    if (process.env.DECEPTICON_PLANNING_WORKFLOW_VERSION && !process.env.DECEPTICON_PLANNING_WORKFLOW_ID) throw new Error("DECEPTICON_PLANNING_WORKFLOW_VERSION requires DECEPTICON_PLANNING_WORKFLOW_ID.");
-    if (process.env.DECEPTICON_PLANNING_WORKFLOW_ID) configurable.planning_workflow_id = workflowSetting("DECEPTICON_PLANNING_WORKFLOW_ID");
-    if (process.env.DECEPTICON_PLANNING_WORKFLOW_VERSION) configurable.planning_workflow_version = workflowSetting("DECEPTICON_PLANNING_WORKFLOW_VERSION", true);
+    if (process.env.MIRAGE_PLANNING_WORKFLOW_VERSION && !process.env.MIRAGE_PLANNING_WORKFLOW_ID) throw new Error("MIRAGE_PLANNING_WORKFLOW_VERSION requires MIRAGE_PLANNING_WORKFLOW_ID.");
+    if (process.env.MIRAGE_PLANNING_WORKFLOW_ID) configurable.planning_workflow_id = workflowSetting("MIRAGE_PLANNING_WORKFLOW_ID");
+    if (process.env.MIRAGE_PLANNING_WORKFLOW_VERSION) configurable.planning_workflow_version = workflowSetting("MIRAGE_PLANNING_WORKFLOW_VERSION", true);
   } else if (purpose === "execution") {
-    if (process.env.DECEPTICON_WORKFLOW_VERSION && !process.env.DECEPTICON_WORKFLOW_ID) throw new Error("DECEPTICON_WORKFLOW_VERSION requires DECEPTICON_WORKFLOW_ID.");
-    if (process.env.DECEPTICON_WORKFLOW_ID) configurable.workflow_id = workflowSetting("DECEPTICON_WORKFLOW_ID");
-    if (process.env.DECEPTICON_WORKFLOW_VERSION) configurable.workflow_version = workflowSetting("DECEPTICON_WORKFLOW_VERSION", true);
+    if (process.env.MIRAGE_WORKFLOW_VERSION && !process.env.MIRAGE_WORKFLOW_ID) throw new Error("MIRAGE_WORKFLOW_VERSION requires MIRAGE_WORKFLOW_ID.");
+    if (process.env.MIRAGE_WORKFLOW_ID) configurable.workflow_id = workflowSetting("MIRAGE_WORKFLOW_ID");
+    if (process.env.MIRAGE_WORKFLOW_VERSION) configurable.workflow_version = workflowSetting("MIRAGE_WORKFLOW_VERSION", true);
   }
-  const slug = process.env.DECEPTICON_ENGAGEMENT;
+  const slug = process.env.MIRAGE_ENGAGEMENT;
   if (slug) {
     configurable.engagement_name = slug;
     configurable.workspace_path = workspacePath;
   }
-  const targetValue = process.env.DECEPTICON_TARGET;
+  const targetValue = process.env.MIRAGE_TARGET;
   if (targetValue) {
     configurable.target_value = targetValue;
-    configurable.target_type = process.env.DECEPTICON_TARGET_TYPE ?? "";
+    configurable.target_type = process.env.MIRAGE_TARGET_TYPE ?? "";
     configurable.authorization_confirmed =
-      process.env.DECEPTICON_AUTHORIZATION_CONFIRMED === "true";
+      process.env.MIRAGE_AUTHORIZATION_CONFIRMED === "true";
   }
   return Object.keys(configurable).length > 0 ? configurable : undefined;
 }
@@ -149,9 +149,9 @@ interface UseAgentReturn {
   budgetUsage: { spent: number; cap: number; pct: number } | null;
   runtimeStatus: RuntimeStatus | null;
   streamStats: StreamStats | null;
-  /** Currently active agent name (e.g. "decepticon", "recon"). */
+  /** Currently active agent name (e.g. "mirage", "recon"). */
   activeAgent: string | null;
-  /** Persistent assistant id ("soundwave" | "decepticon") — shown when no subagent is streaming. */
+  /** Persistent assistant id ("soundwave" | "mirage") — shown when no subagent is streaming. */
   assistantId: string;
   /** Queued message to auto-submit on completion. */
   queuedMessage: string | null;
@@ -173,7 +173,7 @@ interface UseAgentReturn {
 }
 
 const INITIAL_ASSISTANT_ID =
-  process.env.DECEPTICON_ASSISTANT_ID || "decepticon";
+  process.env.MIRAGE_ASSISTANT_ID || "mirage";
 let _nextEventId = 0;
 
 
@@ -187,12 +187,12 @@ async function assertAssistantReady(assistant: string, apiUrl: string): Promise<
 }
 
 export function useAgent({
-  apiUrl = process.env.DECEPTICON_API_URL || "http://localhost:2024",
-  resumeThread = process.env.DECEPTICON_RESUME_LATEST === "true",
+  apiUrl = process.env.MIRAGE_API_URL || "http://localhost:2024",
+  resumeThread = process.env.MIRAGE_RESUME_LATEST === "true",
 }: UseAgentOptions = {}): UseAgentReturn {
   const clientRef = useRef(new Client({ apiUrl }));
   // Thread ID priority: env var (from web terminal) > --resume flag > new thread
-  const envThreadId = process.env.DECEPTICON_THREAD_ID || null;
+  const envThreadId = process.env.MIRAGE_THREAD_ID || null;
   const threadIdRef = useRef<string | null>(envThreadId ?? null);
   const resumeInitialized = useRef(false);
   const eventsRef = useRef<AgentEvent[]>([]);
@@ -268,7 +268,7 @@ export function useAgent({
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
         lastCountRef.current = messages.length;
         eventsRef.current = messages.flatMap((message): AgentEvent[] => {
-          if (message.additional_kwargs?.decepticon_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
+          if (message.additional_kwargs?.mirage_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
           const content = stripResultTags(extractText(message.content));
           return content ? [{ id: `evt-${++_nextEventId}`, timestamp: Date.now(), type: message.type === "human" ? "user" : "ai_message", content }] : [];
         });
@@ -962,7 +962,7 @@ export function useAgent({
         previousCount = messages.length;
         previousQuestion = restoredQuestion(state);
         previousEvents = messages.flatMap((message): AgentEvent[] => {
-          if (message.additional_kwargs?.decepticon_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
+          if (message.additional_kwargs?.mirage_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
           const content = stripResultTags(extractText(message.content));
           return content ? [{ id: `evt-${++_nextEventId}`, timestamp: Date.now(), type: message.type === "human" ? "user" : "ai_message", content }] : [];
         });

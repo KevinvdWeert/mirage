@@ -1,7 +1,7 @@
 {
   "name": "mirage-desktop",
   "productName": "Mirage",
-  "desktopName": "mirage.desktop",
+  "desktopName": "io.github.kevinvdweert.mirage.desktop",
   "version": "0.1.0",
   "private": true,
   "description": "Mirage as a desktop application for Linux",

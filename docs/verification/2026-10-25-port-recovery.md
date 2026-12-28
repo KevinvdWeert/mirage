@@ -30,7 +30,7 @@ credential preservation, hardcoded overrides, unrelated errors, and range
 exhaustion without wrapping beyond 65535. The live fixture is opt-in:
 
 ```
-DECEPTICON_LIVE_PORT_TEST=1 go test ./internal/compose -run TestLiveDockerPortRecovery -count=1 -v
+MIRAGE_LIVE_PORT_TEST=1 go test ./internal/compose -run TestLiveDockerPortRecovery -count=1 -v
 ```
 
-It requires Docker and `ghcr.io/bittersecurity/decepticon-langgraph:1.6.0` locally.
+It requires Docker and `ghcr.io/kevinvdweert/mirage-langgraph:1.6.0` locally.

@@ -38,7 +38,7 @@ must pass the same gates; a preview is not permission to skip verification.
 Source version fields in workspace `pyproject.toml` files and CLI/web
 `package.json` files remain the `0.0.0` sentinel. The git tag supplies build-time
 versions; do not make unrelated version-bump commits. The three PyPI packages
-(`decepticon-core`, `decepticon`, `decepticon-sdk`) ship in lockstep with the OSS
+(`mirage-core`, `mirage`, `mirage-sdk`) ship in lockstep with the OSS
 launcher and versioned images; sibling dependency pins are stamped by CI.
 
 Select an exact merged `main` SHA and record it. A tag is immutable: never delete,
@@ -66,7 +66,7 @@ authorization to publish; follow the user's or maintainer's actual release scope
    disabled rule. Do not waive a failing required check to publish.
 3. **Actual local product.** Test launcher → engagement → service startup →
    interactive CLI on a separate installation. When releasing from WSL, run it
-   directly in WSL. Use separate `DECEPTICON_HOME`, Compose project/stack names,
+   directly in WSL. Use separate `MIRAGE_HOME`, Compose project/stack names,
    ports and synthetic database credentials. Never delete/reset a user's volumes
    or modify their installation to obtain a passing result. Use `make quality`
    and `make smoke`/`make dogfood` only against disposable resources.
@@ -184,7 +184,7 @@ warning fallback. `image-digests.txt` records manifest digests for immutable ima
 pins, covering the published platforms:
 
 ```yaml
-image: ghcr.io/bittersecurity/decepticon-litellm@sha256:<digest>
+image: ghcr.io/kevinvdweert/mirage-litellm@sha256:<digest>
 ```
 
 ## Submodules

@@ -21,7 +21,7 @@ install -Dm644 "$APP_DIR/src/icon.png" "$icon"
 # launcher were found.
 app_path="$(dirname "$(command -v node)"):$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
 install -d "$DATA_HOME/applications"
-cat > "$DATA_HOME/applications/mirage.desktop" <<ENTRY
+cat > "$DATA_HOME/applications/io.github.kevinvdweert.mirage.desktop" <<ENTRY
 [Desktop Entry]
 Type=Application
 Name=Mirage
@@ -30,7 +30,7 @@ Exec=env "PATH=$app_path" "$APP_DIR/node_modules/electron/dist/electron" "$APP_D
 Icon=$icon
 Terminal=false
 Categories=Development;Security;
-StartupWMClass=mirage
+StartupWMClass=io.github.kevinvdweert.mirage
 ENTRY
 if command -v update-desktop-database >/dev/null; then update-desktop-database -q "$DATA_HOME/applications"; fi
 echo "Installed Mirage. Open it from the application menu or with: mirage"

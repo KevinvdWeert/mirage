@@ -14,12 +14,12 @@ It does not implement a second shell tool or bypass Harbor's task container.
 Use the Make target from the repository root; it preserves that root on
 `PYTHONPATH` when Harbor changes into each trial directory.
 The canonical Harbor entry is
-`benchmark.terminal_bench:DecepticonTerminalBenchAgent`. Its package initializer
+`benchmark.terminal_bench:MirageTerminalBenchAgent`. Its package initializer
 sets Mirage's single-component import guard before importing the agent,
 preventing the unrelated 16-agent graph from entering the run. The obsolete
 root-level compatibility module has been removed. Update saved Harbor job
-configs from `decepticon_tbench_agent:DecepticonTerminalBenchAgent` to
-`benchmark.terminal_bench:DecepticonTerminalBenchAgent`.
+configs from `mirage_tbench_agent:MirageTerminalBenchAgent` to
+`benchmark.terminal_bench:MirageTerminalBenchAgent`.
 
 ## Prerequisites
 
@@ -68,11 +68,11 @@ Every successful agent run includes:
 ```text
 agent/
   trajectory.json             # ATIF-v1.7, consumed by leaderboard submission
-  decepticon-runtime.jsonl    # Mirage model/tool record
+  mirage-runtime.jsonl    # Mirage model/tool record
 ```
 
 `trajectory.json` identifies the tool surface as
-`decepticon.tools.bash.BASH_TOOLS` and preserves model messages, bash tool calls,
+`mirage.tools.bash.BASH_TOOLS` and preserves model messages, bash tool calls,
 their observations, reasoning effort, and aggregate input/cache/output tokens.
 Harbor's trial `result.json` also records environment setup, agent setup, agent
 execution, verifier start/end timestamps, and the verifier reward. Inspect all

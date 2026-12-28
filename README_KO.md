@@ -48,10 +48,9 @@ Mirage는 Bitter Security의 [Decepticon](https://github.com/BitterSecurity/Dece
 **사전 요구사항**: [Docker](https://docs.docker.com/get-docker/) , Docker Compose v2, Node.js 22 이상.
 
 ```bash
-curl -fsSL https://decepticon.red/install | VERSION=2.2.2 bash   # 에이전트 백엔드
 git clone https://github.com/KevinvdWeert/mirage.git
 cd mirage
-make install-desktop                              # 앱, 메뉴 항목, mirage 명령
+make install                # 백엔드, 앱, 메뉴 항목, mirage 명령
 mirage cli onboard   # 대화형 설정 위자드 (프로바이더, API 키, 모델 프로필)
 mirage               # 앱 열기
 mirage cli           # 터미널 클라이언트
@@ -64,11 +63,11 @@ mirage cli           # 터미널 클라이언트
 에이전트 위에 무언가를 만드시나요 — 제품, 연구 통합, 커스텀 오케스트레이터? SDK 를 PyPI 에서 설치하세요:
 
 ```bash
-pip install decepticon              # 코어 SDK
-pip install "decepticon[neo4j]"     # + 지식그래프 공격체인 도구
+pip install mirage              # 코어 SDK
+pip install "mirage[neo4j]"     # + 지식그래프 공격체인 도구
 ```
 
-`decepticon` 은 **클라이언트 SDK** 입니다 — 에이전트 팩토리·미들웨어·도구·스킬을 담고 있고, LLM 호출과 샌드박스 실행은 런타임 서비스로 HTTP 라우팅합니다 (`DECEPTICON_LLM__PROXY_URL`, `SANDBOX_URL`). 에이전트를 실제로 돌리려면 그 서비스들이 필요합니다 — 위 Docker 스택을 쓰거나 URL 을 직접 가리키세요. 팩토리 오버라이드 surface, 선언적 `PluginBundle` 플러그인, 안전 게이트는 **[라이브러리로서의 Mirage](docs/library-usage.md)** 참고.
+`mirage` 은 **클라이언트 SDK** 입니다 — 에이전트 팩토리·미들웨어·도구·스킬을 담고 있고, LLM 호출과 샌드박스 실행은 런타임 서비스로 HTTP 라우팅합니다 (`MIRAGE_LLM__PROXY_URL`, `SANDBOX_URL`). 에이전트를 실제로 돌리려면 그 서비스들이 필요합니다 — 위 Docker 스택을 쓰거나 URL 을 직접 가리키세요. 팩토리 오버라이드 surface, 선언적 `PluginBundle` 플러그인, 안전 게이트는 **[라이브러리로서의 Mirage](docs/library-usage.md)** 참고.
 
 ---
 
@@ -106,7 +105,7 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 
 **진짜 인터랙티브 셸.** 실제 공격 도구들은 인터랙티브합니다 (`msfconsole`, `sliver-client`, `evil-winrm`). Mirage는 영구 tmux 세션에서 명령을 실행하고 인터랙티브 프롬프트를 자동 감지합니다 — 도구가 프롬프트를 띄우면 우회책 없이 후속 명령을 보냅니다.
 
-**하드닝된 샌드박스 격리.** 모든 명령은 운영 네트워크(`sandbox-net`)의 Kali Linux 샌드박스에서 실행되며, 관리망(`decepticon-net`)과 분리되어 있습니다. LangGraph는 샌드박스 HTTP API로 도구 실행을 제어합니다. → **[아키텍처](docs/architecture.md)**
+**하드닝된 샌드박스 격리.** 모든 명령은 운영 네트워크(`sandbox-net`)의 Kali Linux 샌드박스에서 실행되며, 관리망(`mirage-net`)과 분리되어 있습니다. LangGraph는 샌드박스 HTTP API로 도구 실행을 제어합니다. → **[아키텍처](docs/architecture.md)**
 
 **공격이 방어를 만든다.** 계획 중인 [공격형 백신](docs/offensive-vaccine.md) 루프는 발견된 취약점을 공격 → 방어 → 검증 사이클로 전환하는 방향입니다.
 
@@ -157,7 +156,7 @@ Tier 기반 자격증명-aware 폴백 체인. 사용 가능한 자격증명을 �
 |------|------|
 | 설치 및 첫 인게이지먼트 | [시작하기](docs/getting-started.md) |
 | 셋업 / OAuth / 프로바이더 / 대시보드 전체 | [셋업 가이드](docs/setup-guide.md) |
-| 코딩 에이전트용 CLI 래퍼 | [Mirage 스킬](skills/decepticon/SKILL.md) |
+| 코딩 에이전트용 CLI 래퍼 | [Mirage 스킬](skills/mirage/SKILL.md) |
 | 문서 및 저장소 구조 | [문서 인덱스](docs/README.md) |
 | 모든 CLI 커맨드와 단축키 | [CLI 레퍼런스](docs/cli-reference.md) |
 | 모든 `make` 타깃 | [Makefile 레퍼런스](docs/makefile-reference.md) |
@@ -198,9 +197,3 @@ make cli     # 인터랙티브 CLI 열기 (별도 터미널)
 ## 라이선스
 
 [Apache-2.0](LICENSE)
-
----
-
-<div align="center">
-  <img src="assets/main.png" alt="Mirage">
-</div>

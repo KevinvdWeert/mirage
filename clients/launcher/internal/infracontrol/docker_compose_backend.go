@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
 )
 
 // DockerComposeBackend shells out to `docker compose` to fulfill the
@@ -24,7 +24,7 @@ import (
 type DockerComposeBackend struct {
 	// ComposeFile + EnvFile + (optional) extra files combine into the
 	// `-f`/`--env-file` prefix every compose call uses. Defaults from
-	// $DECEPTICON_HOME.
+	// $MIRAGE_HOME.
 	ComposeFile string
 	EnvFile     string
 	ExtraFiles  []string
@@ -36,9 +36,9 @@ type DockerComposeBackend struct {
 }
 
 // NewDockerComposeBackend constructs a backend with the launcher's
-// standard $DECEPTICON_HOME paths.
+// standard $MIRAGE_HOME paths.
 func NewDockerComposeBackend() *DockerComposeBackend {
-	home := config.DecepticonHome()
+	home := config.MirageHome()
 	return &DockerComposeBackend{
 		ComposeFile:        filepath.Join(home, "docker-compose.yml"),
 		EnvFile:            filepath.Join(home, ".env"),
@@ -127,14 +127,14 @@ func engagementWorkspace(slug string) (string, error) {
 	} else if !os.IsNotExist(err) {
 		return "", fmt.Errorf("read engagement workspace choice: %w", err)
 	}
-	return validateEngagementWorkspace(slug, filepath.Join(config.DecepticonHome(), "workspace", slug), false)
+	return validateEngagementWorkspace(slug, filepath.Join(config.MirageHome(), "workspace", slug), false)
 }
 
 func validateEngagementWorkspace(slug, workspace string, recordedChoice bool) (string, error) {
 	if !filepath.IsAbs(workspace) {
 		return "", fmt.Errorf("engagement workspace must be absolute")
 	}
-	root, err := filepath.EvalSymlinks(config.DecepticonHome())
+	root, err := filepath.EvalSymlinks(config.MirageHome())
 	if err != nil {
 		return "", fmt.Errorf("resolve engagement home: %w", err)
 	}
@@ -168,9 +168,9 @@ func labeledComposeOverride(services []string, workload, engagement, runID strin
 	for _, service := range services {
 		override["services"][service] = map[string]map[string]string{
 			"labels": {
-				"decepticon.engagement": engagement,
-				"decepticon.run":        runID,
-				"decepticon.workload":   workload,
+				"mirage.engagement": engagement,
+				"mirage.run":        runID,
+				"mirage.workload":   workload,
 			},
 		}
 	}
@@ -178,7 +178,7 @@ func labeledComposeOverride(services []string, workload, engagement, runID strin
 	if err != nil {
 		return "", fmt.Errorf("encode workload labels: %w", err)
 	}
-	file, err := os.CreateTemp("", "decepticon-ops-labels-*.json")
+	file, err := os.CreateTemp("", "mirage-ops-labels-*.json")
 	if err != nil {
 		return "", fmt.Errorf("create workload label override: %w", err)
 	}
@@ -242,7 +242,7 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Env = ComposeCommandEnv()
 	if workspace != "" {
-		cmd.Env = append(cmd.Env, "DECEPTICON_ENGAGEMENT_WORKSPACE="+workspace)
+		cmd.Env = append(cmd.Env, "MIRAGE_ENGAGEMENT_WORKSPACE="+workspace)
 	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -285,9 +285,9 @@ func (b *DockerComposeBackend) Stop(ctx context.Context, workload string) error 
 	run := value.(workloadRun)
 	filterArgs := []string{
 		"ps", "-aq",
-		"--filter", "label=decepticon.engagement=" + run.engagement,
-		"--filter", "label=decepticon.run=" + run.runID,
-		"--filter", "label=decepticon.workload=" + workload,
+		"--filter", "label=mirage.engagement=" + run.engagement,
+		"--filter", "label=mirage.run=" + run.runID,
+		"--filter", "label=mirage.workload=" + workload,
 	}
 	psCmd := exec.CommandContext(ctx, "docker", filterArgs...)
 	out, err := psCmd.Output()

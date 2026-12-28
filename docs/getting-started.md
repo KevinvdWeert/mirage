@@ -3,12 +3,12 @@
 ## Prerequisites
 
 - Linux with [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2
-- Node.js 22 or newer, for the app
+- Node.js 22 or newer and Go 1.25 or newer
 - An LLM provider credential — one of:
   - **Tier-mapped API keys** (works out of the box): Anthropic, OpenAI, Google Gemini, MiniMax, DeepSeek, xAI, Mistral, OpenRouter, Nvidia NIM
   - **Local LLM**: Ollama (`OLLAMA_API_BASE` + `OLLAMA_MODEL`)
   - **Subscription OAuth** (no per-token billing): Claude Max/Pro/Team, ChatGPT Pro/Plus/Team, Gemini Advanced, Microsoft Copilot Pro, xAI SuperGrok, Perplexity Pro
-  - **Other providers** (Groq, Cohere, Together, Fireworks, Perplexity API, Azure, AWS Bedrock, Replicate, custom OpenAI-compatible gateway): supported via `DECEPTICON_MODEL` / `DECEPTICON_LITELLM_MODELS` ad-hoc registration
+  - **Other providers** (Groq, Cohere, Together, Fireworks, Perplexity API, Azure, AWS Bedrock, Replicate, custom OpenAI-compatible gateway): supported via `MIRAGE_MODEL` / `MIRAGE_LITELLM_MODELS` ad-hoc registration
 
 Everything else runs inside containers.
 
@@ -17,14 +17,13 @@ Everything else runs inside containers.
 ## Install
 
 ```bash
-curl -fsSL https://decepticon.red/install | VERSION=2.2.2 bash   # the agent backend
 git clone https://github.com/KevinvdWeert/mirage.git
 cd mirage
-make install-desktop
+make install
 ```
 
-This installs the agent backend with its launcher, the Mirage app and the `mirage` command. `mirage cli` passes
-everything after it to the launcher.
+This builds the agent backend and installs its launcher, the Mirage app and the `mirage` command. The first build
+takes a while and needs several GB of disk space.
 
 ---
 
@@ -44,7 +43,7 @@ The interactive setup wizard guides you through:
 
 For detailed provider setup including OAuth configuration, see [Setup Guide](setup-guide.md).
 
-Configuration is saved to `~/.decepticon/.env`. Run `mirage cli onboard --reset` to reconfigure.
+Configuration is saved to `~/.mirage/.env`. Run `mirage cli onboard --reset` to reconfigure.
 
 ---
 

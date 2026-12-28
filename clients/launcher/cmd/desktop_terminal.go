@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
 	"os"
 	"os/exec"
 	"strconv"
@@ -24,11 +24,11 @@ type desktopTerminalReceipt struct {
 }
 
 func desktopTerminalRequest() (*desktopTerminalOwner, error) {
-	run, nonce := os.Getenv("DECEPTICON_DESKTOP_RUN_ID"), os.Getenv("DECEPTICON_DESKTOP_TERMINAL_NONCE")
+	run, nonce := os.Getenv("MIRAGE_DESKTOP_RUN_ID"), os.Getenv("MIRAGE_DESKTOP_TERMINAL_NONCE")
 	if run == "" && nonce == "" {
 		return nil, nil
 	}
-	owner := &desktopTerminalOwner{os.Getenv("DECEPTICON_DESKTOP_WORKSPACE_ID"), os.Getenv("DECEPTICON_DESKTOP_ENGAGEMENT_ID"), run, nonce}
+	owner := &desktopTerminalOwner{os.Getenv("MIRAGE_DESKTOP_WORKSPACE_ID"), os.Getenv("MIRAGE_DESKTOP_ENGAGEMENT_ID"), run, nonce}
 	for _, entry := range []struct {
 		value string
 		size  int
@@ -56,7 +56,7 @@ func writeDesktopTerminalOverlay(home, existing string, owner *desktopTerminalOw
 	content += "  sandbox:\n    labels:\n"
 	for _, key := range []string{"workspace", "engagement", "run", "nonce", "capability"} {
 		value, _ := json.Marshal(owner.labels()[key])
-		content += "      io.decepticon.desktop." + key + ": " + string(value) + "\n"
+		content += "      io.mirage.desktop." + key + ": " + string(value) + "\n"
 	}
 	proxyLabels := "    labels:\n"
 	for _, key := range []string{"workspace", "engagement", "run", "nonce", "capability"} {
@@ -65,7 +65,7 @@ func writeDesktopTerminalOverlay(home, existing string, owner *desktopTerminalOw
 			label = "owned-model-relay-v1"
 		}
 		value, _ := json.Marshal(label)
-		proxyLabels += "      io.decepticon.desktop." + key + ": " + string(value) + "\n"
+		proxyLabels += "      io.mirage.desktop." + key + ": " + string(value) + "\n"
 	}
 	if strings.Contains(content, "  litellm:\n") {
 		content = strings.Replace(content, "  litellm:\n", "  litellm:\n"+proxyLabels, 1)
@@ -99,8 +99,8 @@ func terminalDocker(args ...string) ([]byte, error) {
 }
 
 func (owner *desktopTerminalOwner) receipt() (*desktopTerminalReceipt, error) {
-	name := "decepticon"
-	if stack := strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME")); stack != "" {
+	name := "mirage"
+	if stack := strings.TrimSpace(os.Getenv("MIRAGE_STACK_NAME")); stack != "" {
 		name += "-" + stack
 	}
 	data, err := terminalDocker("inspect", "--type", "container", name+"-sandbox")
@@ -121,7 +121,7 @@ func (owner *desktopTerminalOwner) receipt() (*desktopTerminalReceipt, error) {
 	}
 	record := records[0]
 	for key, value := range owner.labels() {
-		if record.Config.Labels["io.decepticon.desktop."+key] != value {
+		if record.Config.Labels["io.mirage.desktop."+key] != value {
 			return nil, fmt.Errorf("owned sandbox identity mismatch")
 		}
 	}

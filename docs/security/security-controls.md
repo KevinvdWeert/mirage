@@ -13,31 +13,31 @@ guards, with role-specific slots and optional HITL. The safety-critical set
 is defined in code; plugins cannot silently replace those slots.
 
 Source of record:
-[`contracts/slots.py`](../../packages/decepticon-core/decepticon_core/contracts/slots.py)
+[`contracts/slots.py`](../../packages/mirage-core/mirage_core/contracts/slots.py)
 (slot enum, `SAFETY_CRITICAL_SLOTS`, `_BASE_SLOTS`),
-[`middleware/hitl.py`](../../packages/decepticon/decepticon/middleware/hitl.py),
+[`middleware/hitl.py`](../../packages/mirage/mirage/middleware/hitl.py),
 and
-[`middleware/budget.py`](../../packages/decepticon/decepticon/middleware/budget.py).
+[`middleware/budget.py`](../../packages/mirage/mirage/middleware/budget.py).
 
 ## Controls overview
 
 | Control (slot) | Default posture | Knob | How to verify |
 |----------------|-----------------|------|---------------|
 | **RoE guardrail** (`roe-guardrail`) | Gated calls enforce machine rules; missing/invalid configuration is refused. Safety-critical. | `<workspace>/plan/roe.json:machine_enforcement`; legacy `mode` values are ignored | Add a target excluded by the reviewed rules; expect a `[ROE_REFUSED]` `ToolMessage` and an `OUT_OF_SCOPE` row in the [audit ledger](./audit-ledger.md). |
-| **RoE egress guardrail** (network) | Separate network policy; provisioning is best-effort, not proof of confinement. | The middleware attempts sandbox nftables/DNS provisioning from the machine rules; opt out with `DECEPTICON_EGRESS_DISABLE=1`. | Inspect the daemon policy result and test the actual boundary. Provisioning errors are logged and execution continues; a parser refusal does not prove network policy was applied. |
-| **Untrusted-output quarantine** (`untrusted-output`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`; only a plugin with `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` can replace it. | Read a hostile banner; tool output is wrapped in the `<UNTRUSTED_TOOL_OUTPUT>` envelope. See [prompt-injection-defense](./prompt-injection-defense.md). |
+| **RoE egress guardrail** (network) | Separate network policy; provisioning is best-effort, not proof of confinement. | The middleware attempts sandbox nftables/DNS provisioning from the machine rules; opt out with `MIRAGE_EGRESS_DISABLE=1`. | Inspect the daemon policy result and test the actual boundary. Provisioning errors are logged and execution continues; a parser refusal does not prove network policy was applied. |
+| **Untrusted-output quarantine** (`untrusted-output`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`; only a plugin with `MIRAGE_ALLOW_SAFETY_OVERRIDES=1` can replace it. | Read a hostile banner; tool output is wrapped in the `<UNTRUSTED_TOOL_OUTPUT>` envelope. See [prompt-injection-defense](./prompt-injection-defense.md). |
 | **Prompt-injection shield** (`prompt-injection-shield`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`; same override gate as above. | Deny-listed payloads in tool output are wrapped before reaching the next model call. |
-| **HITL approval** (`hitl-approval`) | Off by default — opt-in. Safety-critical when enabled. | `DECEPTICON_HITL__ENABLED` (truthy enables) | Enable it, trigger a `T1003` objective or a `sliver_*` tool; the run pauses for an approval written to `<workspace>/approvals/requests.jsonl`. See [hitl-approval](./hitl-approval.md). |
-| **Budget enforcement** (`budget`) | No-op unless a cap is set. In `_BASE_SLOTS`. | `DECEPTICON_BUDGET__ENGAGEMENT_USD` / `DECEPTICON_BUDGET__PER_AGENT_USD` (a positive cap enables it) | Set a low cap; expect a `budget_warning` stream event at the soft threshold and `BudgetExceeded` (run terminates) at 100%. |
+| **HITL approval** (`hitl-approval`) | Off by default — opt-in. Safety-critical when enabled. | `MIRAGE_HITL__ENABLED` (truthy enables) | Enable it, trigger a `T1003` objective or a `sliver_*` tool; the run pauses for an approval written to `<workspace>/approvals/requests.jsonl`. See [hitl-approval](./hitl-approval.md). |
+| **Budget enforcement** (`budget`) | No-op unless a cap is set. In `_BASE_SLOTS`. | `MIRAGE_BUDGET__ENGAGEMENT_USD` / `MIRAGE_BUDGET__PER_AGENT_USD` (a positive cap enables it) | Set a low cap; expect a `budget_warning` stream event at the soft threshold and `BudgetExceeded` (run terminates) at 100%. |
 
 ### What "safety-critical" means
 
 `SAFETY_CRITICAL_SLOTS` lists the slots a plugin can only replace or
-disable when `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` is set: engagement
+disable when `MIRAGE_ALLOW_SAFETY_OVERRIDES=1` is set: engagement
 context, RoE enforcement, untrusted-output, prompt-injection shield,
 sandbox notification, opscontrol notification, and HITL approval. The gate exists so an
 accidentally-installed plugin cannot silently subvert the safety story.
-`DECEPTICON_ALLOW_SAFETY_OVERRIDES` is documented in the
+`MIRAGE_ALLOW_SAFETY_OVERRIDES` is documented in the
 [library-usage](../library-usage.md) and
 [plugin-author-guide](../plugin-author-guide.md) docs.
 
@@ -50,10 +50,10 @@ read in `budget.py` and the audit sink.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `DECEPTICON_BUDGET__ENGAGEMENT_USD` | `0.0` | Hard USD cap for the whole engagement. Non-positive = disabled. |
-| `DECEPTICON_BUDGET__PER_AGENT_USD` | `0.0` | Hard USD cap per specialist agent. Non-positive = disabled. |
-| `DECEPTICON_BUDGET__SOFT_WARN_AT_PCT` | `0.7` | Fraction of a cap at which a `budget_warning` stream event fires (the agent proceeds). |
-| `DECEPTICON_BUDGET__POLL_SECONDS` | `5.0` | How often LiteLLM spend is re-queried; spend is cached for this interval. |
+| `MIRAGE_BUDGET__ENGAGEMENT_USD` | `0.0` | Hard USD cap for the whole engagement. Non-positive = disabled. |
+| `MIRAGE_BUDGET__PER_AGENT_USD` | `0.0` | Hard USD cap per specialist agent. Non-positive = disabled. |
+| `MIRAGE_BUDGET__SOFT_WARN_AT_PCT` | `0.7` | Fraction of a cap at which a `budget_warning` stream event fires (the agent proceeds). |
+| `MIRAGE_BUDGET__POLL_SECONDS` | `5.0` | How often LiteLLM spend is re-queried; spend is cached for this interval. |
 
 The middleware is a no-op unless `ENGAGEMENT_USD` or `PER_AGENT_USD` is
 positive. It blocks LLM calls only, never tool calls — an in-flight tool
@@ -70,8 +70,8 @@ fail-closed.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `DECEPTICON_AUDIT_HMAC_KEY` | unset (`hmac` field empty) | Operator secret that binds the audit chain via HMAC-SHA-256. |
-| `DECEPTICON_ROE_AUDIT_PATH` | `<workspace>/audit/roe-decisions.jsonl` | Pins the ledger to a deterministic path. |
+| `MIRAGE_AUDIT_HMAC_KEY` | unset (`hmac` field empty) | Operator secret that binds the audit chain via HMAC-SHA-256. |
+| `MIRAGE_ROE_AUDIT_PATH` | `<workspace>/audit/roe-decisions.jsonl` | Pins the ledger to a deterministic path. |
 
 See [audit-ledger](./audit-ledger.md) for the chain format and
 verification.
@@ -80,7 +80,7 @@ verification.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `DECEPTICON_HITL__ENABLED` | unset (disabled) | Truthy enables the approval gate. Falsy spellings (`""`, `0`, `false`, `no`, `off`) keep it off. |
+| `MIRAGE_HITL__ENABLED` | unset (disabled) | Truthy enables the approval gate. Falsy spellings (`""`, `0`, `false`, `no`, `off`) keep it off. |
 
 See [hitl-approval](./hitl-approval.md) for the policy and approval flow.
 

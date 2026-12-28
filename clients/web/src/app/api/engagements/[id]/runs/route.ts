@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { STREAM_OPTIONS } from "@decepticon/streaming";
+import { STREAM_OPTIONS } from "@mirage/streaming";
 import { assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "@/lib/workspace-run/gate";
 import { langGraph, MODE_ASSISTANT, readConversation, requireEngagement, requireThread, respond } from "@/lib/workspace-run/server";
 

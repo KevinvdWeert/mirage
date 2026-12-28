@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { machineScopeTargets } from "@decepticon/streaming";
+import { machineScopeTargets } from "@mirage/streaming";
 
 /** A refusal the operator can act on; `status` is the HTTP status to return. */
 export class GateError extends Error {
@@ -27,7 +27,7 @@ export type RuntimeBinding =
 type Env = Record<string, string | undefined>;
 type Inspect = (container: string) => Promise<string>;
 
-const VARIABLE = "DECEPTICON_RUNTIME_ENGAGEMENT";
+const VARIABLE = "MIRAGE_RUNTIME_ENGAGEMENT";
 
 const inspectContainer: Inspect = async (container) => {
   const { stdout } = await promisify(execFile)(
@@ -47,7 +47,7 @@ export async function readRuntimeBinding(
   env: Env = process.env,
   inspect: Inspect = inspectContainer,
 ): Promise<RuntimeBinding> {
-  const container = env.DECEPTICON_LANGGRAPH_CONTAINER;
+  const container = env.MIRAGE_LANGGRAPH_CONTAINER;
   if (container) {
     try {
       const line = (await inspect(container)).split("\n").find((entry) => entry.startsWith(`${VARIABLE}=`));

@@ -9,9 +9,9 @@ import { GateError } from "./gate";
 import { createProjection, openQuestion, projectItems } from "./projection";
 import type { ConversationView, RunMode } from "./types";
 
-export const MODE_ASSISTANT = { plan: "soundwave", red: "decepticon" } as const;
+export const MODE_ASSISTANT = { plan: "soundwave", red: "mirage" } as const;
 const ASSISTANT_MODE: Record<string, RunMode> = {
-  soundwave: "plan", decepticon: "red", autobot: "blue", blue_cell: "blue",
+  soundwave: "plan", mirage: "red", autobot: "blue", blue_cell: "blue",
 };
 
 export function langGraph(): Client {
@@ -29,14 +29,14 @@ export async function requireEngagement(id: string): Promise<EngagementRef> {
   const engagement = await prisma.engagement.findFirst({ where: { id, userId } });
   if (!engagement) throw new GateError(404, "Engagement not found.");
   if (!isValidEngagementSlug(engagement.name)) throw new GateError(400, "This engagement has an invalid name.");
-  const workspace = process.env.WORKSPACE_PATH ?? path.join(process.env.HOME ?? "", ".decepticon", "workspace");
+  const workspace = process.env.WORKSPACE_PATH ?? path.join(process.env.HOME ?? "", ".mirage", "workspace");
   return { id: engagement.id, name: engagement.name, dir: resolveEngagementDir(engagement.name, workspace) };
 }
 
 type Metadata = Record<string, unknown>;
 
 export function threadMode(metadata: Metadata): RunMode | null {
-  const assistant = metadata.assistantId ?? metadata.decepticon_assistant ?? metadata.graph_id;
+  const assistant = metadata.assistantId ?? metadata.mirage_assistant ?? metadata.graph_id;
   return typeof assistant === "string" ? ASSISTANT_MODE[assistant] ?? null : null;
 }
 

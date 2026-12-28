@@ -5,14 +5,14 @@ import { blueConfigPath, blueMonitorReady, blueUp, engagementLabel } from "./blu
 
 const ASSISTANTS = {
   plan: "soundwave",
-  red: "decepticon",
+  red: "mirage",
   blue: "autobot",
 } as const;
 
 type RunMode = keyof typeof ASSISTANTS;
 
 function currentMode(): RunMode {
-  const assistant = getAssistantOverride() || process.env.DECEPTICON_ASSISTANT_ID;
+  const assistant = getAssistantOverride() || process.env.MIRAGE_ASSISTANT_ID;
   if (assistant === "soundwave") return "plan";
   if (assistant === "autobot") return "blue";
   return "red";
@@ -24,7 +24,7 @@ const mode: Command = {
   argumentHint: "[plan | red | blue]",
   complete: (args) => ["plan", "red", "blue"].filter((value) => value.startsWith(args)),
   async execute(args, ctx) {
-    if (process.env.DECEPTICON_WEB_TERMINAL === "true") {
+    if (process.env.MIRAGE_WEB_TERMINAL === "true") {
       ctx.addSystemEvent("Use the Plan, Red, or Blue controls above the web terminal to switch modes.");
       return;
     }
@@ -35,7 +35,7 @@ const mode: Command = {
           title: `Mode (current: ${currentMode()})`,
           options: [
             { label: "Plan", value: "plan", description: "Draft scope with Soundwave" },
-            { label: "Red", value: "red", description: "Decepticon; enforces the engagement scope" },
+            { label: "Red", value: "red", description: "Mirage; enforces the engagement scope" },
             { label: "Blue", value: "blue", description: "Blue Cell; connect a local sensor for telemetry" },
           ],
           onSelect: async (value) => { await mode.execute(value, ctx); },

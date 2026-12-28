@@ -38,7 +38,7 @@ Mirage은 레드팀 테스트 도메인에 특화된 에이전트이므로,
 
 ### 변경 동기
 
-현재 오케스트레이터(`decepticon.py`)는:
+현재 오케스트레이터(`mirage.py`)는:
 1. `TodoListMiddleware` — 범용 todo 추적 (도메인 맥락 없음)
 2. `write_file("opplan.json")` — 수동 JSON 파일 작성으로 OPPLAN 업데이트
 3. 별도 `planner` 서브에이전트 — OPPLAN 생성을 포함한 모든 계획 문서 담당
@@ -125,7 +125,7 @@ OPPLAN이 LangGraph state에 존재하므로:
 
 ## Implementation
 
-### File: `decepticon/middleware/opplan.py`
+### File: `mirage/middleware/opplan.py`
 
 #### State Schema
 
@@ -540,40 +540,40 @@ def after_model(self, state, runtime):
 
 | File | Description |
 |---|---|
-| `decepticon/middleware/opplan.py` | OPPLANMiddleware 구현 (5-tool CRUD) |
-| `decepticon/agents/soundwave.py` | Soundwave 에이전트 (planner.py에서 리네임 + 역할 축소) |
-| `decepticon/agents/prompts/soundwave.md` | Soundwave 프롬프트 |
+| `mirage/middleware/opplan.py` | OPPLANMiddleware 구현 (5-tool CRUD) |
+| `mirage/agents/soundwave.py` | Soundwave 에이전트 (planner.py에서 리네임 + 역할 축소) |
+| `mirage/agents/prompts/soundwave.md` | Soundwave 프롬프트 |
 
 #### Modified Files
 
 | File | Change |
 |---|---|
-| `decepticon/middleware/__init__.py` | `OPPLANMiddleware` export 추가 |
-| `decepticon/agents/decepticon.py` | `TodoListMiddleware` → `OPPLANMiddleware`, planner → soundwave |
-| `decepticon/agents/prompts/decepticon.md` | OPPLAN 도구 사용 + Soundwave 역할 반영 |
+| `mirage/middleware/__init__.py` | `OPPLANMiddleware` export 추가 |
+| `mirage/agents/mirage.py` | `TodoListMiddleware` → `OPPLANMiddleware`, planner → soundwave |
+| `mirage/agents/prompts/mirage.md` | OPPLAN 도구 사용 + Soundwave 역할 반영 |
 
 #### Removed Files
 
 | File | Reason |
 |---|---|
-| `decepticon/agents/planner.py` | `soundwave.py`로 교체 |
-| `decepticon/agents/prompts/planning.md` | `soundwave.md`로 교체 |
+| `mirage/agents/planner.py` | `soundwave.py`로 교체 |
+| `mirage/agents/prompts/planning.md` | `soundwave.md`로 교체 |
 
 #### Unchanged Files
 
 | File | Reason |
 |---|---|
-| `decepticon/core/schemas.py` | `Objective`, `OPPLAN` 스키마 재사용 (변경 없음) |
-| `decepticon/agents/recon.py` | OPPLANMiddleware 불필요 (서브에이전트) |
-| `decepticon/agents/exploit.py` | OPPLANMiddleware 불필요 (서브에이전트) |
-| `decepticon/agents/postexploit.py` | OPPLANMiddleware 불필요 (서브에이전트) |
+| `mirage/core/schemas.py` | `Objective`, `OPPLAN` 스키마 재사용 (변경 없음) |
+| `mirage/agents/recon.py` | OPPLANMiddleware 불필요 (서브에이전트) |
+| `mirage/agents/exploit.py` | OPPLANMiddleware 불필요 (서브에이전트) |
+| `mirage/agents/postexploit.py` | OPPLANMiddleware 불필요 (서브에이전트) |
 
 ### Orchestrator Middleware Stack
 
 ```python
 # Before
 middleware = [
-    DecepticonSkillsMiddleware(...),
+    MirageSkillsMiddleware(...),
     FilesystemMiddlewareNoExecute(...),
     SubAgentMiddleware(..., subagents=[planner, recon, exploit, postexploit]),
     TodoListMiddleware(),  # ← 제거
@@ -582,14 +582,14 @@ middleware = [
 # After
 middleware = [
     EngagementContextMiddleware(),
-    DecepticonSkillsMiddleware(...),
+    MirageSkillsMiddleware(...),
     FilesystemMiddlewareNoExecute(...),
     SubAgentMiddleware(..., subagents=[recon, exploit, postexploit, analyst, reverser, contract_auditor, cloud_hunter, ad_operator]),
     OPPLANMiddleware(),  # ← 교체 (5-tool CRUD)
 ]
 ```
 
-### Prompt Update: `agents/prompts/decepticon.md`
+### Prompt Update: `agents/prompts/mirage.md`
 
 ```markdown
 ## Execution Loop (Before)

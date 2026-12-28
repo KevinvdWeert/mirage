@@ -19,14 +19,14 @@ Teamserver {
 }
 
 Operators {
-    user "decepticon" {
-        Password = "decepticon-havoc-c2"
+    user "mirage" {
+        Password = "mirage-havoc-c2"
     }
 }
 
 Listeners {
     Http {
-        Name = "decepticon-https"
+        Name = "mirage-https"
         Hosts = ["0.0.0.0"]
         HostBind = "0.0.0.0"
         PortBind = 443

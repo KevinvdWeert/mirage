@@ -13,7 +13,7 @@ import (
 
 func clearWorkflowEnvironment(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"DECEPTICON_WORKFLOW_ID", "DECEPTICON_WORKFLOW_VERSION", "DECEPTICON_PLANNING_WORKFLOW_ID", "DECEPTICON_PLANNING_WORKFLOW_VERSION"} {
+	for _, key := range []string{"MIRAGE_WORKFLOW_ID", "MIRAGE_WORKFLOW_VERSION", "MIRAGE_PLANNING_WORKFLOW_ID", "MIRAGE_PLANNING_WORKFLOW_VERSION"} {
 		t.Setenv(key, "")
 		if err := os.Unsetenv(key); err != nil {
 			t.Fatal(err)
@@ -30,29 +30,29 @@ func TestWorkflowEnvironment_ResolvesTrustedSelectors(t *testing.T) {
 	}{
 		{"default", "", nil, map[string]string{}},
 		{
-			"configured", "DECEPTICON_WORKFLOW_ID=pentest\nDECEPTICON_WORKFLOW_VERSION=1\nDECEPTICON_PLANNING_WORKFLOW_ID=planning\nDECEPTICON_PLANNING_WORKFLOW_VERSION=1\n", nil,
-			map[string]string{"DECEPTICON_WORKFLOW_ID": "pentest", "DECEPTICON_WORKFLOW_VERSION": "1", "DECEPTICON_PLANNING_WORKFLOW_ID": "planning", "DECEPTICON_PLANNING_WORKFLOW_VERSION": "1"},
+			"configured", "MIRAGE_WORKFLOW_ID=pentest\nMIRAGE_WORKFLOW_VERSION=1\nMIRAGE_PLANNING_WORKFLOW_ID=planning\nMIRAGE_PLANNING_WORKFLOW_VERSION=1\n", nil,
+			map[string]string{"MIRAGE_WORKFLOW_ID": "pentest", "MIRAGE_WORKFLOW_VERSION": "1", "MIRAGE_PLANNING_WORKFLOW_ID": "planning", "MIRAGE_PLANNING_WORKFLOW_VERSION": "1"},
 		},
 		{
-			"flag override", "DECEPTICON_WORKFLOW_ID=pentest\nDECEPTICON_WORKFLOW_VERSION=1\n",
+			"flag override", "MIRAGE_WORKFLOW_ID=pentest\nMIRAGE_WORKFLOW_VERSION=1\n",
 			[]string{"--workflow", "custom_process", "--workflow-version", "v2.1+build-3"},
-			map[string]string{"DECEPTICON_WORKFLOW_ID": "custom_process", "DECEPTICON_WORKFLOW_VERSION": "v2.1+build-3"},
+			map[string]string{"MIRAGE_WORKFLOW_ID": "custom_process", "MIRAGE_WORKFLOW_VERSION": "v2.1+build-3"},
 		},
 		{
-			"configured ID with flag version", "DECEPTICON_WORKFLOW_ID=pentest\n",
+			"configured ID with flag version", "MIRAGE_WORKFLOW_ID=pentest\n",
 			[]string{"--workflow-version", "2"},
-			map[string]string{"DECEPTICON_WORKFLOW_ID": "pentest", "DECEPTICON_WORKFLOW_VERSION": "2"},
+			map[string]string{"MIRAGE_WORKFLOW_ID": "pentest", "MIRAGE_WORKFLOW_VERSION": "2"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			clearWorkflowEnvironment(t)
 			// Given trusted configuration and optional operator flags.
 			home := t.TempDir()
-			t.Setenv("DECEPTICON_HOME", home)
+			t.Setenv("MIRAGE_HOME", home)
 			if err := os.WriteFile(filepath.Join(home, ".env"), []byte(tc.env), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			command := &cobra.Command{Use: "decepticon"}
+			command := &cobra.Command{Use: "mirage"}
 			command.Flags().String("workflow", "", "")
 			command.Flags().String("workflow-version", "", "")
 			if err := command.ParseFlags(tc.args); err != nil {
@@ -83,21 +83,21 @@ func TestWorkflowEnvironment_RejectsInvalidSelectionsBeforeStartup(t *testing.T)
 		{"long ID", "", []string{"--workflow", strings.Repeat("a", 129)}},
 		{"path version", "", []string{"--workflow", "pentest", "--workflow-version", "../1"}},
 		{"long version", "", []string{"--workflow", "pentest", "--workflow-version", strings.Repeat("1", 129)}},
-		{"configured version without ID", "DECEPTICON_WORKFLOW_VERSION=1\n", nil},
-		{"configured invalid ID", "DECEPTICON_WORKFLOW_ID=../pentest\n", nil},
-		{"planning version without ID", "DECEPTICON_PLANNING_WORKFLOW_VERSION=1\n", nil},
+		{"configured version without ID", "MIRAGE_WORKFLOW_VERSION=1\n", nil},
+		{"configured invalid ID", "MIRAGE_WORKFLOW_ID=../pentest\n", nil},
+		{"planning version without ID", "MIRAGE_PLANNING_WORKFLOW_VERSION=1\n", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			clearWorkflowEnvironment(t)
 			// Given an invalid selector, without any service configuration.
 			home := t.TempDir()
-			t.Setenv("DECEPTICON_HOME", home)
+			t.Setenv("MIRAGE_HOME", home)
 			if tc.env != "" {
 				if err := os.WriteFile(filepath.Join(home, ".env"), []byte(tc.env), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
-			command := &cobra.Command{Use: "decepticon"}
+			command := &cobra.Command{Use: "mirage"}
 			command.Flags().String("workflow", "", "")
 			command.Flags().String("workflow-version", "", "")
 			if err := command.ParseFlags(tc.args); err != nil {
@@ -119,15 +119,15 @@ func TestWorkflowEnvironment_ProcessEnvironmentOverridesFileUnlessFlagProvided(t
 			// Given file defaults and explicit process environment selectors.
 			clearWorkflowEnvironment(t)
 			home := t.TempDir()
-			t.Setenv("DECEPTICON_HOME", home)
-			t.Setenv("DECEPTICON_WORKFLOW_ID", "process_workflow")
-			t.Setenv("DECEPTICON_WORKFLOW_VERSION", "2")
-			t.Setenv("DECEPTICON_PLANNING_WORKFLOW_ID", "process_planning")
-			t.Setenv("DECEPTICON_PLANNING_WORKFLOW_VERSION", "3")
-			if err := os.WriteFile(filepath.Join(home, ".env"), []byte("DECEPTICON_WORKFLOW_ID=pentest\nDECEPTICON_WORKFLOW_VERSION=1\nDECEPTICON_PLANNING_WORKFLOW_ID=planning\n"), 0o600); err != nil {
+			t.Setenv("MIRAGE_HOME", home)
+			t.Setenv("MIRAGE_WORKFLOW_ID", "process_workflow")
+			t.Setenv("MIRAGE_WORKFLOW_VERSION", "2")
+			t.Setenv("MIRAGE_PLANNING_WORKFLOW_ID", "process_planning")
+			t.Setenv("MIRAGE_PLANNING_WORKFLOW_VERSION", "3")
+			if err := os.WriteFile(filepath.Join(home, ".env"), []byte("MIRAGE_WORKFLOW_ID=pentest\nMIRAGE_WORKFLOW_VERSION=1\nMIRAGE_PLANNING_WORKFLOW_ID=planning\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			command := &cobra.Command{Use: "decepticon"}
+			command := &cobra.Command{Use: "mirage"}
 			command.Flags().String("workflow", "", "")
 			command.Flags().String("workflow-version", "", "")
 			if useFlag {
@@ -145,7 +145,7 @@ func TestWorkflowEnvironment_ProcessEnvironmentOverridesFileUnlessFlagProvided(t
 			if useFlag {
 				id, version = "flag_workflow", "4"
 			}
-			want := map[string]string{"DECEPTICON_WORKFLOW_ID": id, "DECEPTICON_WORKFLOW_VERSION": version, "DECEPTICON_PLANNING_WORKFLOW_ID": "process_planning", "DECEPTICON_PLANNING_WORKFLOW_VERSION": "3"}
+			want := map[string]string{"MIRAGE_WORKFLOW_ID": id, "MIRAGE_WORKFLOW_VERSION": version, "MIRAGE_PLANNING_WORKFLOW_ID": "process_planning", "MIRAGE_PLANNING_WORKFLOW_VERSION": "3"}
 			if !reflect.DeepEqual(selected, want) {
 				t.Fatalf("got %v, want %v", selected, want)
 			}

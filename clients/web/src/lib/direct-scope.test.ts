@@ -24,7 +24,7 @@ test("direct Red scope rejects unsupported target shapes", () => {
 });
 
 test("client readiness follows unconditional machine enforcement", async () => {
-  const { machineScopeTargets } = await import("@decepticon/streaming");
+  const { machineScopeTargets } = await import("@mirage/streaming");
   for (const mode of [undefined, "enforce", "audit", "warn"]) {
     assert.deepEqual(machineScopeTargets({ machine_enforcement: { mode, in_scope: [null, "example.com", { target: "legacy.example.com" }] } }), ["example.com", "legacy.example.com"]);
   }

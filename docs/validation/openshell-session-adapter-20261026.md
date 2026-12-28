@@ -34,7 +34,7 @@ The callback must actually verify policy ACK, ownership and revocation; this
 adapter does not discover or implement that control plane by itself.
 
 The guest image must install the stdlib helper at
-`/opt/decepticon/sandbox_server/session_client.py`. The host must start and check
+`/opt/mirage/sandbox_server/session_client.py`. The host must start and check
 the session daemon **through OpenShell**, with explicit environment and the
 engagement workspace. Docker image ENTRYPOINT/ENV were not a sufficient startup
 contract in the tested managed runtime. The live fixture starts the service
@@ -72,10 +72,10 @@ with one expected skip for the unconfigured live module. Ruff lint/format passed
 the affected-file type check reported zero errors. These checks use the upgraded
 Deep Agents 0.7.32 environment.
 
-Reproduction: build `packages/decepticon/tests/live/openshell/Dockerfile`
+Reproduction: build `packages/mirage/tests/live/openshell/Dockerfile`
 through the shared build coordinator, run an explicit disposable stock Gateway,
-then set `DECEPTICON_OPENSHELL_TEST_ENDPOINT` and
-`DECEPTICON_OPENSHELL_TEST_HOST_IP` when running `pytest --live packages/decepticon/tests/live/openshell`.
+then set `MIRAGE_OPENSHELL_TEST_ENDPOINT` and
+`MIRAGE_OPENSHELL_TEST_HOST_IP` when running `pytest --live packages/mirage/tests/live/openshell`.
 Install OpenShell SDK 0.1.5 and `langchain-nvidia-openshell` 0.1.1 in the test
 environment. Ordinary collection excludes the live directory. Explicit live selection requires
 `--live`; missing configuration or a failed service fails that selected lane.
@@ -99,7 +99,7 @@ qualified by these short local tests.
 
 ## Host-required provider and notification isolation, 2026-10-27
 
-A trusted host may set `DECEPTICON_SANDBOX_PROVIDER=openshell`. This requires
+A trusted host may set `MIRAGE_SANDBOX_PROVIDER=openshell`. This requires
 an installed admission resolver, rejects an explicit HTTP downgrade, and routes
 the legacy bash URL shortcut through the resolver. Static graph construction
 receives an unbound backend that cannot execute or open HTTP; a real run must

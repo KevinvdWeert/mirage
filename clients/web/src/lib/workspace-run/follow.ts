@@ -1,5 +1,5 @@
 import type { Client } from "@langchain/langgraph-sdk";
-import { STREAM_OPTIONS } from "@decepticon/streaming";
+import { STREAM_OPTIONS } from "@mirage/streaming";
 import { applyEvent, createProjection, type Projection } from "./projection";
 import { activeRunId } from "./server";
 

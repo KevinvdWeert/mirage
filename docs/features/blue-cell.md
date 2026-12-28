@@ -3,16 +3,16 @@
 The defensive runtime and local sensor moved to
 [BitterSecurity/AutoBot](https://github.com/BitterSecurity/AutoBot). Current
 Mirage source retains operator/client integration, not a built-in
-`decepticon.agents.standard.blue_cell` factory or local sensor implementation.
+`mirage.agents.standard.blue_cell` factory or local sensor implementation.
 
 ## Installation and graph ownership
 
-`decepticon[blue]` declares the optional `bs-autobot` dependency. AutoBot supplies
+`mirage[blue]` declares the optional `bs-autobot` dependency. AutoBot supplies
 its agent graph through plugin entry points; `/mode blue` selects `autobot`.
 Graph discovery must find that installed graph before a client can use it.
 The base Mirage installation alone is not evidence that Blue is available.
 
-The Compose LangGraph startup has an opt-in `DECEPTICON_ENABLE_BLUE=1` branch
+The Compose LangGraph startup has an opt-in `MIRAGE_ENABLE_BLUE=1` branch
 that installs AutoBot and rebuilds the graph manifest. This is a startup install
 path, not a claim that every published default image already includes the extra.
 Consumers should verify their exact package/image versions and graph catalog.
@@ -53,7 +53,7 @@ collector and monitor health before interpreting absent events. A rule match is
 an investigation lead, not proof of exploitation or complete target coverage.
 Cursors, event IDs, incident IDs and actual evidence preserve continuity.
 
-The legacy `decepticon.tools.defense.blue_cell` replay tool imports AutoBot's
+The legacy `mirage.tools.defense.blue_cell` replay tool imports AutoBot's
 rule/tap modules on demand. It is a separate optional path; selecting the Blue
 graph does not itself execute replay or populate detection edges. The broader
 automatic attack/defend/verify loop remains a [planned direction](../offensive-vaccine.md).

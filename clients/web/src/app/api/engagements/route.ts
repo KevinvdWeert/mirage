@@ -7,7 +7,7 @@ import * as path from "path";
 import { directRoe, validateDirectTarget } from "@/lib/direct-scope";
 import { isValidEngagementSlug } from "@/lib/engagement-slug";
 
-const WORKSPACE = process.env.WORKSPACE_PATH ?? path.join(process.env.HOME ?? "", ".decepticon", "workspace");
+const WORKSPACE = process.env.WORKSPACE_PATH ?? path.join(process.env.HOME ?? "", ".mirage", "workspace");
 
 const WORKSPACE_SUBDIRS = ["plan"];
 

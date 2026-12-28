@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Terminal WebSocket Server — spawns Decepticon CLI in a PTY.
+ * Terminal WebSocket Server — spawns Mirage CLI in a PTY.
  *
  * Session-persistent architecture:
  *   PTY processes are keyed by engagement slug and survive WebSocket
@@ -44,7 +44,7 @@ const CLI_PATH = resolve(__dirname, "../../cli/src/index.tsx");
 const LANGGRAPH_API_URL = process.env.LANGGRAPH_API_URL ?? "http://localhost:2024";
 const ORPHAN_TTL = 60_000; // Kill orphaned PTYs after 60s with no WS
 const SCROLLBACK_LIMIT = 50_000; // chars of recent output to buffer for reattach
-const RUNTIME_ENGAGEMENT = process.env.DECEPTICON_RUNTIME_ENGAGEMENT ?? "";
+const RUNTIME_ENGAGEMENT = process.env.MIRAGE_RUNTIME_ENGAGEMENT ?? "";
 const THREAD_VALIDATION_TIMEOUT_MS = 10_000; // Bound validation like thread creation.
 
 const ALLOWED_ORIGINS = new Set(
@@ -88,7 +88,7 @@ async function scopeState(slug: string): Promise<{ target: string; type: string;
     };
     // Machine scope first (string-form and legacy object-form entries); the
     // legacy human list still yields a target for display.
-    const { machineScopeTargets } = await import("@decepticon/streaming");
+    const { machineScopeTargets } = await import("@mirage/streaming");
     const targets = machineScopeTargets(roe);
     let target: string | undefined = targets[0];
     const ready = targets.length > 0;
@@ -136,7 +136,7 @@ async function createThread(engagementId: string, agentId: string, engagementSlu
     const res = await fetch(`${LANGGRAPH_API_URL}/threads`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ metadata: { engagement_id: engagementId, decepticon_assistant: agentId,
+      body: JSON.stringify({ metadata: { engagement_id: engagementId, mirage_assistant: agentId,
         assistantId: agentId, engagement_name: engagementSlug, workspace_path: workspacePath } }),
       signal: controller.signal,
     });
@@ -175,17 +175,17 @@ async function threadWorkspace(threadId: string, slug: string, defaultPath: stri
 }
 
 async function cliStateEnvironment(slug: string, assistant: string): Promise<Record<string, string>> {
-  const root = process.env.DECEPTICON_WEB_STATE_DIR;
-  if (!root || process.env.DECEPTICON_STATE_DIR) return {};
+  const root = process.env.MIRAGE_WEB_STATE_DIR;
+  if (!root || process.env.MIRAGE_STATE_DIR) return {};
   // Keep an operator's existing installation state in place. The image's
   // /nonexistent home cannot contain default state; new installs use the volume.
-  if (process.env.DECEPTICON_HOME) {
+  if (process.env.MIRAGE_HOME) {
     for (const directory of ["composer", "blue-cursors"]) {
-      try { await access(join(process.env.DECEPTICON_HOME, directory)); return {}; }
+      try { await access(join(process.env.MIRAGE_HOME, directory)); return {}; }
       catch { /* No readable legacy state in this container. */ }
     }
   }
-  return { DECEPTICON_STATE_DIR: join(root, slug, assistant) };
+  return { MIRAGE_STATE_DIR: join(root, slug, assistant) };
 }
 
 function sendJson(ws: WebSocket, payload: Record<string, unknown>): void {
@@ -226,14 +226,14 @@ wss.on("connection", async (ws: WebSocket, req) => {
     return;
   }
 
-  if (!["soundwave", "decepticon", "blue_cell"].includes(agentId)) {
+  if (!["soundwave", "mirage", "blue_cell"].includes(agentId)) {
     ws.close(1008, "Unsupported run mode");
     return;
   }
   const scope = await scopeState(engagementSlug);
   // A disconnect during startup has no session close handler yet.
   if (ws.readyState !== WebSocket.OPEN) return;
-  if (agentId === "decepticon" && !scope?.scopeReady) {
+  if (agentId === "mirage" && !scope?.scopeReady) {
     ws.close(1008, "Red has no enforced engagement scope");
     return;
   }
@@ -315,17 +315,17 @@ wss.on("connection", async (ws: WebSocket, req) => {
     ...await cliStateEnvironment(engagementSlug, agentId),
     TERM: "xterm-256color",
     FORCE_COLOR: "1",
-    DECEPTICON_ASSISTANT_ID: agentId,
-    DECEPTICON_WEB_TERMINAL: "true",
-    DECEPTICON_ENGAGEMENT: engagementSlug,
-    DECEPTICON_WORKSPACE_PATH: join(process.env.WORKSPACE_PATH ?? "/workspace", engagementSlug),
-    DECEPTICON_RUNTIME_WORKSPACE_PATH: workspacePath,
-    DECEPTICON_API_URL: LANGGRAPH_API_URL,
-    DECEPTICON_TARGET_TYPE: scope?.type ?? targetType,
-    DECEPTICON_TARGET: scope?.target ?? targetValue,
-    DECEPTICON_AUTHORIZATION_CONFIRMED: scope ? "true" : authorizationConfirmed ? "true" : "false",
+    MIRAGE_ASSISTANT_ID: agentId,
+    MIRAGE_WEB_TERMINAL: "true",
+    MIRAGE_ENGAGEMENT: engagementSlug,
+    MIRAGE_WORKSPACE_PATH: join(process.env.WORKSPACE_PATH ?? "/workspace", engagementSlug),
+    MIRAGE_RUNTIME_WORKSPACE_PATH: workspacePath,
+    MIRAGE_API_URL: LANGGRAPH_API_URL,
+    MIRAGE_TARGET_TYPE: scope?.type ?? targetType,
+    MIRAGE_TARGET: scope?.target ?? targetValue,
+    MIRAGE_AUTHORIZATION_CONFIRMED: scope ? "true" : authorizationConfirmed ? "true" : "false",
   };
-  if (threadId) env.DECEPTICON_THREAD_ID = threadId;
+  if (threadId) env.MIRAGE_THREAD_ID = threadId;
 
   if (ws.readyState !== WebSocket.OPEN) return;
   let term: pty.IPty;

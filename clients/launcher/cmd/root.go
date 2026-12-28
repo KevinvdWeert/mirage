@@ -6,34 +6,36 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/ui"
 	"github.com/spf13/cobra"
 )
 
 var version = "dev"
 
 var rootCmd = &cobra.Command{
-	Use:   "decepticon",
-	Args:  cobra.ArbitraryArgs,
-	Short: "Decepticon — Autonomous Hacking Agent for Red Team",
+	Use: "mirage",
+	// The mirage command passes "mirage cli ..." on to this program.
+	Annotations: map[string]string{cobra.CommandDisplayNameAnnotation: "mirage cli"},
+	Args:        cobra.ArbitraryArgs,
+	Short:       "Mirage — Autonomous Hacking Agent for Red Team",
 	Long: ui.RenderBanner() + "\n" + ui.Dim.Render("Autonomous Hacking Agent for Red Team") + `
 
 Start an authorized red-team session:
-  decepticon                        Boot services and open the conversation
+  mirage cli                    Boot services and open the conversation
                                     (first launch runs the onboard wizard)
-  decepticon --continue             Continue the latest session
-  decepticon --resume               Open the interactive session picker
-  decepticon --resume=<thread-id>   Resume a specific thread
+  mirage cli --continue             Continue the latest session
+  mirage cli --resume               Open the interactive session picker
+  mirage cli --resume=<thread-id>   Resume a specific thread
 
 Manage the stack and installation:
-  decepticon status                 Show running services (--json for scripts)
-  decepticon logs langgraph         Follow the agent service logs
-  decepticon doctor                 Diagnose the installation (--json for CI)
-  decepticon update                 Check for updates and apply them
-  decepticon stop                   Stop all services (a CLI exit keeps them
+  mirage cli status                 Show running services (--json for scripts)
+  mirage cli logs langgraph         Follow the agent service logs
+  mirage cli doctor                 Diagnose the installation (--json for CI)
+  mirage cli update                 Check for updates and apply them
+  mirage cli stop                   Stop all services (a CLI exit keeps them
                                     running so the next start is fast)
 
-Run 'decepticon <command> --help' for details on a command.`,
+Run 'mirage cli <command> --help' for details on a command.`,
 	CompletionOptions: cobra.CompletionOptions{
 		HiddenDefaultCmd: true,
 	},
@@ -70,5 +72,5 @@ func init() {
 	rootCmd.PersistentFlags().Bool("no-alt-screen", false, "Use native terminal scrollback instead of the fullscreen conversation")
 	rootCmd.PersistentFlags().BoolVar(&ui.DisableMouse, "no-mouse", false, "Disable terminal mouse capture")
 	rootCmd.Version = version
-	rootCmd.SetVersionTemplate(fmt.Sprintf("Decepticon %s\n", version))
+	rootCmd.SetVersionTemplate(fmt.Sprintf("Mirage %s\n", version))
 }

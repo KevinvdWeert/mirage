@@ -62,7 +62,7 @@ function server(options: {
       close(): void {}
     },
     pty: { spawn(_command: string, _args: string[], config: { env: Record<string, string> }) {
-      const term = { threadId: config.env.DECEPTICON_THREAD_ID, killed: false };
+      const term = { threadId: config.env.MIRAGE_THREAD_ID, killed: false };
       terms.push(term);
       return {
         pid: terms.length, onData(): void {}, onExit(): void {},

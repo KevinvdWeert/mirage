@@ -1,5 +1,5 @@
 {
-  "name": "decepticon",
+  "name": "mirage",
   "private": true,
   "workspaces": [
     "clients/*",

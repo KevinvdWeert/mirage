@@ -6,5 +6,5 @@ The local blue sensor stack moved to the defensive sibling project
 compose overlays and the blue-only agent runtime.
 
 Mirage's `/blue` CLI surfaces consume a running AutoBot sensor stack (or
-an in-process one when the `decepticon[blue]` extra installs the AutoBot
+an in-process one when the `mirage[blue]` extra installs the AutoBot
 package).

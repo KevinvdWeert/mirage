@@ -1,4 +1,4 @@
-import { extractText, stripResultTags } from "@decepticon/streaming";
+import { extractText, stripResultTags } from "@mirage/streaming";
 import type { Item, Objective, Question, SpecialistItem, StepStatus, TextStep, ToolStep } from "./types";
 
 /**
@@ -68,8 +68,9 @@ export function unwrapOutput(text: string): string {
   return text
     .replace(/^<UNTRUSTED_TOOL_OUTPUT\b[^\n>]*>\n/i, "")
     .replace(/\n?<\/UNTRUSTED_TOOL_OUTPUT>\s*$/i, "")
-    .replace(/\n?\[DCPTN_STATUS incomplete\]\s*$/, "")
-    .replace(/(?:(?:^|\n)\[cwd: [^\n]*\])?(^|\n)\[DCPTN_COMPLETE exit=(\d+)\]\s*$/, (_match, start: string, code: string) => (code === "0" ? "" : `${start}[exit ${code}]`));
+    // DCPTN: conversations saved before the rename to Mirage.
+    .replace(/\n?\[(?:MIRAGE|DCPTN)_STATUS incomplete\]\s*$/, "")
+    .replace(/(?:(?:^|\n)\[cwd: [^\n]*\])?(^|\n)\[(?:MIRAGE|DCPTN)_COMPLETE exit=(\d+)\]\s*$/, (_match, start: string, code: string) => (code === "0" ? "" : `${start}[exit ${code}]`));
 }
 
 function clipArgs(args: unknown): Dict {

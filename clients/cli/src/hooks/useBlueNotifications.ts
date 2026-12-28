@@ -33,7 +33,7 @@ function inlineAnalysis(analysis: string | undefined, max = 400): string {
   return text.length > max ? `${text.slice(0, max)}… (/alerts)` : text;
 }
 
-export function formatBlueNotification(notification: BlueNotification, language = process.env.DECEPTICON_LANGUAGE || "en"): string {
+export function formatBlueNotification(notification: BlueNotification, language = process.env.MIRAGE_LANGUAGE || "en"): string {
   const { payload } = notification;
   if (language.toLowerCase().startsWith("ko")) {
     switch (notification.kind) {

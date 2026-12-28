@@ -9,10 +9,10 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "decepticon",
-    "decepticon-core",
-    "decepticon-sdk",
-    "decepticon-workspace",
+    "mirage",
+    "mirage-core",
+    "mirage-sdk",
+    "mirage-workspace",
 ]
 
 [[package]]
@@ -351,7 +351,7 @@ name = "bs-autobot"
 version = "0.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "decepticon-core" },
+    { name = "mirage-core" },
     { name = "deepagents" },
     { name = "httpx" },
     { name = "langchain" },
@@ -640,15 +640,15 @@ wheels = [
 ]
 
 [[package]]
-name = "decepticon"
+name = "mirage"
 version = "0.0.0"
-source = { editable = "packages/decepticon" }
+source = { editable = "packages/mirage" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "certifi" },
     { name = "click" },
     { name = "cryptography" },
-    { name = "decepticon-core" },
+    { name = "mirage-core" },
     { name = "deepagents" },
     { name = "defusedxml" },
     { name = "fastapi" },
@@ -703,8 +703,8 @@ requires-dist = [
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "click", specifier = ">=8.3.3" },
     { name = "cryptography", specifier = ">=50.0.0" },
-    { name = "decepticon", extras = ["neo4j", "telemetry", "mcp", "blue"], marker = "extra == 'all'", editable = "packages/decepticon" },
-    { name = "decepticon-core", editable = "packages/decepticon-core" },
+    { name = "mirage", extras = ["neo4j", "telemetry", "mcp", "blue"], marker = "extra == 'all'", editable = "packages/mirage" },
+    { name = "mirage-core", editable = "packages/mirage-core" },
     { name = "deepagents", specifier = ">=0.7.32,<0.8" },
     { name = "defusedxml", specifier = ">=0.7.0" },
     { name = "fastapi", specifier = ">=0.115.0" },
@@ -734,9 +734,9 @@ requires-dist = [
 provides-extras = ["neo4j", "telemetry", "mcp", "blue", "all"]
 
 [[package]]
-name = "decepticon-core"
+name = "mirage-core"
 version = "0.0.0"
-source = { editable = "packages/decepticon-core" }
+source = { editable = "packages/mirage-core" }
 dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -751,17 +751,17 @@ requires-dist = [
 ]
 
 [[package]]
-name = "decepticon-sdk"
+name = "mirage-sdk"
 version = "0.0.0"
-source = { editable = "packages/decepticon-sdk" }
+source = { editable = "packages/mirage-sdk" }
 dependencies = [
-    { name = "decepticon-core" },
+    { name = "mirage-core" },
     { name = "typer" },
 ]
 
 [package.optional-dependencies]
 fixtures = [
-    { name = "decepticon" },
+    { name = "mirage" },
 ]
 testing = [
     { name = "pytest" },
@@ -770,8 +770,8 @@ testing = [
 
 [package.metadata]
 requires-dist = [
-    { name = "decepticon", marker = "extra == 'fixtures'", editable = "packages/decepticon" },
-    { name = "decepticon-core", editable = "packages/decepticon-core" },
+    { name = "mirage", marker = "extra == 'fixtures'", editable = "packages/mirage" },
+    { name = "mirage-core", editable = "packages/mirage-core" },
     { name = "pytest", marker = "extra == 'testing'", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", marker = "extra == 'testing'", specifier = ">=0.23.0" },
     { name = "typer", specifier = ">=0.9.0" },
@@ -779,21 +779,21 @@ requires-dist = [
 provides-extras = ["testing", "fixtures"]
 
 [[package]]
-name = "decepticon-workspace"
+name = "mirage-workspace"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "decepticon" },
-    { name = "decepticon-core" },
-    { name = "decepticon-sdk" },
+    { name = "mirage" },
+    { name = "mirage-core" },
+    { name = "mirage-sdk" },
 ]
 
 [package.optional-dependencies]
 mcp = [
-    { name = "decepticon", extra = ["mcp"] },
+    { name = "mirage", extra = ["mcp"] },
 ]
 neo4j = [
-    { name = "decepticon", extra = ["neo4j"] },
+    { name = "mirage", extra = ["neo4j"] },
 ]
 
 [package.dev-dependencies]
@@ -819,11 +819,11 @@ lint = [
 
 [package.metadata]
 requires-dist = [
-    { name = "decepticon", editable = "packages/decepticon" },
-    { name = "decepticon", extras = ["mcp"], marker = "extra == 'mcp'", editable = "packages/decepticon" },
-    { name = "decepticon", extras = ["neo4j"], marker = "extra == 'neo4j'", editable = "packages/decepticon" },
-    { name = "decepticon-core", editable = "packages/decepticon-core" },
-    { name = "decepticon-sdk", editable = "packages/decepticon-sdk" },
+    { name = "mirage", editable = "packages/mirage" },
+    { name = "mirage", extras = ["mcp"], marker = "extra == 'mcp'", editable = "packages/mirage" },
+    { name = "mirage", extras = ["neo4j"], marker = "extra == 'neo4j'", editable = "packages/mirage" },
+    { name = "mirage-core", editable = "packages/mirage-core" },
+    { name = "mirage-sdk", editable = "packages/mirage-sdk" },
 ]
 provides-extras = ["neo4j", "mcp"]
 

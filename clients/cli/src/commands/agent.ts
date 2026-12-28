@@ -33,7 +33,7 @@ const CATALOG_PAGE_SIZE = 100;
 const CATALOG_TIMEOUT_MS = 10_000;
 
 function apiBase(): string {
-  return process.env.DECEPTICON_API_URL || "http://localhost:2024";
+  return process.env.MIRAGE_API_URL || "http://localhost:2024";
 }
 
 /**
@@ -65,7 +65,7 @@ const agent: Command = {
   argumentHint: "[<name> | clear]",
   async execute(args, ctx) {
     const arg = args.trim();
-    if (process.env.DECEPTICON_WEB_TERMINAL === "true" && arg) {
+    if (process.env.MIRAGE_WEB_TERMINAL === "true" && arg) {
       ctx.addSystemEvent("Use the Plan, Red, or Blue controls above the web terminal to switch modes.");
       return;
     }
@@ -111,7 +111,7 @@ const agent: Command = {
     // Clear
     if (arg === "clear" || arg === "off" || arg === "none") {
       const prev = getAssistantOverride();
-      const initial = process.env.DECEPTICON_ASSISTANT_ID || "decepticon";
+      const initial = process.env.MIRAGE_ASSISTANT_ID || "mirage";
       try {
         if (ctx.selectAssistant && !(await ctx.selectAssistant(initial))) {
           return;

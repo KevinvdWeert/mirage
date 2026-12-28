@@ -22,14 +22,13 @@ Mirage: agent workspace on Linux
                       a run that is still active)
   mirage cli [...]    Use the terminal client, for example to create an engagement
 
-The backend is the installed Decepticon stack; `mirage cli` passes
-everything after it on to the `decepticon` command.
+`mirage cli --help` lists everything the terminal client can do.
 TEXT
 }
 
 die() { printf 'mirage: %s\n' "$*" >&2; exit 1; }
 running() { systemctl --user is-active --quiet "$UNIT"; }
-need_backend() { command -v decepticon >/dev/null || die "the decepticon command is not installed"; }
+need_backend() { command -v mirage-launcher >/dev/null || die "the backend is not installed; run: make install"; }
 journal() { journalctl --user _SYSTEMD_INVOCATION_ID="$1" -o cat --no-pager 2>/dev/null; }
 invocation() { systemctl --user show "$UNIT" -p InvocationID --value; }
 url_of() { journal "$1" | sed -n 's/^\[web-local\] Workspace: \(http[^ ]*\).*/\1/p' | tail -n 1; }
@@ -38,7 +37,7 @@ start() {
   local id url="" announced=0 name
   if ! running; then
     local env=(--setenv=PATH="$PATH")
-    for name in DECEPTICON_HOME WEB_PORT XDG_STATE_HOME; do
+    for name in MIRAGE_HOME WEB_PORT XDG_STATE_HOME; do
       [[ -n "${!name:-}" ]] && env+=("--setenv=$name=${!name}")
     done
     systemctl --user reset-failed "$UNIT" 2>/dev/null || true
@@ -75,7 +74,7 @@ open_app() {
 }
 
 read_setting() {
-  local file="${DECEPTICON_HOME:-$HOME/.decepticon}/.env" value=""
+  local file="${MIRAGE_HOME:-$HOME/.mirage}/.env" value=""
   [[ -r "$file" ]] && value="$(sed -n "s/^$1=//p" "$file" | tail -n 1 | tr -d "\"'\r")"
   printf '%s' "${value:-$2}"
 }
@@ -97,19 +96,6 @@ active_runs() {
   ' 2>/dev/null
 }
 
-# Long runs need more than the 2 GB the stack allows by default: the backend is
-# killed when it reaches the limit and the conversation falls back to its last
-# save. Updates of the stack restore the default, so check it every time.
-raise_memory() {
-  local name container limit
-  name="$(read_setting DECEPTICON_STACK_NAME "")"
-  container="decepticon${name:+-$name}-langgraph"
-  limit="$(docker inspect -f '{{.HostConfig.Memory}}' "$container")"
-  if ((limit > 0 && limit < 4294967296)); then
-    docker update --memory 4g --memory-swap 6g "$container" >/dev/null
-  fi
-}
-
 backend() {
   local name="${1:-}" force="${2:-}" active
   need_backend
@@ -122,13 +108,12 @@ backend() {
       exit 3
     fi
   fi
-  decepticon serve --no-update --engagement "$name"
-  raise_memory
+  mirage-launcher serve --no-update --engagement "$name"
 }
 
 port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 # The launcher prints its list on stderr, padded with status columns.
-engagements() { decepticon engagements 2>&1 | awk '$1 ~ /^[a-z0-9][a-z0-9-]*[a-z0-9]$/ {print $1}'; }
+engagements() { mirage-launcher engagements 2>&1 | awk '$1 ~ /^[a-z0-9][a-z0-9-]*[a-z0-9]$/ {print $1}'; }
 
 stop() {
   if running; then
@@ -153,13 +138,13 @@ case "${1:-}" in
   restart) stop; start "${2:-}" ;;
   status)
     if running; then echo "Workspace: running at $(url_of "$(invocation)")"; else echo "Workspace: not running"; fi
-    command -v decepticon >/dev/null && exec decepticon status
+    command -v mirage-launcher >/dev/null && exec mirage-launcher status
     ;;
   logs) exec journalctl --user -u "$UNIT" -o cat -n 50 -f ;;
   cli)
     need_backend
     shift
-    exec decepticon "$@"
+    exec mirage-launcher "$@"
     ;;
   -h | --help | help) usage ;;
   *) usage >&2; exit 2 ;;

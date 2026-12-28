@@ -24,10 +24,10 @@ describe("formatComposeFailure", () => {
 
 describe("/web startup", () => {
   it("starts only web with the host install path and leaves core containers alone", async () => {
-    vi.stubEnv("DECEPTICON_COMPOSE_PROJECT", "decepticon");
-    vi.stubEnv("DECEPTICON_COMPOSE_FILE", "/decepticon-home/docker-compose.yml");
-    vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/decepticon-home/.env");
-    vi.stubEnv("DECEPTICON_HOST_HOME", "/home/operator/.decepticon");
+    vi.stubEnv("MIRAGE_COMPOSE_PROJECT", "mirage");
+    vi.stubEnv("MIRAGE_COMPOSE_FILE", "/mirage-home/docker-compose.yml");
+    vi.stubEnv("MIRAGE_COMPOSE_ENV_FILE", "/mirage-home/.env");
+    vi.stubEnv("MIRAGE_HOST_HOME", "/home/operator/.mirage");
     const proc = Object.assign(new EventEmitter(), {
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
@@ -52,13 +52,13 @@ describe("/web startup", () => {
     expect(command).toBe("docker");
     expect(args).toContain("--no-deps");
     expect(options).toMatchObject({
-      env: expect.objectContaining({ DECEPTICON_HOME: "/home/operator/.decepticon" }),
+      env: expect.objectContaining({ MIRAGE_HOME: "/home/operator/.mirage" }),
     });
     expect(events.at(-1)).toContain("Web dashboard up");
   });
 
   it("refuses to launch Compose without a host install path", async () => {
-    vi.stubEnv("DECEPTICON_HOST_HOME", "");
+    vi.stubEnv("MIRAGE_HOST_HOME", "");
     const events: string[] = [];
     const context: CommandContext = {
       addSystemEvent: (event) => { events.push(event); },

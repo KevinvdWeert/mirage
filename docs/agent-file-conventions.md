@@ -48,13 +48,13 @@ Inside the sandbox container, the daemon (`sandbox_server/app.py` wrapping
 `/workspace` is **bind-mounted** from the host:
 
 ```
-~/.decepticon/workspace/<engagement-slug>/   (host)
+~/.mirage/workspace/<engagement-slug>/   (host)
         ⇅  docker volume bind
 /workspace/                                   (container, what the agent sees)
 ```
 
 So a write to `/workspace/findings/FIND-001.md` lands at
-`~/.decepticon/workspace/<slug>/findings/FIND-001.md` on the host and is
+`~/.mirage/workspace/<slug>/findings/FIND-001.md` on the host and is
 visible to the web dashboard (which mounts the same tree read-only).
 
 **Engagement isolation is physical, not state-level.** Each engagement is
@@ -168,7 +168,7 @@ drift when sub-shells, background jobs, or tool wrappers change the working
 directory mid-task. Agents must not assume `pwd` equals the engagement root
 after any `cd`.
 
-**The orchestrator (decepticon) has no bash tool at all.** It only has
+**The orchestrator (mirage) has no bash tool at all.** It only has
 versioned OPPLAN tools (`commit_opplan`, `update_objective`, `get_objective`,
 `list_objectives`, plan-fact operations) plus the workspace file tools (`read_file`, `write_file`,
 `ls`) for reading sub-agent artifacts. All offensive work is delegated via
@@ -359,15 +359,15 @@ The host-mounted workspace tree is what the clients render.
   flushing for callers that explicitly install its handler/state provider. It
   is not wired into the current server startup; do not assume every SIGINT or
   SIGTERM produces a partial report or flushes in-flight evidence.
-- **Orphan reaping** — on daemon startup, decepticon-named tmux sockets from
+- **Orphan reaping** — on daemon startup, mirage-named tmux sockets from
   a crashed prior run are reaped before new sessions start.
 
 ---
 
 ## 14. Writing a plugin agent that fits the contract
 
-A community/downstream plugin agent (registered under the `decepticon.subagents`
-entry-point group, declaring `parent_agents=("decepticon",)`) inherits the
+A community/downstream plugin agent (registered under the `mirage.subagents`
+entry-point group, declaring `parent_agents=("mirage",)`) inherits the
 file contract for free if it:
 
 1. **Mounts `FilesystemMiddleware`** so it gets the scoped `/workspace`
