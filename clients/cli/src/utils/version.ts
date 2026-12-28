@@ -10,13 +10,11 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 function readVersion(): string {
-  // Prefer the injected release tag (set by the launcher from ~/.decepticon/.version)
+  // Prefer the injected release tag (set by the launcher from ~/.mirage/.version)
   // so the status bar reflects the actual running deployment version, not the
   // npm package version baked into the Docker image.
-  const envVersion = process.env.DECEPTICON_VERSION?.trim()
-    .replace(/^v/, "")
-    .replace(/^(\d+\.\d+\.\d+)\.dev0$/, "$1-dev");
-  if (envVersion && !["0.0.0", "dev", "latest"].includes(envVersion)) return envVersion;
+  const envVersion = process.env.MIRAGE_VERSION;
+  if (envVersion && envVersion !== "latest") return envVersion;
 
   try {
     const __filename = fileURLToPath(import.meta.url);
@@ -24,9 +22,9 @@ function readVersion(): string {
     // version.ts → src/utils/version.ts → ../../package.json
     const pkgPath = join(__dirname, "..", "..", "package.json");
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
-    return pkg.version && pkg.version !== "0.0.0" ? pkg.version : "2.2.2-dev";
+    return pkg.version ?? "0.0.0";
   } catch {
-    return "2.2.2-dev";
+    return "0.0.0";
   }
 }
 

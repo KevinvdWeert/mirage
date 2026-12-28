@@ -17,9 +17,9 @@ import (
 	"charm.land/huh/v2"
 	"golang.org/x/term"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/compose"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/ui"
 )
 
 // ConfigManifestAsset is the name of the sha256sum-format manifest the
@@ -32,7 +32,7 @@ const ConfigManifestAsset = "config-checksums.txt"
 const BinaryChecksumsAsset = "checksums.txt"
 
 const (
-	Repo       = "BitterSecurity/Decepticon"
+	Repo       = "KevinvdWeert/mirage"
 	RawBaseURL = "https://raw.githubusercontent.com/" + Repo
 )
 
@@ -56,7 +56,7 @@ var executableFn = os.Executable
 //   - ChannelLatest (default): the newest FINAL release, immediately (GitHub
 //     "latest", which excludes pre-releases). Maps to GHCR ":latest".
 //
-// Selected via the "DECEPTICON_CHANNEL" key in ".env".
+// Selected via the "MIRAGE_CHANNEL" key in ".env".
 type Channel string
 
 const (
@@ -69,12 +69,12 @@ var nowFn = time.Now
 
 // stableSoak is how long a final release must bake on the latest channel
 // before the stable channel adopts it (Claude-Code-style ~1 week).
-// Override with DECEPTICON_STABLE_SOAK_DAYS. A var so tests can pin it.
+// Override with MIRAGE_STABLE_SOAK_DAYS. A var so tests can pin it.
 var stableSoak = resolveStableSoak()
 
 func resolveStableSoak() time.Duration {
 	const def = 7 * 24 * time.Hour
-	raw := strings.TrimSpace(os.Getenv("DECEPTICON_STABLE_SOAK_DAYS"))
+	raw := strings.TrimSpace(os.Getenv("MIRAGE_STABLE_SOAK_DAYS"))
 	if raw == "" {
 		return def
 	}
@@ -85,7 +85,7 @@ func resolveStableSoak() time.Duration {
 	return time.Duration(days * 24 * float64(time.Hour))
 }
 
-// ResolveChannel normalizes a raw "DECEPTICON_CHANNEL" value. Empty or
+// ResolveChannel normalizes a raw "MIRAGE_CHANNEL" value. Empty or
 // unrecognized values resolve to the default (latest).
 func ResolveChannel(raw string) Channel {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
@@ -342,15 +342,15 @@ func parseUint(s string) (int, bool) {
 // from GitHub's CDN; the release asset is the authoritative integrity
 // pin for the same tag.
 //
-// Branch-tracking installs (DECEPTICON_BRANCH set in .env, no release
+// Branch-tracking installs (MIRAGE_BRANCH set in .env, no release
 // asset available) fall back to the legacy download-without-verify
 // behavior with a warning. “release == nil“ exists for this path.
 func SyncConfigFiles(branch string, release *Release) error {
-	home := config.DecepticonHome()
+	home := config.MirageHome()
 	files := map[string]string{
 		// docker-compose.opscontrol.yml is intentionally absent: it is
 		// LAUNCHER-MANAGED (cmd/opscontrol/supervisor.go embeds the
-		// body and writes it at every `decepticon start`), so the file
+		// body and writes it at every `mirage cli start`), so the file
 		// is never downloaded, never manifest-verified, and never
 		// release-tied. Previously every overlay change forced a point
 		// release with a "no checksum entry" sync warning.
@@ -546,15 +546,6 @@ func replaceExecutable(tmpPath, execPath string) error {
 	return nil
 }
 
-// binaryAssetName matches the standalone binary names published by GoReleaser.
-func binaryAssetName(goos, goarch string) string {
-	name := "decepticon-" + goos + "-" + goarch
-	if goos == "windows" {
-		name += ".exe"
-	}
-	return name
-}
-
 // SelfUpdate downloads and replaces the current binary. The download is
 // verified against “checksums.txt“ (GoReleaser-produced) before the
 // executable swap — a tampered binary on the GitHub CDN never reaches
@@ -562,11 +553,7 @@ func binaryAssetName(goos, goarch string) string {
 // verification (no “checksums.txt“ asset) emit a warning and fall
 // back to the legacy unverified replace.
 func SelfUpdate(release *Release) error {
-	return selfUpdate(release, nil)
-}
-
-func selfUpdate(release *Release, beforeReplace func(string) error) error {
-	assetName := binaryAssetName(runtime.GOOS, runtime.GOARCH)
+	assetName := fmt.Sprintf("mirage-%s-%s", runtime.GOOS, runtime.GOARCH)
 
 	downloadURL := assetURL(release, assetName)
 	if downloadURL == "" {
@@ -585,30 +572,27 @@ func selfUpdate(release *Release, beforeReplace func(string) error) error {
 		return fmt.Errorf("download binary: HTTP %d", resp.StatusCode)
 	}
 
-	// Write to a unique same-directory temp file first. A fixed .tmp path
-	// could truncate a prior failed download or an unrelated local file.
+	// Write to temp file first
 	execPath, err := executableFn()
 	if err != nil {
 		return fmt.Errorf("get executable path: %w", err)
 	}
 
+	tmpPath := execPath + ".tmp"
 	// Create temp file owner-only so an unverified binary is never
 	// world-readable or executable. Chmod to 0o755 happens only after
 	// checksum verification succeeds, immediately before the rename.
-	tmp, err := os.CreateTemp(filepath.Dir(execPath), ".decepticon.download-*")
+	tmp, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return fmt.Errorf("create temp file: %w", err)
 	}
-	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
 
 	if _, err := io.Copy(tmp, resp.Body); err != nil {
 		tmp.Close()
+		os.Remove(tmpPath)
 		return fmt.Errorf("write binary: %w", err)
 	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close binary staging file: %w", err)
-	}
+	tmp.Close()
 
 	// Verify the downloaded binary before swapping it into place. If the
 	// release predates checksum publishing (pre-1.0.27) fetchManifest
@@ -616,66 +600,42 @@ func selfUpdate(release *Release, beforeReplace func(string) error) error {
 	// upgrade paths working while the new check rolls out.
 	manifest, err := fetchManifest(client, release, BinaryChecksumsAsset)
 	if err != nil {
+		os.Remove(tmpPath)
 		return fmt.Errorf("fetch binary checksums: %w", err)
 	}
 	if manifest != nil {
 		if err := verifyAgainstManifest(tmpPath, assetName, manifest); err != nil {
+			os.Remove(tmpPath)
 			return fmt.Errorf("verify binary: %w", err)
 		}
 	}
 
 	// Verification passed — make the binary executable before renaming.
 	if err := os.Chmod(tmpPath, 0o755); err != nil {
+		os.Remove(tmpPath)
 		return fmt.Errorf("chmod temp file: %w", err)
-	}
-	if beforeReplace != nil {
-		if err := beforeReplace(execPath); err != nil {
-			return fmt.Errorf("preserve current binary: %w", err)
-		}
 	}
 
 	// Atomic replace on POSIX. Windows first moves the running image aside
 	// because an executable cannot be overwritten while it is in use.
 	if err := replaceExecutable(tmpPath, execPath); err != nil {
+		os.Remove(tmpPath)
 		return fmt.Errorf("replace binary: %w", err)
 	}
 
+	ui.Success("Binary updated to " + release.TagName)
 	return nil
 }
 
 // WriteVersion writes the version to .version file.
 func WriteVersion(version string) error {
-	versionFile := filepath.Join(config.DecepticonHome(), ".version")
-	return writeVersionFile(versionFile, version, os.Rename)
-}
-
-func writeVersionFile(path, version string, rename func(string, string) error) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".version.tmp-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err = tmp.WriteString(strings.TrimPrefix(version, "v")); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err = tmp.Chmod(0o644); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err = tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err = tmp.Close(); err != nil {
-		return err
-	}
-	return rename(tmp.Name(), path)
+	versionFile := filepath.Join(config.MirageHome(), ".version")
+	return os.WriteFile(versionFile, []byte(strings.TrimPrefix(version, "v")), 0o644)
 }
 
 // NotifyIfUpdateAvailable checks GitHub releases and prints a non-blocking
 // update notice. It never mutates the binary, config files, or Docker images;
-// users apply updates explicitly with `decepticon update`.
+// users apply updates explicitly with `mirage cli update`.
 //
 // Used as the fallback path when “PromptIfUpdateAvailable“ cannot present
 // an interactive prompt (e.g. stdin is not a TTY in CI / piped invocation).
@@ -690,146 +650,22 @@ func NotifyIfUpdateAvailable(currentVersion string, ch Channel) bool {
 	}
 
 	ui.Info(fmt.Sprintf("Update available (%s channel): %s -> %s", ch, displayVersion(currentVersion), release.TagName))
-	ui.DimText("Run `decepticon update` to upgrade.")
+	ui.DimText("Run `mirage cli update` to upgrade.")
 	return true
 }
 
 // ApplyUpdate runs the full upgrade flow: SyncConfigFiles, Docker image
 // pull, SelfUpdate (binary), WriteVersion. Shared between the
-// “decepticon update“ command and the interactive launch-time prompt.
+// “mirage cli update“ command and the interactive launch-time prompt.
 //
 // “ref“ is the git ref used for “SyncConfigFiles“ — “release.TagName“
 // for tagged releases, or a branch name for development tracking.
 //
-// Steps stop at the first failure. Configuration writes and image pulls are
-// not transactional; errors describe which earlier steps may have applied.
-// The version stamp advances only after every upgrade step succeeds.
+// Errors from individual steps are surfaced as warnings via ui rather
+// than propagated, so a transient image-pull failure does not abort the
+// otherwise-completed binary update. The caller is responsible for
+// surfacing the final state.
 func ApplyUpdate(release *Release, ref string) error {
-	if err := RefreshConfigAndImages(release, ref); err != nil {
-		return err
-	}
-	return applyBinaryAndVersion(release, WriteVersion, restoreExecutable)
-}
-
-func applyBinaryAndVersion(release *Release, writeVersion func(string) error, restore func(string, string) error) error {
-	var execPath, backupPath string
-	if err := selfUpdate(release, func(path string) error {
-		execPath = path
-		var err error
-		backupPath, err = backupExecutable(path)
-		return err
-	}); err != nil {
-		if backupPath != "" {
-			return fmt.Errorf("configuration and Docker images refreshed; binary update: %w; previous binary retained at %s", err, backupPath)
-		}
-		return fmt.Errorf("configuration and Docker images refreshed; binary update: %w", err)
-	}
-	if err := writeVersion(release.TagName); err != nil {
-		if restoreErr := restore(backupPath, execPath); restoreErr != nil {
-			return fmt.Errorf("write version stamp: %w; binary restore failed: %v; previous binary retained at %s", err, restoreErr, backupPath)
-		}
-		return fmt.Errorf("configuration and Docker images refreshed; binary restored after version stamp failure: %w", err)
-	}
-	if err := os.Remove(backupPath); err != nil {
-		ui.Warning("Previous launcher backup retained at " + backupPath + ": " + err.Error())
-	}
-	ui.Success("Binary updated to " + release.TagName)
-	return nil
-}
-
-func backupExecutable(execPath string) (string, error) {
-	info, err := os.Lstat(execPath)
-	if err != nil {
-		return "", err
-	}
-	if !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
-		return "", fmt.Errorf("launcher path is not a regular file or symlink: %s", execPath)
-	}
-	backup, err := os.CreateTemp(filepath.Dir(execPath), ".decepticon.rollback-*")
-	if err != nil {
-		return "", err
-	}
-	path := backup.Name()
-	if err := backup.Close(); err != nil {
-		os.Remove(path)
-		return "", err
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		link, err := os.Readlink(execPath)
-		if err != nil {
-			os.Remove(path)
-			return "", err
-		}
-		if err := os.Remove(path); err != nil {
-			return "", err
-		}
-		if err := os.Symlink(link, path); err != nil {
-			return "", err
-		}
-		return path, nil
-	}
-	src, err := os.Open(execPath)
-	if err != nil {
-		os.Remove(path)
-		return "", err
-	}
-	defer src.Close()
-	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0)
-	if err != nil {
-		os.Remove(path)
-		return "", err
-	}
-	if _, err = io.Copy(dst, src); err == nil {
-		err = dst.Chmod(info.Mode())
-	}
-	if err == nil {
-		err = dst.Sync()
-	}
-	closeErr := dst.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		os.Remove(path)
-		return "", err
-	}
-	return path, nil
-}
-
-func restoreExecutable(backupPath, execPath string) error {
-	if runtime.GOOS != "windows" {
-		return os.Rename(backupPath, execPath)
-	}
-	failed, err := os.CreateTemp(filepath.Dir(execPath), ".decepticon.failed-*")
-	if err != nil {
-		return err
-	}
-	failedPath := failed.Name()
-	if err := failed.Close(); err != nil {
-		os.Remove(failedPath)
-		return err
-	}
-	if err := os.Remove(failedPath); err != nil {
-		return err
-	}
-	if err := os.Rename(execPath, failedPath); err != nil {
-		return fmt.Errorf("move candidate aside: %w", err)
-	}
-	if err := os.Rename(backupPath, execPath); err != nil {
-		if candidateErr := os.Rename(failedPath, execPath); candidateErr != nil {
-			return fmt.Errorf("restore previous binary: %w (candidate restore failed: %v; candidate retained at %s)", err, candidateErr, failedPath)
-		}
-		return fmt.Errorf("restore previous binary: %w", err)
-	}
-	if err := os.Remove(failedPath); err != nil {
-		ui.Warning("Previous binary restored; uncommitted candidate retained at " + failedPath)
-	}
-	return nil
-}
-
-// RefreshConfigAndImages refreshes release configuration and images without
-// replacing the launcher or advancing the installed-version stamp.
-func RefreshConfigAndImages(release *Release, ref string) error {
 	if release == nil {
 		return fmt.Errorf("nil release")
 	}
@@ -844,14 +680,21 @@ func RefreshConfigAndImages(release *Release, ref string) error {
 		syncRelease = nil
 	}
 	if err := SyncConfigFiles(ref, syncRelease); err != nil {
-		return fmt.Errorf("config sync (some configuration files may have changed; binary and version stamp unchanged): %w", err)
+		ui.Warning("Config sync: " + err.Error())
 	}
 
 	c := compose.New()
 	targetVersion := strings.TrimPrefix(release.TagName, "v")
 	ui.Info("Pulling Docker images (" + targetVersion + ")...")
 	if err := c.Pull(targetVersion); err != nil {
-		return fmt.Errorf("configuration refreshed; image pull (some images may have downloaded; binary and version stamp unchanged): %w", err)
+		ui.Warning("Image pull: " + err.Error())
+	}
+
+	if err := SelfUpdate(release); err != nil {
+		return fmt.Errorf("binary update: %w", err)
+	}
+	if err := WriteVersion(release.TagName); err != nil {
+		ui.Warning("Write version stamp: " + err.Error())
 	}
 	return nil
 }
@@ -915,7 +758,7 @@ func PromptIfUpdateAvailable(currentVersion string, ch Channel) (bool, error) {
 	if !confirmed {
 		ui.DimText(
 			"Continuing with " + displayVersion(currentVersion) +
-				". Run `decepticon update` later to upgrade.",
+				". Run `mirage cli update` later to upgrade.",
 		)
 		return false, nil
 	}
@@ -941,12 +784,12 @@ func displayVersion(version string) string {
 }
 
 // resolveUpdateRef picks the git ref for SyncConfigFiles: an explicit
-// DECEPTICON_BRANCH override in .env, otherwise the release tag.
+// MIRAGE_BRANCH override in .env, otherwise the release tag.
 func resolveUpdateRef(release *Release) string {
 	ref := release.TagName
 	if config.EnvExists() {
 		if env, lerr := config.LoadEnv(config.EnvPath()); lerr == nil {
-			if branch := strings.TrimSpace(env["DECEPTICON_BRANCH"]); branch != "" {
+			if branch := strings.TrimSpace(env["MIRAGE_BRANCH"]); branch != "" {
 				ref = branch
 			}
 		}
@@ -959,14 +802,16 @@ func resolveUpdateRef(release *Release) string {
 // binary after the user approves the interactive prompt.
 func applyAndReexec(release *Release, currentVersion string) (bool, error) {
 	if err := ApplyUpdate(release, resolveUpdateRef(release)); err != nil {
-		return false, fmt.Errorf("update incomplete; running launcher is still %s: %w", displayVersion(currentVersion), err)
+		ui.Warning("Update failed: " + err.Error())
+		ui.DimText("Continuing with " + displayVersion(currentVersion) + ".")
+		return false, nil
 	}
 	ui.Success("Update complete — restarting with " + release.TagName + "...")
 	if err := reexecSelf(); err != nil {
 		// Re-exec failed: tell the user to restart manually rather than
 		// silently keep running the old in-memory image.
 		ui.Warning("Re-exec failed: " + err.Error())
-		ui.DimText("Run `decepticon` again to use the new version.")
+		ui.DimText("Run `mirage` again to use the new version.")
 		os.Exit(0)
 	}
 	// POSIX exec replaces the process — control never reaches here. The

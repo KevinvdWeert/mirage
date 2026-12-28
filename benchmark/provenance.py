@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from benchmark.schemas import RunProvenance
-from decepticon_core.types.llm import AuthMethod
+from mirage_core.types.llm import AuthMethod
 
 _SENSITIVE_KEY = re.compile(
     r"(?:api[_-]?key|authorization|cookie|credential|password|secret|session|token)",
@@ -29,31 +29,40 @@ class ProvenanceCaptureError(RuntimeError):
 
 
 def capture_declared_model_assignments() -> tuple[str, dict[str, list[str]]]:
-    raw_priority = os.environ.get("DECEPTICON_AUTH_PRIORITY", "")
+    raw_priority = os.environ.get("MIRAGE_AUTH_PRIORITY", "")
     tokens = [token.strip().lower() for token in raw_priority.split(",") if token.strip()]
     if not tokens:
         raise ProvenanceCaptureError(
-            "DECEPTICON_AUTH_PRIORITY must be explicit for reproducible benchmarks"
+            "MIRAGE_AUTH_PRIORITY must be explicit for reproducible benchmarks"
         )
     try:
         methods = [AuthMethod(token) for token in tokens]
     except ValueError as exc:
         raise ProvenanceCaptureError("invalid model provenance configuration") from exc
     if len(set(methods)) != len(methods):
-        raise ProvenanceCaptureError("DECEPTICON_AUTH_PRIORITY contains duplicates")
-    stack_name = os.environ.get("DECEPTICON_STACK_NAME", "").strip()
-    container = f"decepticon-{stack_name}-langgraph" if stack_name else "decepticon-langgraph"
+        raise ProvenanceCaptureError("MIRAGE_AUTH_PRIORITY contains duplicates")
+    stack_name = os.environ.get("MIRAGE_STACK_NAME", "").strip()
+    container = f"mirage-{stack_name}-langgraph" if stack_name else "mirage-langgraph"
+    script = """import json, os
+from mirage.llm.factory import LLMFactory
+factory = LLMFactory()
+chains = {}
+for role, assignment in factory._mapping.assignments.items():
+    effective = factory._compose_assignment(role, assignment)
+    chains[role] = [effective.primary, *effective.fallbacks]
+os.write(1, ('MIRAGE_PROVENANCE=' + json.dumps({'auth_priority': os.getenv('MIRAGE_AUTH_PRIORITY', ''), 'profile': os.getenv('MIRAGE_MODEL_PROFILE', 'eco'), 'assignments': chains})).encode())
+"""
     try:
         completed = subprocess.run(
-            ["docker", "exec", container, "decepticon-quantum-server", "provenance"],
+            ["docker", "exec", container, "python", "-c", script],
             check=True,
             capture_output=True,
             text=True,
         )
         raw = next(
-            line.removeprefix("DECEPTICON_PROVENANCE=")
+            line.removeprefix("MIRAGE_PROVENANCE=")
             for line in reversed(completed.stdout.splitlines())
-            if line.startswith("DECEPTICON_PROVENANCE=")
+            if line.startswith("MIRAGE_PROVENANCE=")
         )
         payload = json.loads(raw)
         profile = payload["profile"]
@@ -75,14 +84,14 @@ def capture_declared_model_assignments() -> tuple[str, dict[str, list[str]]]:
         TypeError,
         ValueError,
     ) as exc:
-        raise ProvenanceCaptureError("cannot read effective models from quantum runtime") from exc
+        raise ProvenanceCaptureError("cannot read effective models from langgraph") from exc
 
 
 def capture_container_images(explicit_refs: list[str]) -> dict[str, str]:
-    stack_name = os.environ.get("DECEPTICON_STACK_NAME", "").strip()
-    project = os.environ.get("DECEPTICON_COMPOSE_PROJECT", "").strip()
+    stack_name = os.environ.get("MIRAGE_STACK_NAME", "").strip()
+    project = os.environ.get("MIRAGE_COMPOSE_PROJECT", "").strip()
     if not project:
-        project = f"decepticon-{stack_name}" if stack_name else "decepticon"
+        project = f"mirage-{stack_name}" if stack_name else "mirage"
     try:
         running = subprocess.run(
             [

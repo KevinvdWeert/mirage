@@ -17,8 +17,7 @@
           "api_key": "os.environ/GEMINI_API_KEY"
         },
         "minimax": {
-          "api_key": "os.environ/MINIMAX_API_KEY",
-          "api_base": null
+          "api_key": "os.environ/MINIMAX_API_KEY"
         },
         "deepseek": {
           "api_key": "os.environ/DEEPSEEK_API_KEY"
@@ -70,12 +69,6 @@
         },
         "cheaperinference": {
           "api_key": "os.environ/CHEAPER_INFERENCE_API_KEY"
-        },
-        "opencode_go": {
-          "api_key": "os.environ/OPENCODE_GO_API_KEY",
-          "extra_headers": {
-            "x-opencode-session": "decepticon"
-          }
         }
       },
       "exclude": [
@@ -897,8 +890,7 @@
           "api_key": "os.environ/GEMINI_API_KEY"
         },
         "minimax": {
-          "api_key": "os.environ/MINIMAX_API_KEY",
-          "api_base": null
+          "api_key": "os.environ/MINIMAX_API_KEY"
         },
         "deepseek": {
           "api_key": "os.environ/DEEPSEEK_API_KEY"
@@ -971,12 +963,6 @@
         },
         "opencode_zen": {
           "api_key": "os.environ/OPENCODE_API_KEY"
-        },
-        "opencode_go": {
-          "api_key": "os.environ/OPENCODE_GO_API_KEY",
-          "extra_headers": {
-            "x-opencode-session": "decepticon"
-          }
         },
         "kimi_code": {
           "api_key": "os.environ/KIMI_API_KEY"
@@ -2173,12 +2159,6 @@
         "openai/gpt-5.6-sol",
         "openai/gpt-5.6-terra",
         "openai/gpt-5.6-luna"
-      ],
-      "Current prod / opencode_go": [
-        "opencode_go/kimi-k3",
-        "opencode_go/glm-5.3",
-        "opencode_go/deepseek-v4.1-flash",
-        "opencode_go/minimax-m3"
       ],
       "Current prod / opencode_zen": [
         "opencode_zen/kimi-k3",

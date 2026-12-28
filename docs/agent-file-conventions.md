@@ -1,11 +1,11 @@
 # Agent File & Reporting Conventions
 
-> How Decepticon's agents write to disk, hand work off to each other, and
+> How Mirage's agents write to disk, hand work off to each other, and
 > report back to the orchestrator. For process and authorization ownership,
 > use the [extension contract](design/extension-contract.md). Live objective
 > schemas and pinned workflow artifacts govern each execution.
 
-Decepticon's multi-agent loop is **file-mediated, not memory-mediated**.
+Mirage's multi-agent loop is **file-mediated, not memory-mediated**.
 Each specialist agent is spawned with a fresh context window (no parent
 transcript), does its work, writes its results to agreed-upon paths in the
 engagement workspace, and returns a short summary. The orchestrator reads
@@ -39,25 +39,23 @@ between that virtual path and the host disk:
 
 | Layer | Component | Responsibility |
 |-------|-----------|----------------|
-| Agent-facing | Source Quantum mounts `DecepticonFilesystemMiddleware`. Published `v2.2.2` uses `FilesystemMiddleware` (`middleware/filesystem.py`). Both expose file tools and no `execute` tool. Shell goes through the bash tool. |
-| Engagement scoping | Source Quantum uses `EngagementBackend` and `WorkspaceScope`. Published `v2.2.2` uses `EngagementFilesystemBackend`. Both map virtual `/workspace` onto the run workspace and reject path traversal such as `/workspace/../etc`. Both write a `.engagement` marker at the root on first use. |
-| Transport | Source Quantum uses the admitted OpenShell backend when `DECEPTICON_OPENSHELL_ENDPOINT` is set. Published `v2.2.2` uses `HTTPSandbox` (`backends/http_sandbox.py`) over HTTP to the sandbox daemon. |
+| Agent-facing | `FilesystemMiddleware` (`middleware/filesystem.py`) | Exposes `ls / read / write / edit / grep / glob / download_files`. No `execute` tool — shell goes through the bash tool. |
+| Engagement scoping | `EngagementFilesystemBackend` | Maps virtual `/workspace` → real `/workspace/<engagement-slug>` and rejects path traversal (`/workspace/../etc`). Writes a `.engagement` marker at the root on first use. |
+| Transport | `HTTPSandbox` (`backends/http_sandbox.py`) | Forwards every file op over HTTP to the sandbox daemon (`/upload_files`, `/download_files`, …). |
 
-The Kali sandbox image runs `decepticon_sandbox.server` over
-`decepticon_sandbox.kernel`. Source Quantum file tools reach an admitted
-OpenShell sandbox when the endpoint is set. When the endpoint is empty, Quantum
-uses a development state backend. Published `v2.2.2` uses the HTTP sandbox
-daemon. The container `/workspace` is **bind-mounted** from the host:
+Inside the sandbox container, the daemon (`sandbox_server/app.py` wrapping
+`sandbox_kernel/`) executes the actual disk operations. The container's
+`/workspace` is **bind-mounted** from the host:
 
 ```
-~/.decepticon/workspace/<engagement-slug>/   (host)
+~/.mirage/workspace/<engagement-slug>/   (host)
         ⇅  docker volume bind
 /workspace/                                   (container, what the agent sees)
 ```
 
 So a write to `/workspace/findings/FIND-001.md` lands at
-`~/.decepticon/workspace/<slug>/findings/FIND-001.md` on the host, where
-operators and host tools can read it directly.
+`~/.mirage/workspace/<slug>/findings/FIND-001.md` on the host and is
+visible to the web dashboard (which mounts the same tree read-only).
 
 **Engagement isolation is physical, not state-level.** Each engagement is
 its own subdirectory; the scoping backend prevents any agent from reaching
@@ -68,15 +66,12 @@ bound directory.
 Two side-channel logs live alongside the workspace and are written by
 middleware, not agents:
 
-- `events.jsonl` — append-only structured event log. Source Quantum writes it
-  from `EventLogMiddleware` in `runtime/quantum-agent/src/event_log.rs`. The
-  Python package path uses `EventLogMiddleware` in
-  `packages/decepticon/decepticon/middleware/event_logging.py`. The log records
-  engagement start, agent turns, LLM/tool calls, findings, and OPPLAN updates.
-  Failures here never break the agent.
-  Source Quantum writes `ts`, `type`, `payload`, and optional `agent`.
-  The HMAC chain with `prev_hash`, `hash`, and `hmac` is on the evidence
-  manifest in `runtime/quantum-agent/src/evidence.rs`, not on `events.jsonl`.
+- `events.jsonl` — append-only structured event log (`EventLogMiddleware`,
+  `runtime/event_log.py`): engagement start, agent turns, LLM/tool calls,
+  findings, OPPLAN updates. Failures here never break the agent.
+- `audit/roe-decisions.jsonl` — HMAC-chained RoE decision ledger (`_audit_sink.py`).
+  Every RoE pass/refuse is stamped with `seq`, `hash`, `prev_hash`, `hmac`;
+  tampering with record N invalidates all later records.
 
 ---
 
@@ -155,11 +150,9 @@ The filesystem middleware exposes these tools to every agent that mounts it:
 | `grep(pattern, …)` | Search workspace file contents |
 | `download_files(...)` | Pull files out of the sandbox |
 
-There is no `execute`/shell tool in the filesystem middleware. Command
-execution flows through the bash tools. Source Quantum attaches those tools
-after OpenShell admission. Published `v2.2.2` uses `HTTPSandbox` and the
-sandbox kernel, which runs in persistent tmux sessions and logs to
-`.sessions/<name>.log`.
+There is no `execute`/shell tool in the filesystem middleware — all command
+execution flows through the four bash tools using `HTTPSandbox` and the sandbox kernel,
+which runs in persistent tmux sessions and logs to `.sessions/<name>.log`.
 
 **The `${WORKSPACE}` anchor (hard rule).** Operational agents'
 first bash action sets and exports the workspace root:
@@ -175,7 +168,7 @@ drift when sub-shells, background jobs, or tool wrappers change the working
 directory mid-task. Agents must not assume `pwd` equals the engagement root
 after any `cd`.
 
-**The orchestrator (decepticon) has no bash tool at all.** It only has
+**The orchestrator (mirage) has no bash tool at all.** It only has
 versioned OPPLAN tools (`commit_opplan`, `update_objective`, `get_objective`,
 `list_objectives`, plan-fact operations) plus the workspace file tools (`read_file`, `write_file`,
 `ls`) for reading sub-agent artifacts. All offensive work is delegated via
@@ -343,6 +336,12 @@ core capability stays benchmark-agnostic.
 
 The host-mounted workspace tree is what the clients render.
 
+- **Web dashboard** (`clients/web`): the Documents page scans the folders
+  `recon`, `exploit`, `post-exploit`, `findings`, `report` via
+  `/api/workspace/<name>/files` and renders a folder tree + file viewer
+  (`.md` / `.json` / plaintext), with per-domain icons. `plan/` is excluded
+  from Documents — it has its own Plan page. The Findings viewer parses
+  `findings/FIND-NNN.md` directly.
 - **CLI** (`clients/cli`): no dedicated file browser; sub-agent tool calls
   and results stream through `StreamingRunnable` (LangGraph SDK), so findings
   appear inline in the event flow as they are written.
@@ -356,29 +355,23 @@ The host-mounted workspace tree is what the clients render.
 - **Survival across summarization** — agents write SUMMARY/credentials/probe
   logs to disk *before* anything else precisely so the next cold-context
   cycle can resume from files rather than memory.
-- **Shutdown helper** — `packages/decepticon/decepticon/runtime/shutdown.py`
-  provides bounded best-effort flushing for callers that explicitly install its
-  handler and state provider. It is not wired into the current server startup.
-  Do not assume every SIGINT or SIGTERM produces a partial report or flushes
-  in-flight evidence.
-- **Orphan reaping** — on daemon startup, decepticon-named tmux sockets from
+- **Shutdown helper** — `runtime/shutdown.py` provides bounded best-effort
+  flushing for callers that explicitly install its handler/state provider. It
+  is not wired into the current server startup; do not assume every SIGINT or
+  SIGTERM produces a partial report or flushes in-flight evidence.
+- **Orphan reaping** — on daemon startup, mirage-named tmux sockets from
   a crashed prior run are reaped before new sessions start.
 
 ---
 
 ## 14. Writing a plugin agent that fits the contract
 
-Source Quantum registers plugin graphs from
-`runtime/quantum-agent/src/runtime_bundles.rs` when the plugins bundle is
-selected and OpenShell admission is present. A community or downstream plugin
-agent on the Python package path registers under the `decepticon.subagents`
-entry-point group and declares `parent_agents=("decepticon",)`. That agent
-inherits the file contract for free if it:
+A community/downstream plugin agent (registered under the `mirage.subagents`
+entry-point group, declaring `parent_agents=("mirage",)`) inherits the
+file contract for free if it:
 
-1. **Mounts the filesystem slot** so it gets the scoped `/workspace`
-   tools — never write outside `/workspace`. Source Quantum mounts
-   `DecepticonFilesystemMiddleware`. Published `v2.2.2` mounts
-   `FilesystemMiddleware`.
+1. **Mounts `FilesystemMiddleware`** so it gets the scoped `/workspace`
+   tools — never write outside `/workspace`.
 2. **Anchors `${WORKSPACE}`** in its first bash call and uses absolute
    workspace paths for every artifact.
 3. **Writes findings via the finding protocol** — `load_skill(

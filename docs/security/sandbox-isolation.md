@@ -24,6 +24,7 @@ sandbox:
   cap_drop: [ALL]
   cap_add:
     - NET_RAW          # nmap SYN scans
+    - NET_ADMIN        # raw routing
     - NET_BIND_SERVICE # low ports
     - SYS_PTRACE       # frida / gdb (Reverser)
     - SETUID
@@ -37,7 +38,7 @@ sandbox:
   mem_limit: 4g
   pids_limit: 4096
   volumes:
-    - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
+    - ${MIRAGE_ENGAGEMENT_WORKSPACE:-${MIRAGE_HOME:-~/.mirage}/workspace}:/workspace
 ```
 
 What this gets right:
@@ -67,12 +68,12 @@ What's still wrong:
 ## Proposed target: per-engagement sandbox containers
 
 The following sketch is not an implemented launcher contract. In particular,
-`DECEPTICON_PER_ENGAGEMENT_SANDBOX` and `DECEPTICON_SANDBOX_RUNTIME` are design
+`MIRAGE_PER_ENGAGEMENT_SANDBOX` and `MIRAGE_SANDBOX_RUNTIME` are design
 ideas, not supported configuration flags in current main. The process limit in
 the historical sketch is not the current Compose value.
 
 The launcher already chooses the engagement, sets
-`DECEPTICON_ENGAGEMENT_WORKSPACE`, and runs `docker compose up`. The
+`MIRAGE_ENGAGEMENT_WORKSPACE`, and runs `docker compose up`. The
 minimum-invasive evolution is one extra layer between "engagement
 chosen" and "compose up":
 
@@ -87,7 +88,7 @@ launcher.sandbox_lifecycle.Acquire(engagement_slug)
     │  - if no:  docker run, return SandboxHandle(url, token)
     │
     ▼
-SANDBOX_URL=http://decepticon-sandbox-<slug>:9999
+SANDBOX_URL=http://mirage-sandbox-<slug>:9999
 SANDBOX_TOKEN=<rotated per acquire>
     │
     ▼
@@ -99,7 +100,7 @@ agent reaches its own sandbox via the URL+token
 
 Per-engagement container properties:
 
-- Container name: `decepticon-sandbox-<engagement-slug>`.
+- Container name: `mirage-sandbox-<engagement-slug>`.
 - Per-engagement Docker network: `sandbox-net-<engagement-slug>` so
   engagement A's container cannot reach engagement B's container even
   on the same host.
@@ -133,7 +134,7 @@ type Lifecycle struct {
 }
 
 func (l *Lifecycle) Acquire(slug string) (*Handle, error) {
-    name := "decepticon-sandbox-" + slug
+    name := "mirage-sandbox-" + slug
     netName := "sandbox-net-" + slug
 
     // 1. Ensure per-engagement network exists.
@@ -150,7 +151,7 @@ func (l *Lifecycle) Acquire(slug string) (*Handle, error) {
             "--name", name,
             "--network", netName,
             "--cap-drop=ALL",
-            "--cap-add=NET_RAW",
+            "--cap-add=NET_RAW", "--cap-add=NET_ADMIN",
             "--cap-add=NET_BIND_SERVICE", "--cap-add=SYS_PTRACE",
             "--cap-add=SETUID", "--cap-add=SETGID",
             "--cap-add=CHOWN", "--cap-add=DAC_OVERRIDE",
@@ -173,7 +174,7 @@ func (l *Lifecycle) Acquire(slug string) (*Handle, error) {
 }
 
 func (l *Lifecycle) Release(slug string, archive bool) error {
-    name := "decepticon-sandbox-" + slug
+    name := "mirage-sandbox-" + slug
     if archive {
         // tar /workspace/.sessions and .scratch to .archive/<ts>.tar.zst
         l.archive(slug)
@@ -192,7 +193,7 @@ before issuing `docker compose up`, sets `SANDBOX_URL` and
 
 The existing `sandbox` service in `docker-compose.yml` stays as the
 **dev / single-engagement** entry point. The per-engagement spawner is
-opt-in via `DECEPTICON_PER_ENGAGEMENT_SANDBOX=1` so existing dogfood
+opt-in via `MIRAGE_PER_ENGAGEMENT_SANDBOX=1` so existing dogfood
 runs are unchanged.
 
 ## Why not Firecracker / gVisor?
@@ -208,32 +209,32 @@ KVM (no macOS, no Windows desktop). Multi-tenant deployments need separately qua
 gVisor is the middle ground: same Docker UX, intercepts every syscall
 through a user-space kernel. ~20-30% perf cost. Available as a Docker
 runtime (`runsc`). Worth offering as an opt-in
-`DECEPTICON_SANDBOX_RUNTIME=runsc` toggle in a follow-up.
+`MIRAGE_SANDBOX_RUNTIME=runsc` toggle in a follow-up.
 
 ## Verifying the hardening
 
 ```bash
 # Verify cap_drop is in effect
-docker exec decepticon-sandbox cat /proc/1/status | grep CapEff
+docker exec mirage-sandbox cat /proc/1/status | grep CapEff
 # Expect a tiny capability set, not 0x000001ffffffffff (= all caps)
 
 # Verify no-new-privileges
-docker exec decepticon-sandbox cat /proc/1/status | grep NoNewPrivs
+docker exec mirage-sandbox cat /proc/1/status | grep NoNewPrivs
 # Expect: NoNewPrivs:	1
 
 # Verify mem_limit
-docker inspect decepticon-sandbox --format '{{.HostConfig.Memory}}'
+docker inspect mirage-sandbox --format '{{.HostConfig.Memory}}'
 # Expect: 4294967296 (4 GiB)
 
 # Verify pids_limit
-docker inspect decepticon-sandbox --format '{{.HostConfig.PidsLimit}}'
+docker inspect mirage-sandbox --format '{{.HostConfig.PidsLimit}}'
 # Expect: 4096
 ```
 
 ## Future hardening
 
 1. **Per-engagement spawn (above).** This is the next major change.
-2. **`DECEPTICON_SANDBOX_RUNTIME=runsc`** opt-in for gVisor.
+2. **`MIRAGE_SANDBOX_RUNTIME=runsc`** opt-in for gVisor.
 3. **Firecracker microVM mode** for the multi-tenant pool plane.
 4. **Per-engagement Sliver C2** so engagement A's beacons don't share a
    team server with engagement B's. The `c2-sliver` service in compose
@@ -247,5 +248,5 @@ docker inspect decepticon-sandbox --format '{{.HostConfig.PidsLimit}}'
 - [gVisor](https://gvisor.dev/)
 - [`docs/security/neo4j-hardening.md`](./neo4j-hardening.md) - the
   paired control for the management-plane bridge.
-- [`docs/security/decepticon-threat-model.md`](./decepticon-threat-model.md) -
+- [`docs/security/mirage-threat-model.md`](./mirage-threat-model.md) -
   STRIDE walk that ranks per-engagement isolation as the #2 follow-up.

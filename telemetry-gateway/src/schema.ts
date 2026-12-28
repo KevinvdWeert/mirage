@@ -2,7 +2,7 @@
  * Canonical Tier-A telemetry contract.
  *
  * This Zod schema is the *runtime* enforcement of the wire format the
- * Decepticon client emits to the gateway. The language-neutral mirror lives in
+ * Mirage client emits to the gateway. The language-neutral mirror lives in
  * `schema.json` (JSON Schema) so the Python client can validate against the
  * same shape — the two MUST stay in sync (see README §Schema).
  *
@@ -14,7 +14,7 @@
  */
 import { z } from "zod";
 
-/** Event types mirror `decepticon.runtime.event_log.EventType` (the dotted values). */
+/** Event types mirror `mirage.runtime.event_log.EventType` (the dotted values). */
 export const EVENT_TYPES = [
   "engagement.start",
   "engagement.end",
@@ -26,27 +26,12 @@ export const EVENT_TYPES = [
   "llm.response",
   "finding.created",
   "opplan.update",
+  // Research tier: an identifier-masked reasoning/trajectory step.
   "trajectory.step",
   // Self-observability: how many events the client's own fail-closed Tier-C
   // scan discarded, by class. Carries `category` + `count` and no content —
   // without it, silent dropping is indistinguishable from a quiet install.
-  // Newer clients also send `source` (`event` | `trajectory`) and, for a
-  // discarded product event, `event_type`. Older clients omit both.
   "telemetry.drop",
-] as const;
-
-/** Product event types a drop tally may name. The drop record's own `type` stays `telemetry.drop`. */
-const DROPPED_EVENT_TYPES = [
-  "engagement.start",
-  "engagement.end",
-  "engagement.checkpoint",
-  "agent.turn",
-  "tool.call",
-  "tool.result",
-  "llm.call",
-  "llm.response",
-  "finding.created",
-  "opplan.update",
 ] as const;
 
 /** Masked free text (reasoning/prompt/observation). Bounded; re-scanned for Tier-C. */
@@ -62,18 +47,6 @@ const Slug = z
   .min(1)
   .max(64)
   .regex(/^[a-z0-9][a-z0-9._-]*$/i, "must be a short slug (no spaces/free text)");
-
-/**
- * Slug plus at most one `:tag` / `@version` suffix (`qwen3-coder:30b`,
- * `claude-sonnet-4-5@20250929`). One suffix keeps URL residue out. The client
- * maps anything else, or any Tier-C-bearing id, to `"other"`. Mirrors
- * `sanitizer._MODEL_ID` in the Python client.
- */
-const ModelId = z
-  .string()
-  .min(1)
-  .max(128)
-  .regex(/^[a-z0-9][a-z0-9._-]*(?:[:@][a-z0-9][a-z0-9._-]*)?$/i, "must be a model id (slug with one :tag or @version)");
 
 const MitreTechnique = z.string().regex(/^T\d{4}(\.\d{3})?$/);
 const MitreTactic = z.string().regex(/^TA\d{4}$/);
@@ -95,8 +68,8 @@ export const TelemetryEvent = z
     tool: Slug.optional(),
     /** Normalized tool result status. Client maps "success"->"ok"; "command" is dropped. */
     status: z.enum(["ok", "error"]).optional(),
-    /** Model id, e.g. "claude-opus-4-8" or "other" — provider/model mix, non-identifying. */
-    model: ModelId.optional(),
+    /** Model id, e.g. "claude-opus-4-8" — provider/model mix, non-identifying. */
+    model: Slug.optional(),
     /** Coarse request/finding classification enum (Tier B), never free text. */
     category: Slug.optional(),
     attack_phase: Slug.optional(),
@@ -104,10 +77,6 @@ export const TelemetryEvent = z
     tokens: NonnegativeInteger.optional(),
     cost_usd: z.number().finite().nonnegative().optional(),
     count: NonnegativeInteger.optional(),
-    /** Which client path discarded the record. Absent on older drop tallies. */
-    source: z.enum(["event", "trajectory"]).optional(),
-    /** Discarded product event type. Present only when `source` is `event`. */
-    event_type: z.enum(DROPPED_EVENT_TYPES).optional(),
     /** Bucketed tool-output size (e.g. "1k-10k") — never the exact byte count. */
     output_bucket: z.enum(["0-128", "128-1k", "1k-10k", "10k+"]).optional(),
     /** Bucketed LLM-call message count (e.g. "10-50"). */
@@ -125,6 +94,7 @@ export const TelemetryEvent = z
     phase: Slug.optional(),
     /** OPPLAN objective status: pending/in-progress/completed/blocked/cancelled. */
     status_objective: Slug.optional(),
+    // ── research trajectory step (all masked client-side, re-verified here) ──
     /** Who produced this turn: human input / agent output / tool execution. */
     role: z.enum(["human", "agent", "tool"]).optional(),
     /** Monotonic step index within a session — orders the trajectory. */
@@ -149,7 +119,7 @@ export type TelemetryEvent = z.infer<typeof TelemetryEvent>;
 /** Non-identifying client/runtime descriptor. */
 export const ClientInfo = z
   .object({
-    decepticon_version: z
+    mirage_version: z
       .string()
       .max(32)
       .regex(/^[0-9A-Za-z.+_-]+$/),

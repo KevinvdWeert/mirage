@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/health"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/health"
 )
 
 //go:embed cli_readiness.js
@@ -28,11 +28,7 @@ func (c *Compose) ProbeCLI(parent context.Context) error {
 	millis := max(1, time.Until(deadline).Milliseconds())
 	args := append(c.baseArgs(), "exec", "-T", "cli", "node", "-e", cliReadinessScript, strconv.FormatInt(millis, 10), strconv.Itoa(health.MaxCatalogBytes))
 	command := exec.CommandContext(ctx, c.Runtime.Bin, args...)
-	var err error
-	command.Env, err = c.composeEnv()
-	if err != nil {
-		return err
-	}
+	command.Env = c.composeEnv()
 	command.WaitDelay = 100 * time.Millisecond
 	body, err := command.Output()
 	if ctx.Err() != nil {

@@ -13,8 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
 )
 
 // DockerComposeBackend shells out to `docker compose` to fulfill the
@@ -25,69 +24,29 @@ import (
 type DockerComposeBackend struct {
 	// ComposeFile + EnvFile + (optional) extra files combine into the
 	// `-f`/`--env-file` prefix every compose call uses. Defaults from
-	// $DECEPTICON_HOME.
+	// $MIRAGE_HOME.
 	ComposeFile string
 	EnvFile     string
 	ExtraFiles  []string
 	// WaitTimeoutSeconds caps the `--wait` flag on `up`. ADR-0006
 	// notes BHCE cold-start is ~30s; we default to 180s to absorb
 	// goose migrations and dawgs index build.
-	WaitTimeoutSeconds    int
-	Runtime               containerruntime.Runtime
-	probeBHCEInstallation func(context.Context) (bool, error)
-	runBHCEQuery          func(context.Context, []string, string) ([]byte, error)
-	runs                  sync.Map
+	WaitTimeoutSeconds int
+	runs               sync.Map
 }
 
 // NewDockerComposeBackend constructs a backend with the launcher's
-// standard $DECEPTICON_HOME paths.
-func NewDockerComposeBackend() (*DockerComposeBackend, error) {
-	rt, err := containerruntime.Detect()
-	if err != nil {
-		return nil, fmt.Errorf("select container runtime: %w", err)
-	}
-	home := config.DecepticonHome()
+// standard $MIRAGE_HOME paths.
+func NewDockerComposeBackend() *DockerComposeBackend {
+	home := config.MirageHome()
 	return &DockerComposeBackend{
 		ComposeFile:        filepath.Join(home, "docker-compose.yml"),
 		EnvFile:            filepath.Join(home, ".env"),
 		WaitTimeoutSeconds: 180,
-		Runtime:            rt,
-	}, nil
+	}
 }
 
 func (b *DockerComposeBackend) Name() string { return "docker-compose" }
-
-// UserComposeOverrideFile returns the documented user override next to
-// the base compose file ($DECEPTICON_HOME/docker-compose.override.yml)
-// when it exists. Passing an explicit `-f` disables Compose's own
-// override auto-discovery, so callers must list the file themselves or
-// user settings (for example sandbox network isolation) are silently
-// ignored. Shared by the launcher and this daemon so both merge the
-// same file in the same position.
-func UserComposeOverrideFile(composeFile string) (string, bool) {
-	composeFile = filepath.Clean(strings.TrimSpace(composeFile))
-	if composeFile == "." || filepath.Base(composeFile) == "docker-compose.override.yml" {
-		return "", false
-	}
-	// Resolve relative paths so the override path handed to compose is
-	// unambiguous for this process.
-	if abs, err := filepath.Abs(composeFile); err == nil {
-		composeFile = abs
-	}
-	override := filepath.Join(filepath.Dir(composeFile), "docker-compose.override.yml")
-	if _, err := os.Lstat(override); err != nil {
-		if os.IsNotExist(err) {
-			return "", false
-		}
-		// Present but unreadable: pass it through so compose fails
-		// loudly instead of silently dropping user settings.
-		return override, true
-	}
-	// A dangling symlink, directory or other non-regular file at the
-	// override path is also passed through: compose errors on it,
-	// which beats silently booting without the user's override.
-	return override, true
-}
 
 // baseArgs returns the shared prefix for every compose call. The
 // `-p PROJECT` flag is explicit and shares the value with the
@@ -97,41 +56,16 @@ func UserComposeOverrideFile(composeFile string) (string, bool) {
 // instead of getting a "container_name already in use" conflict from
 // docker when the two project names accidentally drift apart.
 func (b *DockerComposeBackend) baseArgs() []string {
-	args := append(append([]string{}, b.Runtime.ComposeArgs...),
+	args := []string{
+		"compose",
 		"-p", ComposeProjectName(),
 		"-f", b.ComposeFile,
 		"--env-file", b.EnvFile,
-	)
-	// User override merges over the base file; ExtraFiles (daemon
-	// overlays such as opscontrol) stay last so launcher scalar/map invariants
-	// keep final precedence.
-	if override, ok := UserComposeOverrideFile(b.ComposeFile); ok {
-		args = append(args, "-f", override)
 	}
 	for _, f := range b.ExtraFiles {
 		args = append(args, "-f", f)
 	}
 	return args
-}
-
-func (b *DockerComposeBackend) command(ctx context.Context, args ...string) (*exec.Cmd, error) {
-	env, err := ComposeCommandEnv()
-	if err != nil {
-		return nil, err
-	}
-	cmd := exec.CommandContext(ctx, b.Runtime.Bin, args...)
-	cmd.Env = b.Runtime.Apply(env)
-	return cmd, nil
-}
-
-func (b *DockerComposeBackend) engineCommand(ctx context.Context, args ...string) (*exec.Cmd, error) {
-	env, err := ComposeCommandEnv()
-	if err != nil {
-		return nil, err
-	}
-	cmd := exec.CommandContext(ctx, b.Runtime.ContainerBin(), args...)
-	cmd.Env = b.Runtime.Apply(env)
-	return cmd, nil
 }
 
 type workloadRun struct {
@@ -193,14 +127,14 @@ func engagementWorkspace(slug string) (string, error) {
 	} else if !os.IsNotExist(err) {
 		return "", fmt.Errorf("read engagement workspace choice: %w", err)
 	}
-	return validateEngagementWorkspace(slug, filepath.Join(config.DecepticonHome(), "workspace", slug), false)
+	return validateEngagementWorkspace(slug, filepath.Join(config.MirageHome(), "workspace", slug), false)
 }
 
 func validateEngagementWorkspace(slug, workspace string, recordedChoice bool) (string, error) {
 	if !filepath.IsAbs(workspace) {
 		return "", fmt.Errorf("engagement workspace must be absolute")
 	}
-	root, err := filepath.EvalSymlinks(config.DecepticonHome())
+	root, err := filepath.EvalSymlinks(config.MirageHome())
 	if err != nil {
 		return "", fmt.Errorf("resolve engagement home: %w", err)
 	}
@@ -234,9 +168,9 @@ func labeledComposeOverride(services []string, workload, engagement, runID strin
 	for _, service := range services {
 		override["services"][service] = map[string]map[string]string{
 			"labels": {
-				"decepticon.engagement": engagement,
-				"decepticon.run":        runID,
-				"decepticon.workload":   workload,
+				"mirage.engagement": engagement,
+				"mirage.run":        runID,
+				"mirage.workload":   workload,
 			},
 		}
 	}
@@ -244,7 +178,7 @@ func labeledComposeOverride(services []string, workload, engagement, runID strin
 	if err != nil {
 		return "", fmt.Errorf("encode workload labels: %w", err)
 	}
-	file, err := os.CreateTemp("", "decepticon-ops-labels-*.json")
+	file, err := os.CreateTemp("", "mirage-ops-labels-*.json")
 	if err != nil {
 		return "", fmt.Errorf("create workload label override: %w", err)
 	}
@@ -278,17 +212,6 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 	if engagementID == "" {
 		return Handle{}, fmt.Errorf("workload %s requires an engagement id", workload)
 	}
-	adminSecret := ""
-	if workload == "ad" {
-		var err error
-		if err = b.rejectPersistedBHCERecreate(ctx); err != nil {
-			return Handle{}, err
-		}
-		adminSecret, err = b.prepareBHCEAdminForActivation(ctx)
-		if err != nil {
-			return Handle{}, err
-		}
-	}
 	workspace := ""
 	if workload == "reversing" {
 		var err error
@@ -316,15 +239,10 @@ func (b *DockerComposeBackend) Start(ctx context.Context, workload, engagementID
 		"up", "-d", "--no-build", "--no-recreate", "--wait",
 		"--wait-timeout", fmt.Sprintf("%d", b.WaitTimeoutSeconds),
 	)
-	cmd, err := b.command(ctx, args...)
-	if err != nil {
-		return Handle{}, err
-	}
-	if adminSecret != "" {
-		cmd.Env = append(cmd.Env, "BHCE_DEFAULT_ADMIN_PASSWORD="+adminSecret)
-	}
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Env = ComposeCommandEnv()
 	if workspace != "" {
-		cmd.Env = append(cmd.Env, "DECEPTICON_ENGAGEMENT_WORKSPACE="+workspace)
+		cmd.Env = append(cmd.Env, "MIRAGE_ENGAGEMENT_WORKSPACE="+workspace)
 	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -367,14 +285,11 @@ func (b *DockerComposeBackend) Stop(ctx context.Context, workload string) error 
 	run := value.(workloadRun)
 	filterArgs := []string{
 		"ps", "-aq",
-		"--filter", "label=decepticon.engagement=" + run.engagement,
-		"--filter", "label=decepticon.run=" + run.runID,
-		"--filter", "label=decepticon.workload=" + workload,
+		"--filter", "label=mirage.engagement=" + run.engagement,
+		"--filter", "label=mirage.run=" + run.runID,
+		"--filter", "label=mirage.workload=" + workload,
 	}
-	psCmd, err := b.engineCommand(ctx, filterArgs...)
-	if err != nil {
-		return err
-	}
+	psCmd := exec.CommandContext(ctx, "docker", filterArgs...)
 	out, err := psCmd.Output()
 	if err != nil {
 		return fmt.Errorf("list workload containers: %w", err)
@@ -384,17 +299,11 @@ func (b *DockerComposeBackend) Stop(ctx context.Context, workload string) error 
 		b.runs.Delete(workload)
 		return nil
 	}
-	stopCmd, err := b.engineCommand(ctx, append([]string{"stop"}, containers...)...)
-	if err != nil {
-		return err
-	}
+	stopCmd := exec.CommandContext(ctx, "docker", append([]string{"stop"}, containers...)...)
 	if out, err := stopCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("stop workload containers: %w: %s", err, strings.TrimSpace(string(out)))
 	}
-	rmCmd, err := b.engineCommand(ctx, append([]string{"rm", "-f"}, containers...)...)
-	if err != nil {
-		return err
-	}
+	rmCmd := exec.CommandContext(ctx, "docker", append([]string{"rm", "-f"}, containers...)...)
 	if out, err := rmCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("remove workload containers: %w: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -431,17 +340,10 @@ func (b *DockerComposeBackend) listServices(ctx context.Context, profile string)
 		args = append(args, "--profile", profile)
 	}
 	args = append(args, "config", "--services")
-	cmd, err := b.command(ctx, args...)
-	if err != nil {
-		return nil, err
-	}
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Env = ComposeCommandEnv()
 	out, err := cmd.Output()
 	if err != nil {
-		// Include compose stderr: with an invalid user override this
-		// is the first compose call, and its diagnostic names the file.
-		if exitErr, ok := err.(*exec.ExitError); ok && len(exitErr.Stderr) > 0 {
-			return nil, fmt.Errorf("compose config --services profile=%q: %w: %s", profile, err, strings.TrimSpace(string(exitErr.Stderr)))
-		}
 		return nil, fmt.Errorf("compose config --services profile=%q: %w", profile, err)
 	}
 	var names []string

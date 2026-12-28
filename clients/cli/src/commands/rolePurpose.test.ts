@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { rolePurpose } from "./rolePurpose.js";
 
 describe("authoritative role purpose", () => {
-  it.each(["execution", "planning", "observation", "intake", "unknown", "unavailable"])("reads %s from the HTTP boundary and fails closed", async (purpose) => {
+  it.each(["execution", "planning", "observation", "unknown", "unavailable"])("reads %s from the HTTP boundary and fails closed", async (purpose) => {
     // Given an authoritative metadata endpoint.
     const paths: string[] = [];
     const server = createServer((request, response) => {
@@ -19,7 +19,7 @@ describe("authoritative role purpose", () => {
       // Then known purposes are returned and unknown/unavailable contracts refuse execution.
       if (purpose === "unknown" || purpose === "unavailable") await expect(result).rejects.toThrow();
       else await expect(result).resolves.toBe(purpose);
-      expect(paths).toEqual(["/_decepticon/roles/plugin%2Frole/purpose"]);
+      expect(paths).toEqual(["/_mirage/roles/plugin%2Frole/purpose"]);
     } finally { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
   });
 });

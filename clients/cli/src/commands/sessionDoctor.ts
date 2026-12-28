@@ -1,8 +1,6 @@
-import { apiAuthHeaders } from "../utils/apiAuth.js";
 import { describeRunControls } from "../utils/runControls.js";
 import { assertRedApproved } from "./planMode.js";
 import { readThreadSnapshot } from "../utils/threadStore.js";
-import type { PluginResolutionSummary } from "./doctorReport.js";
 
 export interface SessionDoctor {
   readonly controls?: string;
@@ -12,18 +10,6 @@ export interface SessionDoctor {
   readonly workflowPins: readonly string[];
   readonly pending: string;
   readonly bundles: string;
-  readonly pluginResolution?: PluginResolutionSummary;
-}
-function parsePluginResolution(value: unknown): PluginResolutionSummary | undefined {
-  const resolution = record(value);
-  if (typeof resolution.source !== "string" || !Array.isArray(resolution.enabled)) {
-    return undefined;
-  }
-  return {
-    source: resolution.source,
-    value: typeof resolution.value === "string" ? resolution.value : null,
-    enabled: resolution.enabled.filter((entry): entry is string => typeof entry === "string"),
-  };
 }
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -43,15 +29,14 @@ export async function readSessionDoctor(threadId: string | null): Promise<Sessio
   catch { scope = "machine scope unavailable or invalid; Red remains gated"; }
   const [stateResult, bundlesResult] = await Promise.allSettled([
     threadId ? readThreadSnapshot(threadId) : Promise.resolve(null),
-    fetch(`${process.env.DECEPTICON_API_URL || "http://localhost:2024"}/_decepticon/bundles`, { signal: AbortSignal.timeout(10_000), headers: apiAuthHeaders(process.env.DECEPTICON_API_URL || "http://localhost:2024"), redirect: "manual" }).then(async response => {
+    fetch(`${process.env.MIRAGE_API_URL || "http://localhost:2024"}/_mirage/bundles`, { signal: AbortSignal.timeout(10_000) }).then(async response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = record(await response.json());
       if (!Array.isArray(data.bundles)) throw new Error("Invalid bundle response");
-      const bundles = data.bundles.flatMap((value: unknown) => {
+      return data.bundles.flatMap((value: unknown) => {
         const item = record(value);
         return typeof item.name === "string" && typeof item.enabled === "boolean" ? [`${item.name}: ${item.enabled ? "enabled" : "disabled"}`] : [];
       }).slice(0, 64).join(", ") || "none registered";
-      return { bundles, pluginResolution: parsePluginResolution(data.resolution) };
     }),
   ]);
   const state = stateResult.status === "fulfilled" ? record(stateResult.value) : {};
@@ -61,7 +46,6 @@ export async function readSessionDoctor(threadId: string | null): Promise<Sessio
   const tasks = Array.isArray(state.tasks) ? state.tasks : [];
   const next = Array.isArray(state.next) ? state.next.filter((value): value is string => typeof value === "string").slice(0, 32) : [];
   const unavailable = stateResult.status === "rejected" ? "unavailable (checkpoint read failed or session scope mismatch)" : "not yet recorded";
-  const bundleInfo = bundlesResult.status === "fulfilled" ? bundlesResult.value : null;
   return {
     scope,
     controls: describeRunControls(values.run_controls),
@@ -69,7 +53,6 @@ export async function readSessionDoctor(threadId: string | null): Promise<Sessio
     opplanRevision: typeof values.plan_revision === "number" ? String(values.plan_revision) : unavailable,
     workflowPins: pins,
     pending: stateResult.status === "rejected" ? unavailable : `${tasks.length} task(s); next ${next.join(", ") || "none"}`,
-    bundles: bundleInfo ? bundleInfo.bundles : "unavailable (runtime bundle read failed)",
-    pluginResolution: bundleInfo?.pluginResolution,
+    bundles: bundlesResult.status === "fulfilled" ? bundlesResult.value : "unavailable (runtime bundle read failed)",
   };
 }

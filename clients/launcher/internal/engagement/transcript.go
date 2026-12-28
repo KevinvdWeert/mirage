@@ -3,7 +3,7 @@ package engagement
 // Transcript access for detached engagements: resolve an engagement (or an
 // explicit thread id) to its LangGraph thread, then replay the conversation
 // transcript from the thread state — the same surface the MCP
-// `decepticon_transcript` tool reads, exposed to the host CLI.
+// `mirage_transcript` tool reads, exposed to the host CLI.
 
 import (
 	"context"
@@ -21,7 +21,7 @@ type TranscriptMessage struct {
 	Content string // best-effort text rendering of the message content
 }
 
-// ThreadState carries what `decepticon logs` replays and what later
+// ThreadState carries what `mirage cli logs` replays and what later
 // engagement-facing commands (doctor/cancel) need from the run.
 type ThreadState struct {
 	ThreadID        string
@@ -49,7 +49,7 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		return state.ThreadID, nil
 	}
 
-	ids, err := searchThreadIDs(ctx, client, baseURL, `{"limit": 100}`)
+	ids, err := searchThreadIDs(ctx, client, baseURL)
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +84,6 @@ func latestRunEngagementName(ctx context.Context, client *http.Client, baseURL, 
 	if err != nil {
 		return "", err
 	}
-	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
@@ -125,24 +124,13 @@ func isThreadIDShape(value string) bool {
 	return true
 }
 
-// FindBusyThread returns the id of a thread with a run in progress, or ""
-// when every thread is idle.
-func FindBusyThread(ctx context.Context, client *http.Client, baseURL string) (string, error) {
-	ids, err := searchThreadIDs(ctx, client, baseURL, `{"status": "busy", "limit": 1}`)
-	if err != nil || len(ids) == 0 {
-		return "", err
-	}
-	return ids[0], nil
-}
-
-func searchThreadIDs(ctx context.Context, client *http.Client, baseURL, query string) ([]string, error) {
+func searchThreadIDs(ctx context.Context, client *http.Client, baseURL string) ([]string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(baseURL, "/")+"/threads/search",
-		strings.NewReader(query))
+		strings.NewReader(`{"limit": 100}`))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("thread search: %w", err)
@@ -174,7 +162,6 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 	if err != nil {
 		return nil, err
 	}
-	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("thread state: %w", err)
@@ -265,7 +252,5 @@ func ReplayLimit(messages []TranscriptMessage, limit int) []TranscriptMessage {
 // DefaultLogsClient is the HTTP client used by the logs command (bounded so
 // a stalled API cannot hang the CLI).
 func DefaultLogsClient() *http.Client {
-	return &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}
+	return &http.Client{Timeout: 30 * time.Second}
 }

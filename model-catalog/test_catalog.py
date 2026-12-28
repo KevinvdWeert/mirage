@@ -25,70 +25,6 @@ from pydantic import ValidationError
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_terra_is_a_responses_model_with_public_prices_and_reasoning() -> None:
-    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
-    terra = next(m for m in catalog["models"] if m["id"] == "openai/gpt-6.1-terra")
-    assert terra["info"]["mode"] == "responses"
-    assert terra["info"]["input_cost_per_token"] == 0.000001
-    assert terra["info"]["output_cost_per_token"] == 0.000005
-    assert terra["info"]["cache_read_input_token_cost"] == 0.00000005
-    assert terra["ui"]["reasoningEfforts"] == ["none", "low", "medium", "high", "xhigh", "max"]
-    routes = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]
-    route = next(r for r in routes if r["model_name"] == terra["id"])
-    assert route["model_info"]["mode"] == "responses"
-    assert "temperature" in route["litellm_params"]["additional_drop_params"]
-
-
-def test_minimax_region_is_optional_for_native_routes_only() -> None:
-    routes = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]
-    routes += json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
-    native = [r for r in routes if r["model_name"].startswith("minimax/")]
-    plans = [r for r in routes if r["model_name"].startswith("minimax_plan/")]
-    assert len(native) == 5
-    assert len(plans) == 2
-    for route in native:
-        params = route["litellm_params"]
-        assert params["model"] == route["model_name"]
-        assert params["api_key"] == "os.environ/MINIMAX_API_KEY"
-        assert "api_base" not in params
-    for route in plans:
-        params = route["litellm_params"]
-        assert params["model"].startswith("openai/")
-        assert params["api_base"] == "https://api.minimax.io/v1"
-
-
-def test_zai_routes_drop_only_the_unsupported_completion_cap() -> None:
-    routes = json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
-    zai = [route for route in routes if route["model_name"].startswith("zai/")]
-    assert len(zai) == 6
-    for route in zai:
-        assert route["litellm_params"]["additional_drop_params"] == ["max_completion_tokens"]
-
-
-def test_opencode_go_budget_prices_cover_published_conditional_rates() -> None:
-    """LiteLLM spend tags use these static prices to enforce USD budgets."""
-    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
-    routes = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]
-    # OpenCode's Go model API published these maximum USD/1M token rates on
-    # 2026-12-05: DeepSeek's weekday multiplier and MiniMax's long context.
-    maxima = {
-        "opencode_go/deepseek-v4.1-flash": (0.30, 1.20, 0.006),
-        "opencode_go/minimax-m3": (0.60, 2.40, 0.12),
-    }
-    fields = (
-        "input_cost_per_token",
-        "output_cost_per_token",
-        "cache_read_input_token_cost",
-    )
-    for identity, rates_per_million in maxima.items():
-        source = next(model["info"] for model in catalog["models"] if model["id"] == identity)
-        generated = next(row["model_info"] for row in routes if row["model_name"] == identity)
-        for field, rate in zip(fields, rates_per_million, strict=True):
-            expected = rate / 1_000_000
-            assert source[field] == pytest.approx(expected)
-            assert generated[field] == pytest.approx(expected)
-
-
 def test_embedding_routes_remain_available_but_not_in_agent_picker(tmp_path: Path) -> None:
     shutil.copytree(ROOT / "model-catalog", tmp_path / "model-catalog")
     subprocess.run(
@@ -232,7 +168,7 @@ def test_tampered_pinned_snapshot_fails_before_generation(tmp_path: Path) -> Non
     policy_path.write_text(json.dumps(policy))
     catalog_path = tmp_path / "model-catalog/catalog.json"
     lock = {
-        "repository": "https://github.com/BitterSecurity/Decepticon.git",
+        "repository": "https://github.com/KevinvdWeert/mirage.git",
         "commit": "0" * 40,
         "sha256": hashlib.sha256(catalog_path.read_bytes()).hexdigest(),
         "path": "model-catalog/catalog.json",

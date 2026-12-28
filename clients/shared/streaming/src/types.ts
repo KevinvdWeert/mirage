@@ -2,7 +2,7 @@
  * Canonical event types from StreamingRunnable's get_stream_writer().
  *
  * This is the single source of truth — both Web and CLI import from here.
- * Matches the backend contract at decepticon/core/subagent_streaming.py.
+ * Matches the backend contract at mirage/core/subagent_streaming.py.
  */
 
 /** String literal union of all sub-agent event types. */
@@ -27,8 +27,6 @@ export interface AskUserOption {
 export interface SubagentCustomEvent {
   type: SubagentEventType;
   agent: string;
-  /** Per-invocation identity on delegated runtime events (legacy streams omit it). */
-  session_id?: string;
   tool?: string;
   args?: Record<string, unknown>;
   content?: string;

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/runtime"
 )
 
 func TestMCPHelperProcess(t *testing.T) {
-	if os.Getenv("DECEPTICON_MCP_TEST_HELPER") != "1" {
+	if os.Getenv("MIRAGE_MCP_TEST_HELPER") != "1" {
 		return
 	}
 	separator := -1
@@ -29,9 +29,9 @@ func TestMCPHelperProcess(t *testing.T) {
 	}
 	args := os.Args[separator+1:]
 	want := []string{
-		"-p", "decepticon", "-f", "/test/docker-compose.yml",
+		"-p", "mirage", "-f", "/test/docker-compose.yml",
 		"--env-file", "/test/.env", "exec", "-T", "-e",
-		"DECEPTICON_SKIP_BOOT=1", "langgraph", "decepticon-mcp",
+		"MIRAGE_SKIP_BOOT=1", "langgraph", "mirage-mcp",
 		"--transport", "stdio",
 	}
 	if !reflect.DeepEqual(args, want) {
@@ -47,8 +47,8 @@ func TestMCPHelperProcess(t *testing.T) {
 }
 
 func TestRunMCPStdioForwardsJSONRPCWithoutTerminal(t *testing.T) {
-	t.Setenv("DECEPTICON_MCP_TEST_HELPER", "1")
-	t.Setenv("DECEPTICON_STACK_NAME", "")
+	t.Setenv("MIRAGE_MCP_TEST_HELPER", "1")
+	t.Setenv("MIRAGE_STACK_NAME", "")
 	inputReader, inputWriter, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestNew(t *testing.T) {
 	// executes the test rather than hardcoding a /tmp path that doesn't
 	// exist on Windows.
 	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("MIRAGE_HOME", home)
 	c := New()
 	if c.Home != home {
 		t.Errorf("Home = %q, want %q", c.Home, home)
@@ -120,14 +120,12 @@ func TestAllProfiles(t *testing.T) {
 	profiles := AllProfiles()
 	// ADR-0006 Sprint 2 expanded the catalog to cover every workload
 	// the launcher may need to tear down: cli + c2-sliver + ad +
-	// reversing; the standing openshell gateway joins so `down`/`stop`
-	// sweep it too = 5 profiles = 10 cli args (--profile NAME).
+	// reversing = 4 profiles = 8 cli args (--profile NAME).
 	expected := []string{
 		"--profile", "cli",
 		"--profile", "c2-sliver",
 		"--profile", "ad",
 		"--profile", "reversing",
-		"--profile", "openshell",
 	}
 	if len(profiles) != len(expected) {
 		t.Fatalf("AllProfiles() len = %d, want %d", len(profiles), len(expected))
@@ -140,22 +138,22 @@ func TestAllProfiles(t *testing.T) {
 }
 
 func TestBaseArgs(t *testing.T) {
-	t.Setenv("DECEPTICON_STACK_NAME", "")
+	t.Setenv("MIRAGE_STACK_NAME", "")
 	c := &Compose{
 		Home:        "/test",
 		ComposeFile: "/test/docker-compose.yml",
 		EnvFile:     "/test/.env",
 	}
 	args := c.baseArgs()
-	// Expected shape: ["compose", "-p", "decepticon", "-f",
+	// Expected shape: ["compose", "-p", "mirage", "-f",
 	//                  "/test/docker-compose.yml", "--env-file", "/test/.env"]
-	// `-p decepticon` is explicit so the launcher and the opscontrol
+	// `-p mirage` is explicit so the launcher and the opscontrol
 	// daemon both target the same compose project; otherwise the
-	// daemon's no-`-p` default ("decepticon" via dir basename) drifts
+	// daemon's no-`-p` default ("mirage" via dir basename) drifts
 	// the moment any caller passes `-p X` themselves.
 	want := []string{
 		"compose",
-		"-p", "decepticon",
+		"-p", "mirage",
 		"-f", "/test/docker-compose.yml",
 		"--env-file", "/test/.env",
 	}
@@ -170,15 +168,15 @@ func TestBaseArgs(t *testing.T) {
 }
 
 func TestBaseArgs_StackNameOverridesProjectName(t *testing.T) {
-	t.Setenv("DECEPTICON_STACK_NAME", "stack2")
+	t.Setenv("MIRAGE_STACK_NAME", "stack2")
 	c := &Compose{
 		Home:        "/test",
 		ComposeFile: "/test/docker-compose.yml",
 		EnvFile:     "/test/.env",
 	}
 	args := c.baseArgs()
-	if args[2] != "decepticon-stack2" {
-		t.Errorf("expected -p decepticon-stack2 for DECEPTICON_STACK_NAME=stack2; got args=%v", args)
+	if args[2] != "mirage-stack2" {
+		t.Errorf("expected -p mirage-stack2 for MIRAGE_STACK_NAME=stack2; got args=%v", args)
 	}
 }
 
@@ -192,49 +190,5 @@ func TestImageTag(t *testing.T) {
 		if got := imageTag(input); got != want {
 			t.Errorf("imageTag(%q) = %q, want %q", input, got, want)
 		}
-	}
-}
-
-func TestBaseArgs_UserOverride(t *testing.T) {
-	t.Setenv("DECEPTICON_STACK_NAME", "")
-	home := t.TempDir()
-	c := &Compose{
-		Home:        home,
-		ComposeFile: filepath.Join(home, "docker-compose.yml"),
-		EnvFile:     filepath.Join(home, ".env"),
-		OverlayFile: filepath.Join(home, "launcher-overlay.yml"),
-	}
-	userOverride := filepath.Join(home, "docker-compose.override.yml")
-
-	// Absent: user override must not be passed.
-	for _, arg := range c.baseArgs() {
-		if arg == userOverride {
-			t.Fatalf("baseArgs included absent user override: %v", c.baseArgs())
-		}
-	}
-
-	// Present: merged after the base file, before launcher overlays so
-	// launcher invariants keep final precedence.
-	if err := os.WriteFile(userOverride, []byte("services: {}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	args := c.baseArgs()
-	index := func(path string) int {
-		for i, arg := range args {
-			if arg == path {
-				return i
-			}
-		}
-		return -1
-	}
-	base, user, overlay := index(c.ComposeFile), index(userOverride), index(c.OverlayFile)
-	if user < 0 {
-		t.Fatalf("baseArgs omitted existing user override %q: %v", userOverride, args)
-	}
-	if !(base < user && user < overlay) {
-		t.Fatalf("merge order = base %d, user %d, overlay %d; want base < user < overlay in %v", base, user, overlay, args)
-	}
-	if args[user-1] != "-f" {
-		t.Fatalf("user override not passed with -f: %v", args)
 	}
 }

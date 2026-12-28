@@ -30,12 +30,9 @@ Red enforces the installed machine block. `/mode red approve` and the Python
 `--approve-red` flag are retired; neither is supported by current main. No extra
 approval marker or optional Plan bundle is required after scope creation.
 
-`POST /_decepticon/roe/validate` validates candidate bytes without writing files.
+`POST /_mirage/roe/validate` validates candidate bytes without writing files.
 The CLI refuses redirects; use the final server URL. Operator import is outside
 the agent tool surface and is not an authorization bypass.
-The separate Rust [local RoE preflight](design/quantum-local-protocol.md#roe-preflight-for-local-work)
-checks a machine RoE for future chat-first work. It also writes no file and
-does not approve a scope. Existing CLI import still uses `/roe/validate`.
 
 ## Operator procedure
 
@@ -44,15 +41,15 @@ does not approve a scope. Existing CLI import still uses `/roe/validate`.
    machine enforcement. The command's confirmation is your attestation; it
    cannot establish legal authorization from an arbitrary reference string.
 2. On the host, place the reviewed JSON at
-   `${DECEPTICON_HOME:-$HOME/.decepticon}/workspace/itps/plan/roe-authorized.json`.
+   `${MIRAGE_HOME:-$HOME/.mirage}/workspace/itps/plan/roe-authorized.json`.
    Use the actual engagement directory instead of `itps`.
 3. In a second host terminal, run the command in the **running LangGraph
    container**. For an installed launcher stack:
 
    ```bash
-   cd "${DECEPTICON_HOME:-$HOME/.decepticon}"
-   docker compose exec -T -e DECEPTICON_SKIP_BOOT=1 langgraph \
-     python -m decepticon.provision_roe \
+   cd "${MIRAGE_HOME:-$HOME/.mirage}"
+   docker compose exec -T -e MIRAGE_SKIP_BOOT=1 langgraph \
+     python -m mirage.provision_roe \
      --workspace /workspace \
      --file /workspace/plan/roe-authorized.json --confirm
    ```
@@ -67,7 +64,7 @@ does not approve a scope. Existing CLI import still uses `/roe/validate`.
    From a source checkout with dependencies installed, the equivalent is:
 
    ```bash
-   DECEPTICON_SKIP_BOOT=1 uv run python -m decepticon.provision_roe \
+   MIRAGE_SKIP_BOOT=1 uv run python -m mirage.provision_roe \
      --workspace /absolute/path/to/existing/itps \
      --file /absolute/path/to/reviewed-roe.json --confirm
    ```
@@ -112,8 +109,8 @@ For example, adapt this local-only scope to your actual signed authorization:
 Export all canonical fields, defaults, and nested schemas with:
 
 ```bash
-docker compose exec -T -e DECEPTICON_SKIP_BOOT=1 langgraph \
-  python -m decepticon.provision_roe --schema > roe.schema.json
+docker compose exec -T -e MIRAGE_SKIP_BOOT=1 langgraph \
+  python -m mirage.provision_roe --schema > roe.schema.json
 ```
 
 The canonical model treats dates and scope kinds as strings and ignores
@@ -122,10 +119,8 @@ extensions during validation. Import preserves the **original bytes**, including
 The command validates the planning schema, not the semantics of signed
 contracts, dates, scope patterns, or machine enforcement. Review the
 [machine enforcement schema and behavior](security/roe-machine-enforcement.md)
-separately: missing or non-object machine configuration leaves the machine
-block unconfigured, which fails closed — the engagement's OpenShell sandbox
-refuses to bind (`OpenShell binding ... requires a materialized plan/roe.json`),
-so no gated tool call runs. Legacy `mode` keys are ignored; they no longer
-select audit-only or warning-only execution. A present empty block still
+separately: missing or non-object machine configuration causes gated calls to
+be refused with `ROE_CONFIG_MISSING`. Legacy `mode` keys are ignored; they no
+longer select audit-only or warning-only execution. A present empty block still
 has an empty allowlist, so review actual scope rules. Provisioning does not
-replace the runtime guardrail; on OpenShell the admitted policy hash is verified against the compiled RoE every turn (`egress_provisioned` audit event).
+replace the runtime guardrail or prove that egress policy was applied.

@@ -143,12 +143,6 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "openai/gpt-5.6-terra",
     "openai/gpt-5.6-luna"
   ],
-  "Current prod / opencode_go": [
-    "opencode_go/kimi-k3",
-    "opencode_go/glm-5.3",
-    "opencode_go/deepseek-v4.1-flash",
-    "opencode_go/minimax-m3"
-  ],
   "Current prod / opencode_zen": [
     "opencode_zen/kimi-k3",
     "opencode_zen/minimax-m3",
@@ -266,7 +260,6 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
   ],
   "Shared catalog / openai": [
-    "openai/gpt-6.1-terra",
     "openai/gpt-5.5",
     "openai/gpt-5-nano",
     "openai/gpt-5.3-codex",

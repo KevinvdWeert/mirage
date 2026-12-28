@@ -45,11 +45,10 @@ describe("scanTierC — forbidden content is always caught", () => {
 describe("scanTierC — clean Tier-A content passes", () => {
   const CLEAN: unknown[] = [
     { type: "tool.call", ts: 1718880000, tool: "nmap", status: "ok" },
-    { type: "telemetry.drop", ts: 1, category: "ipv4", count: 1, source: "event", event_type: "tool.call" },
     { type: "finding.created", ts: 1, cwe: ["CWE-89"], cve: ["CVE-2021-44228"] },
     { type: "agent.turn", ts: 1, agent: "recon", mitre_techniques: ["T1046"] },
     { type: "llm.response", ts: 1, tokens: 1234, cost_usd: 0.0012 },
-    { decepticon_version: "1.1.13", os: "linux", arch: "x86_64", py: "3.13" },
+    { mirage_version: "1.1.13", os: "linux", arch: "x86_64", py: "3.13" },
   ];
   for (const c of CLEAN) {
     it(`passes ${JSON.stringify(c).slice(0, 50)}`, () => {

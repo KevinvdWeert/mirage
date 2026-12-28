@@ -35,23 +35,11 @@ must pass the same gates; a preview is not permission to skip verification.
 
 ## 2. Version source and immutable artifacts
 
-The root `VERSION` file records the latest published final version and is the
-dev-version base: source fields carry `<base>.dev0` (Python) or `<base>-dev`
-(Rust, CLI and desktop), so unstamped builds report e.g. `2.2.2-dev`, never a
-bare `0.0.0`. The git tag supplies the exact build-time version for releases
-and stamps over the dev fields; do not make unrelated version-bump commits.
-After a final release is published, open one sync PR that updates `VERSION`
-and every dev source field to the new final version (the
-`tests/test_dev_version_sources.py` sync test fails until they agree, and the
-readiness report flags a stale base). The three PyPI packages
-(`decepticon-core`, `decepticon`, `decepticon-sdk`) ship in lockstep with the OSS
+Source version fields in workspace `pyproject.toml` files and CLI/web
+`package.json` files remain the `0.0.0` sentinel. The git tag supplies build-time
+versions; do not make unrelated version-bump commits. The three PyPI packages
+(`mirage-core`, `mirage`, `mirage-sdk`) ship in lockstep with the OSS
 launcher and versioned images; sibling dependency pins are stamped by CI.
-
-From 2.3.0 on, publication also requires the keyless Sigstore bundles
-`checksums.txt.bundle`, `config-checksums.txt.bundle`, and
-`agent-skill-checksums.txt.bundle` on the release. The installer refuses a
-2.3.0+ tag that does not publish them. Do not tag 2.3.0 until those signing
-steps have succeeded on the candidate.
 
 Select an exact merged `main` SHA and record it. A tag is immutable: never delete,
 move or reuse it, and never overwrite a published version's binaries, packages or
@@ -60,22 +48,6 @@ of an incomplete build must use the original tag/SHA, before final publication;
 existing PyPI files remain immutable.
 
 ## 3. Required gates before publication
-
-Use the [read-only readiness report](.github/workflows/readiness.yml) or
-run `python3 scripts/maintenance/readiness.py` with an authenticated GitHub
-CLI. Review the latest successful run's summary and check its SHA. A green
-report job means the snapshot was collected, **not** that release gates passed.
-For each listed security correction, record affected releases, applicability
-to the candidate, fix or backport SHA, verification evidence, and the first
-published version containing it. Ancestry alone cannot prove any of these.
-Keep sensitive incident details in the private advisory.
-
-For a state migration, independently test historical and new sessions, the
-database and workspace files, an interrupted restore and rollback. Unknown
-ownership or unavailable history must be explicitly unsupported, not counted
-as recovered. For credential changes, verify least privilege, revocation,
-failed persistence and restart without logging sensitive data. Explicit
-provider refusals must stop processing without retries or fallback.
 
 The release owner records the candidate version, full SHA, included PRs, version
 rationale, upgrade notes and evidence. An authorization to merge is not itself an
@@ -87,14 +59,14 @@ authorization to publish; follow the user's or maintainer's actual release scope
    claim all security findings or all feature work are solved. The owned worktree
    is clean and the candidate tree matches the tested tree. Review/test any delta.
 2. **CI.** Required CI/security jobs pass for the final source. Exercise affected
-   Python, CLI, launcher, Compose and architecture boundaries. Use the full
+   Python, CLI, launcher, web, Compose and architecture boundaries. Use the full
    relevant suites; capture expected skips separately. A cancelled, timed-out or
    skipped job is not an executed test. Resolve new actionable scanner findings;
    a justified false positive needs a documented boundary and evidence, not a
    disabled rule. Do not waive a failing required check to publish.
 3. **Actual local product.** Test launcher → engagement → service startup →
    interactive CLI on a separate installation. When releasing from WSL, run it
-   directly in WSL. Use separate `DECEPTICON_HOME`, Compose project/stack names,
+   directly in WSL. Use separate `MIRAGE_HOME`, Compose project/stack names,
    ports and synthetic database credentials. Never delete/reset a user's volumes
    or modify their installation to obtain a passing result. Use `make quality`
    and `make smoke`/`make dogfood` only against disposable resources.
@@ -104,71 +76,36 @@ authorization to publish; follow the user's or maintainer's actual release scope
    changes, verify fresh startup and same-volume restart/upgrade, preserving saved
    engagement/conversation data. Blue/MCP/plugin changes need their affected real
    boundary covered; do not represent an unconfigured component as verified.
-5. **Candidate distribution.** Download the candidate launcher from the draft,
-   verify its checksum/version, and repeat the product smoke test with the
-   versioned images and digests in that candidate. Record actual service health,
-   CLI connection and changed behavior. Source builds and mocks do not replace
-   this check. Keep evidence free of credentials, tokens and private target data.
-6. **Publication readiness.** Verify the candidate's three wheels and sdists,
-   launcher assets, config and skill checksums, seven image versions/platforms,
-   digests and image signing/SBOM results. The candidate job verifies the
-   downloaded Linux launcher digest and reported version, checks config against
-   the manifest, compares rendered default-service image tags to
-   the candidate inventory, and checks one response from the pinned LiteLLM
-   image with an isolated fixture. The same fixture in
-   [Release proxy qualification](.github/workflows/release-proxy-qualification.yml)
-   can run before tagging with a locally built image. Neither is a launcher
-   install, a live provider response, or a substitute for the downloaded-product
-   smoke test.
-   Review attestation warnings explicitly.
-   Record the successful candidate run ID and the SHA-256 of the downloaded
-   `release-candidate.txt` with the qualification evidence. Drafts/tags alone
-   are not a release.
+5. **Candidate distribution.** Before approving the final publish job, download
+   that run's candidate launcher, verify its checksum/version, and repeat the
+   product smoke test with its versioned images. Record actual service health,
+   CLI connection and changed behavior. Local source builds and mocks complement
+   this check; they do not replace the distribution test. Retain terminal/log or
+   screenshot evidence without credentials, tokens or private target data.
+6. **Publication readiness.** Verify all three PyPI packages, launcher assets,
+   config and skill checksums, eight image versions/platforms, image digests and
+   image signing/SBOM job results. Review any attestation warning explicitly;
+   attach evidence of what succeeded and what did not. Approve the normal protected
+   environment; do not bypass failed gates. Drafts/tags alone are not a release.
 
 ## 4. Publication and change history
 
-1. Each ordinary PR adds a Proposed entry with its link to [CHAGELOG.md](CHAGELOG.md)
-   under Unreleased. A dedicated `docs(changelog): sync` PR adds a concise
-   status-neutral review record with its link; the linked PR is the source of
-   its current merge state. This avoids an endless protected-PR chain of
-   self-corrections while keeping the maintenance work recorded. The generator
-   fills missing sync review records from PR #2092 onward; older omitted sync
-   PRs remain omitted to avoid rewriting earlier release history. Review the
-   [daily batch](https://github.com/BitterSecurity/Decepticon/actions/workflows/changelog-append.yml).
-   When no sync PR is open it generates a review patch for missing merged entries
-   and merged-status corrections without repository write access. Use one
-   dedicated `docs(changelog): sync` PR against `main`, updating that PR
-   rather than opening another. Regenerate
-   with `python3 scripts/changelog/sync.py` from latest `main` in the sync
-   worktree; keep ordinary review and required checks. Before qualification,
-   run `python3 scripts/changelog/sync.py --require-current` at the proposed
-   SHA. A nonzero exit blocks qualification. Unlike `--check`, this fails on
-   pending entries and merged-status corrections, including older Proposed
-   sync records. Neither check writes files.
-2. Record the selected SHA and version rationale. Tag only after the source gates
-   pass and a maintainer authorizes building a candidate:
+1. Before every PR (including maintenance/docs), update root
+   single [CHAGELOG.md](CHAGELOG.md), preserving full history, with PR
+   links and compatibility/upgrade notes. Pending work stays under Unreleased;
+   linked PR state distinguishes proposed from merged. Preserve historical entries.
+2. Record the selected SHA and version rationale. Tag only after pre-tag gates:
    ```bash
    git tag -a vX.Y.Z <verified-main-sha> -F <reviewed-release-notes-file>
    git push origin refs/tags/vX.Y.Z
    ```
-   The tag starts the candidate build in [release.yml](.github/workflows/release.yml).
-   It builds the launcher, version-tagged images and a `python-dist` Actions
-   artifact. It leaves a draft with `image-digests.txt` and `release-candidate.txt`;
-   it does not publish to PyPI, move channels or undraft.
-3. Once the downloaded artifacts pass qualification, authorize publication by
-   dispatching that same workflow **on the immutable tag**, not `main`:
-   ```bash
-   gh workflow run release.yml --ref "v$VERSION" \
-     -f "candidate_run=$CANDIDATE_RUN" -f "candidate_sha256=$CANDIDATE_SHA256"
-   ```
-   Use the successful build run ID and the approved manifest SHA-256 from step 6
-   of the gates above. The dispatch verifies the tag/commit and artifact bytes,
-   checks any existing PyPI files against the candidate before uploading, and
-   verifies the full published file set before promoting final images and
-   undrafting. Final promotion is serialized across versions and rejects a
-   candidate older than a published final. Do not dispatch from an older tag
-   that lacks the candidate workflow. Publication across PyPI, GHCR and GitHub
-   is not atomic.
+   The tag starts [release.yml](.github/workflows/release.yml). Reviewers may need
+   to approve its `pypi-release` environment again for downstream jobs.
+3. Keep GitHub's release draft until candidate-artifact verification and all
+   publication gates succeed. Verify the PyPI job separately: the current
+   `publish-release` dependency list waits for Docker/launcher jobs, **not PyPI**.
+   Publishing wheels happens before GitHub undraft; distribution across PyPI,
+   GHCR and GitHub is not a cross-registry atomic transaction.
 4. Publish reviewed release notes: highlights, fixes, breaking/upgrade notes,
    known limitations, PR links and measured verification. Confirm actual public
    release metadata and downloadable assets. Never announce success from a tag
@@ -180,25 +117,15 @@ authorization to publish; follow the user's or maintainer's actual release scope
    real date; keep that post-tag documentation change under Unreleased and do not
    move the immutable tag to include it. No runtime version bump is needed.
 6. Confirm the public version/assets, full workflow result, update command and
-   final issue/PR dispositions. After a landing installer deployment, run
-   [Public installer integrity](.github/workflows/installer-integrity.yml) with
-   the two SHA-256 values from the reviewed, pinned installer source and the
-   expected latest final tag. Cross-repository callers must pin both the
-   reusable workflow and its `source_sha` input to the reviewed source commit.
-   Set the matching `REVIEWED_INSTALL_SHA256`,
-   `REVIEWED_INSTALL_PS1_SHA256` and `REVIEWED_RELEASE_TAG` repository variables
-   for scheduled checks. Do not trust a hash computed from the live response
-   as its own reference. This is a byte and release metadata check; it never
-   executes either public installer. Clean only owned test resources and
-   private auth copies; preserve evidence. Report any remaining limitation
-   accurately.
+   final issue/PR dispositions. Clean only owned test resources and private auth
+   copies; preserve evidence. Report any remaining limitation accurately.
 
 ## 5. Channels and upgrade compatibility
 
 See [update-channels.md](docs/update-channels.md) for implemented behavior:
 
 - **latest** is the default and selects the newest published final. It does not
-  track `main`. The release publish job moves the seven `:latest` image tags.
+  track `main`. The release publish job moves the eight `:latest` image tags.
 - **stable** is opt-in and normally waits at least **seven days** after publication.
   The scheduled promotion workflow enforces a seven-day minimum. Client-side
   resolution has documented first-release/fallback exceptions; a channel is not
@@ -206,36 +133,27 @@ See [update-channels.md](docs/update-channels.md) for implemented behavior:
 - Pre-releases are explicitly installed and advance neither final channel.
 - Update checks offer **Update now / Skip**, with Skip selected. Non-interactive
   startup does not install automatically. Users can explicitly run
-  `decepticon update --channel latest`. Switching channels does not downgrade.
+  `mirage cli update --channel latest`. Switching channels does not downgrade.
 - Install matching launcher, images and configuration. Document migrations,
   backup/rollback compatibility and supported prior versions when applicable;
   ordinary compatible updates must not require deleting credentials or volumes.
 
-**GHCR stable approval.** Age alone never authorizes a `:stable` retag.
-The release owner submits a reviewed change to
-[stable-approval.json](.github/stable-approval.json) on protected `main`.
-Set `status` to `approved`, `version` to the exact final version without `v`,
-and `evidence` to the full URL of this repository's qualification issue, PR or
-Actions run. Reviewers check the evidence and absence of blocking incidents.
-A newer eligible final does not inherit an older approval. Seven days is the floor.
-
-For an incident, stop any in-flight promotion, then set `status` to `hold`
-and both other fields to `null` by PR. The job reads current `main` before
-registry login, including on reruns. A hold does not undo earlier tag writes.
-Verify existing channel tags and warn users separately: installed launchers
-and installers can select GitHub releases directly, independently of GHCR.
+A known blocking regression must not be promoted to stable. The current scheduled
+promotion filters age, not incident status: the release owner must suspend that
+promotion workflow while a known-bad candidate would be selected, publish a
+verified correction, and resume promotion only when its eligible target is safe.
+Do not shorten the seven-day floor to expedite a hotfix; users can opt into latest.
 
 ## 6. Failure, recovery and hotfixes
 
 - Failed pre-publication builds remain incomplete, not released. Investigate the
   failing job. Retry transient failures at the same tag/SHA; source changes go
   through a corrected PR and a new version, never a moved tag.
-- For a failed manual publication, rerun its failed jobs with the same inputs,
-  either from the original run or via
-  [release-recover.yml](.github/workflows/release-recover.yml). Recovery accepts
-  that failed publication run ID, not an arbitrary version, and cannot
-  independently move channel tags. If artifacts change, stop and qualify the
-  exact candidate again. Never overwrite a published distribution.
+- [release-recover.yml](.github/workflows/release-recover.yml) only verifies existing
+  images, optionally promotes latest and undrafts an existing release. It does
+  **not** build missing images or verify PyPI/checksums/digest assets. Manually
+  satisfy those checks and the same local product gates before using it. Never
+  promote a preview to latest, even though its input is manually selectable.
 - Moving multiple registry channel tags is sequential, not transactional. If
   promotion fails partway, retain the draft, verify every image and recover the
   intended channel set. A retry must not obscure an artifact mismatch.
@@ -252,13 +170,12 @@ and installers can select GitHub releases directly, independently of GHCR.
 
 | Job | Output |
 | --- | --- |
-| `build-python` | Three versioned candidate wheels and sdists in the `python-dist` artifact. |
+| `publish-pypi` | Three versioned wheels and sdists through Trusted Publishing. |
 | `launcher` | Six platform binaries, draft release, binary/config/agent-skill checksums. |
 | `docker` | Multi-arch LiteLLM, LangGraph, CLI and Skillogy. |
 | `docker-heavy` / `docker-heavy-merge` | Native amd64/arm64 sandbox and c2-sliver; REA amd64. |
-| `stage-candidate` | Attach the image-digest manifest and candidate record to the draft. |
-| `publish-pypi` | Verify the approved candidate and upload its prebuilt distributions through Trusted Publishing. |
-| `publish-release` | Match published PyPI digests and image manifests, promote final `:latest`, undraft. |
+| `docker-web` / `docker-web-merge` | Native amd64/arm64 web image and manifest. |
+| `publish-release` | Verify eight images, promote final `:latest`, attach `image-digests.txt`, undraft. |
 | `promote-stable.yml` | Promote the newest age-eligible final to `:stable`, separately. |
 
 Images are signed with Cosign and have CycloneDX SBOM jobs. Consult workflow
@@ -267,7 +184,7 @@ warning fallback. `image-digests.txt` records manifest digests for immutable ima
 pins, covering the published platforms:
 
 ```yaml
-image: ghcr.io/bittersecurity/decepticon-litellm@sha256:<digest>
+image: ghcr.io/kevinvdweert/mirage-litellm@sha256:<digest>
 ```
 
 ## Submodules

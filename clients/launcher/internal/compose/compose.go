@@ -9,13 +9,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/infracontrol"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/runtime"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/ui"
 )
 
-// Compose wraps Docker Compose commands for Decepticon services.
+// Compose wraps Docker Compose commands for Mirage services.
 type Compose struct {
 	Home        string
 	ComposeFile string
@@ -28,12 +28,13 @@ type Compose struct {
 	Runtime runtime.Runtime
 }
 
-// New creates a Compose instance using the Decepticon home directory.
+// New creates a Compose instance using the Mirage home directory.
 // The container runtime is detected at construction time so every
 // subsequent call uses the same binary. Falls back to "docker" if no
 // runtime is reachable so existing tests and dev workflows that don't
 // have Podman installed keep working unchanged.
 func New() *Compose {
+	home := config.MirageHome()
 	rt, err := runtime.Detect()
 	if err != nil {
 		// No runtime available right now — fall back to assuming
@@ -42,13 +43,6 @@ func New() *Compose {
 		// System Check surfaces it well before reaching here.
 		rt = runtime.Runtime{Name: "docker", Bin: "docker", ComposeArgs: []string{"compose"}}
 	}
-	return NewWithRuntime(rt)
-}
-
-// NewWithRuntime keeps the runtime selected by startup preflight for every
-// subsequent Compose operation, including the Quantum Rust service profile.
-func NewWithRuntime(rt runtime.Runtime) *Compose {
-	home := config.DecepticonHome()
 	return &Compose{
 		Home:        home,
 		ComposeFile: filepath.Join(home, "docker-compose.yml"),
@@ -59,7 +53,7 @@ func NewWithRuntime(rt runtime.Runtime) *Compose {
 
 // Profiles defines the Docker Compose profile names this launcher
 // recognizes. The shipped catalog (cli + every specialist workload)
-// is the union — `cli` is always activated by `decepticon start`;
+// is the union — `cli` is always activated by `mirage cli start`;
 // the specialist workloads come up on demand through ADR-0006's
 // opscontrol daemon. The launcher keeps the names here as constants
 // only so `down` / `stop` can sweep every container regardless of
@@ -69,17 +63,11 @@ var Profiles = struct {
 	C2        string
 	AD        string
 	Reversing string
-	OpenShell string
 }{
 	CLI:       "cli",
 	C2:        "c2-sliver",
 	AD:        "ad",
 	Reversing: "reversing",
-	// OpenShell is the standing sandbox-admission gateway. Unlike the
-	// specialist workloads, `decepticon start` activates it alongside
-	// `cli` so the default `openshell` sandbox provider can admit
-	// engagements out of the box (see internal/openshell).
-	OpenShell: "openshell",
 }
 
 // AllProfiles returns every profile flag the launcher should pass
@@ -93,7 +81,6 @@ func AllProfiles() []string {
 		"--profile", Profiles.C2,
 		"--profile", Profiles.AD,
 		"--profile", Profiles.Reversing,
-		"--profile", Profiles.OpenShell,
 	}
 }
 
@@ -114,25 +101,18 @@ func (c *Compose) baseArgs() []string {
 	// `-p` is explicit so the launcher's project name matches what the
 	// opscontrol daemon uses on its own compose calls (DockerComposeBackend
 	// reads the same helper). Without `-p`, compose defaults to the
-	// sanitized basename of $DECEPTICON_HOME — that agrees by accident in
+	// sanitized basename of $MIRAGE_HOME — that agrees by accident in
 	// normal flows but breaks the moment any caller passes a different
 	// `-p` (CI, manual debugging, …) and produces a "container_name in
 	// use by another project" conflict on the next ops_start.
 	args = append(args, "-p", infracontrol.ComposeProjectName())
 	args = append(args, "-f", c.ComposeFile, "--env-file", c.EnvFile)
-	// Documented user override ($DECEPTICON_HOME/docker-compose.override.yml).
-	// Explicit `-f` disables Compose auto-discovery, so list it here or
-	// it is silently ignored. It merges over the base file; launcher
-	// overlays below stay last so launcher scalar/map invariants keep precedence.
-	if override, ok := infracontrol.UserComposeOverrideFile(c.ComposeFile); ok {
-		args = append(args, "-f", override)
-	}
 	if c.OverlayFile != "" {
 		args = append(args, "-f", c.OverlayFile)
 	}
 	// ADR-0006 Sprint 1: include the opscontrol overlay only when
 	// the file exists AND the host socket has been bound. Attaching
-	// the overlay without DECEPTICON_OPSCONTROL_SOCK_HOST exported
+	// the overlay without MIRAGE_OPSCONTROL_SOCK_HOST exported
 	// would mount /dev/null into langgraph (the old `:-/dev/null`
 	// fallback in the overlay) — that's a wiring bug masquerading
 	// as a "daemon unreachable" diagnostic at agent runtime,
@@ -141,7 +121,7 @@ func (c *Compose) baseArgs() []string {
 	// fallback (no service manager + spawn failed) keeps the overlay
 	// out so the boot doesn't silently regress to the broken state.
 	if override := filepath.Join(c.Home, "docker-compose.opscontrol.yml"); fileExists(override) &&
-		os.Getenv("DECEPTICON_OPSCONTROL_SOCK_HOST") != "" {
+		os.Getenv("MIRAGE_OPSCONTROL_SOCK_HOST") != "" {
 		args = append(args, "-f", override)
 	}
 	return args
@@ -152,22 +132,22 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// ContainerName builds the docker container name for a Decepticon
-// service, mirroring the “${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}“
+// ContainerName builds the docker container name for a Mirage
+// service, mirroring the “${MIRAGE_STACK_NAME:+-${MIRAGE_STACK_NAME}}“
 // template used by docker-compose.yml (#216). Unset/empty → today's
-// “decepticon-<svc>“ name verbatim; “stack2“ → “decepticon-stack2-<svc>“.
+// “mirage-<svc>“ name verbatim; “stack2“ → “mirage-stack2-<svc>“.
 // Keeps the Go launcher and YAML naming convention in lockstep so
 // “docker exec“/“logs“/“stop“ resolve the right container in
 // dual-stack runs.
 func ContainerName(svc string) string {
-	stack := strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME"))
+	stack := strings.TrimSpace(os.Getenv("MIRAGE_STACK_NAME"))
 	if stack == "" {
-		return "decepticon-" + svc
+		return "mirage-" + svc
 	}
-	return "decepticon-" + stack + "-" + svc
+	return "mirage-" + stack + "-" + svc
 }
 
-// readVersion returns the installed version from $DECEPTICON_HOME/.version,
+// readVersion returns the installed version from $MIRAGE_HOME/.version,
 // or an empty string if the file is missing or unreadable. The launcher
 // (install + explicit update) is the single writer; compose falls back to
 // :latest (the default channel tag) when the marker is absent.
@@ -179,30 +159,27 @@ func (c *Compose) readVersion() string {
 	return strings.TrimSpace(string(data))
 }
 
-// composeEnv returns the parent environment with DECEPTICON_VERSION pinned
+// composeEnv returns the parent environment with MIRAGE_VERSION pinned
 // from the .version file plus any runtime-derived env (DOCKER_HOST for
 // Podman, etc.). docker compose treats the process environment as
 // higher precedence than --env-file, so this overrides any stale value the
 // user may have written into .env and avoids the silent `:latest` drift
 // that occurs when the variable is unset.
-func (c *Compose) composeEnv() ([]string, error) {
+func (c *Compose) composeEnv() []string {
 	// Single source of truth for compose interpolation env (STACK_NAME +
 	// COMPOSE_PROJECT). The daemon's DockerComposeBackend reads from the
 	// same helper so the two never write DIFFERENT container_name
 	// values into the SAME compose project. See
 	// infracontrol.ComposeCommandEnv() for the rationale.
-	env, err := infracontrol.ComposeCommandEnv()
-	if err != nil {
-		return nil, err
-	}
+	env := infracontrol.ComposeCommandEnv()
 	if v := c.readVersion(); v != "" {
-		env = append(env, "DECEPTICON_VERSION="+imageTag(v))
+		env = append(env, "MIRAGE_VERSION="+imageTag(v))
 	}
 	// Inject DOCKER_HOST for Podman so nested Docker-API clients in
 	// containers (testcontainers, kubectl-with-docker-shim) find the
 	// Podman socket. No-op for Docker.
 	env = c.Runtime.Apply(env)
-	return append(env, c.ExtraEnv...), nil
+	return append(env, c.ExtraEnv...)
 }
 
 // run executes a compose command via the detected runtime.
@@ -216,11 +193,7 @@ func (c *Compose) run(args []string, interactive bool) error {
 func (c *Compose) runWithStderr(args []string, interactive bool, stderr io.Writer) error {
 	cmdArgs := append(c.baseArgs(), args...)
 	cmd := exec.Command(c.Runtime.Bin, cmdArgs...)
-	var err error
-	cmd.Env, err = c.composeEnv()
-	if err != nil {
-		return err
-	}
+	cmd.Env = c.composeEnv()
 	if interactive {
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
@@ -243,7 +216,7 @@ func (c *Compose) runWithStderr(args []string, interactive bool, stderr io.Write
 // re-implement HTTP polling.
 //
 // `--wait-timeout` is the single user-facing patience knob. Override via
-// DECEPTICON_STARTUP_TIMEOUT_SECONDS for slower hardware. Default 600s
+// MIRAGE_STARTUP_TIMEOUT_SECONDS for slower hardware. Default 600s
 // covers most environments after measuring 136s LiteLLM cold start in CI.
 func (c *Compose) Up(profiles ...string) error {
 	args := []string{}
@@ -259,13 +232,13 @@ func (c *Compose) UpDatabases() error {
 }
 
 // Desktop owns its UI and terminal. Start only the agent services and their
-// Compose dependencies; the interactive CLI is unnecessary.
+// Compose dependencies; the web dashboard and interactive CLI are unnecessary.
 func (c *Compose) UpDesktop() error {
 	return c.upWithNetworkRecovery([]string{"up", "-d", "--no-build", "--wait", "--wait-timeout", startupTimeoutSeconds(), "langgraph", "skillogy"})
 }
 
 // startupTimeoutSeconds returns the --wait-timeout value as a string.
-// User override via DECEPTICON_STARTUP_TIMEOUT_SECONDS; falls back to 600s.
+// User override via MIRAGE_STARTUP_TIMEOUT_SECONDS; falls back to 600s.
 func startupTimeoutSeconds() string {
 	return config.StartupTimeoutSeconds()
 }
@@ -278,7 +251,7 @@ func (c *Compose) Down() error {
 }
 
 // DownAndPurge tears down containers, networks, and named volumes. Used by
-// `decepticon remove` so a full uninstall doesn't leave gigabytes of
+// `mirage cli remove` so a full uninstall doesn't leave gigabytes of
 // postgres/neo4j data behind.
 func (c *Compose) DownAndPurge() error {
 	args := AllProfiles()
@@ -293,13 +266,10 @@ func (c *Compose) Pull(version string) error {
 	cmd := exec.Command(c.Runtime.Bin, append(c.baseArgs(), "pull")...)
 	// Base off composeEnv so the stack-name + runtime injections apply
 	// here too; an explicit version arg overrides the .version-derived
-	// DECEPTICON_VERSION (later entries win in the child process env).
-	env, err := c.composeEnv()
-	if err != nil {
-		return err
-	}
+	// MIRAGE_VERSION (later entries win in the child process env).
+	env := c.composeEnv()
 	if version != "" {
-		env = append(env, "DECEPTICON_VERSION="+imageTag(version))
+		env = append(env, "MIRAGE_VERSION="+imageTag(version))
 	}
 	cmd.Env = env
 	cmd.Stdout = os.Stdout
@@ -336,8 +306,8 @@ func (c *Compose) Exec(service string, command ...string) error {
 
 func (c *Compose) RunMCPStdio() error {
 	return c.run([]string{
-		"exec", "-T", "-e", "DECEPTICON_SKIP_BOOT=1",
-		"langgraph", "decepticon-mcp", "--transport", "stdio",
+		"exec", "-T", "-e", "MIRAGE_SKIP_BOOT=1",
+		"langgraph", "mirage-mcp", "--transport", "stdio",
 	}, true)
 }
 
@@ -361,11 +331,7 @@ func (c *Compose) RunInteractive(profiles []string, service string, env map[stri
 	cmdArgs = append(cmdArgs, command...)
 
 	cmd := exec.Command(c.Runtime.Bin, cmdArgs...)
-	var err error
-	cmd.Env, err = c.composeEnv()
-	if err != nil {
-		return err
-	}
+	cmd.Env = c.composeEnv()
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -381,7 +347,7 @@ func (c *Compose) RunInteractive(profiles []string, service string, env map[stri
 // versions.
 func (c *Compose) CleanScratch() {
 	cmd := exec.Command(
-		c.Runtime.ContainerBin(),
+		c.Runtime.Bin,
 		"exec",
 		ContainerName("sandbox"),
 		"rm",
@@ -389,11 +355,7 @@ func (c *Compose) CleanScratch() {
 		"/workspace/.scratch",
 		"/workspace/.sessions",
 	)
-	env, err := c.composeEnv()
-	if err != nil {
-		return
-	}
-	cmd.Env = env
+	cmd.Env = c.composeEnv()
 	cmd.Stdout = nil
 	cmd.Stderr = nil
 	_ = cmd.Run()
@@ -405,25 +367,21 @@ func (c *Compose) RemoveOrphanedCLI() {
 	// Anchor the filter to the stack naming convention used by ContainerName
 	// so we don't accidentally match unrelated containers. Use the detected
 	// runtime binary (docker / podman / nerdctl) and its env.
-	stack := strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME"))
-	prefix := "decepticon"
+	stack := strings.TrimSpace(os.Getenv("MIRAGE_STACK_NAME"))
+	prefix := "mirage"
 	if stack != "" {
-		prefix = "decepticon-" + stack
+		prefix = "mirage-" + stack
 	}
-	ps := exec.Command(c.Runtime.ContainerBin(), "ps", "-aq", "--filter", fmt.Sprintf("name=^%s-cli", prefix))
-	env, err := c.composeEnv()
-	if err != nil {
-		return
-	}
-	ps.Env = env
+	ps := exec.Command(c.Runtime.Bin, "ps", "-aq", "--filter", fmt.Sprintf("name=^%s-cli", prefix))
+	ps.Env = c.composeEnv()
 	out, err := ps.Output()
 	if err != nil || len(out) == 0 {
 		return
 	}
 	ids := strings.Fields(strings.TrimSpace(string(out)))
 	for _, id := range ids {
-		rm := exec.Command(c.Runtime.ContainerBin(), "rm", "-f", id)
-		rm.Env = env
+		rm := exec.Command(c.Runtime.Bin, "rm", "-f", id)
+		rm.Env = c.composeEnv()
 		_ = rm.Run()
 	}
 }
@@ -437,11 +395,7 @@ func (c *Compose) ExecCapture(ctx context.Context, service string, command ...st
 	cmdArgs := append(c.baseArgs(), "exec", "-T", service)
 	cmdArgs = append(cmdArgs, command...)
 	cmd := exec.CommandContext(ctx, c.Runtime.Bin, cmdArgs...)
-	var err error
-	cmd.Env, err = c.composeEnv()
-	if err != nil {
-		return nil, err
-	}
+	cmd.Env = c.composeEnv()
 	out, err := cmd.Output()
 	if err != nil {
 		return out, fmt.Errorf("%s compose exec %s: %w", c.Runtime.Name, service, err)

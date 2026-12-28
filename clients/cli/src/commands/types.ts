@@ -5,7 +5,7 @@ export interface ChoicePickerRequest {
 }
 
 /**
- * Command type definitions for the Decepticon CLI slash command system.
+ * Command type definitions for the Mirage CLI slash command system.
  *
  * Simplified from Claude Code's three-type system (prompt/local/local-jsx)
  * to a single `Command` interface — all commands execute locally.
@@ -14,7 +14,7 @@ export interface ChoicePickerRequest {
 /** Context passed to command handlers. */
 export interface CommandContext {
   readonly openPicker?: (request: ChoicePickerRequest) => void;
-  readonly runLocalCommand?: (name: "status" | "doctor" | "sessions" | "export" | "queue" | "alerts" | "blue-inbox", args: string) => void | Promise<void>;
+  readonly runLocalCommand?: (name: "status" | "doctor" | "sessions" | "export" | "queue" | "alerts", args: string) => void | Promise<void>;
   /** Add a system event to the activity stream. */
   addSystemEvent: (content: string) => void;
   /** Clear all events from the activity stream. */

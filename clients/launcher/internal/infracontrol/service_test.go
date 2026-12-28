@@ -2,9 +2,7 @@ package infracontrol
 
 import (
 	"os"
-	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -68,35 +66,32 @@ func TestDetectServiceManager_ReturnsCorrectShape(t *testing.T) {
 }
 
 func TestComposeProjectName_EnvOverrideWins(t *testing.T) {
-	t.Setenv("DECEPTICON_STACK_NAME", "stack2")
-	t.Setenv(ComposeProjectEnv, "decepticon-vendor-dev")
-	if got := ComposeProjectName(); got != "decepticon-vendor-dev" {
-		t.Errorf("ComposeProjectName = %q; want explicit override %q", got, "decepticon-vendor-dev")
+	t.Setenv("MIRAGE_STACK_NAME", "stack2")
+	t.Setenv(ComposeProjectEnv, "mirage-vendor-dev")
+	if got := ComposeProjectName(); got != "mirage-vendor-dev" {
+		t.Errorf("ComposeProjectName = %q; want explicit override %q", got, "mirage-vendor-dev")
 	}
 }
 
 func TestComposeProjectName_FallsBackToStackName(t *testing.T) {
 	t.Setenv(ComposeProjectEnv, "")
-	t.Setenv("DECEPTICON_STACK_NAME", "stack2")
-	if got := ComposeProjectName(); got != "decepticon-stack2" {
-		t.Errorf("ComposeProjectName = %q; want fallback %q", got, "decepticon-stack2")
+	t.Setenv("MIRAGE_STACK_NAME", "stack2")
+	if got := ComposeProjectName(); got != "mirage-stack2" {
+		t.Errorf("ComposeProjectName = %q; want fallback %q", got, "mirage-stack2")
 	}
-	t.Setenv("DECEPTICON_STACK_NAME", "")
-	if got := ComposeProjectName(); got != "decepticon" {
-		t.Errorf("ComposeProjectName = %q; want fallback %q", got, "decepticon")
+	t.Setenv("MIRAGE_STACK_NAME", "")
+	if got := ComposeProjectName(); got != "mirage" {
+		t.Errorf("ComposeProjectName = %q; want fallback %q", got, "mirage")
 	}
 }
 
 func TestComposeCommandEnv_NormalizesUnsetVars(t *testing.T) {
-	os.Unsetenv("DECEPTICON_STACK_NAME")
+	os.Unsetenv("MIRAGE_STACK_NAME")
 	os.Unsetenv(ComposeProjectEnv)
-	env, err := ComposeCommandEnv()
-	if err != nil {
-		t.Fatal(err)
-	}
+	env := ComposeCommandEnv()
 	var sawStack, sawProject bool
 	for _, e := range env {
-		if e == "DECEPTICON_STACK_NAME=" {
+		if e == "MIRAGE_STACK_NAME=" {
 			sawStack = true
 		}
 		if e == ComposeProjectEnv+"=" {
@@ -104,55 +99,10 @@ func TestComposeCommandEnv_NormalizesUnsetVars(t *testing.T) {
 		}
 	}
 	if !sawStack {
-		t.Error("ComposeCommandEnv must inject empty DECEPTICON_STACK_NAME so compose's --env-file does not silently disagree with the launcher")
+		t.Error("ComposeCommandEnv must inject empty MIRAGE_STACK_NAME so compose's --env-file does not silently disagree with the launcher")
 	}
 	if !sawProject {
-		t.Error("ComposeCommandEnv must inject empty DECEPTICON_COMPOSE_PROJECT for the same reason")
-	}
-}
-
-func TestComposeCommandEnvRefreshesLiteLLMUserFromCurrentConfig(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	t.Setenv("DECEPTICON_LITELLM_USER", "")
-	path := filepath.Join(home, ".env")
-	if err := os.WriteFile(path, []byte("DECEPTICON_LITELLM_USER=1234:2345\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		config, want string
-		wantErr      bool
-	}{
-		{config: "1234:2345", want: "DECEPTICON_LITELLM_USER=1234:2345"},
-		{config: "3456:4567", want: "DECEPTICON_LITELLM_USER=3456:4567"},
-		{config: "0:0", wantErr: true},
-	} {
-		if err := os.WriteFile(path, []byte("DECEPTICON_LITELLM_USER="+tc.config+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		env, err := ComposeCommandEnv()
-		if (err != nil) != tc.wantErr {
-			t.Fatalf("config %q: error %v, want error %v", tc.config, err, tc.wantErr)
-		}
-		if !tc.wantErr && !slices.Contains(env, tc.want) {
-			t.Fatalf("config %q: missing %q", tc.config, tc.want)
-		}
-	}
-}
-
-func TestComposeCommandEnvWithoutConfigUsesNonRootDefault(t *testing.T) {
-	t.Setenv("DECEPTICON_HOME", t.TempDir())
-	t.Setenv("DECEPTICON_LITELLM_USER", "")
-	env, err := ComposeCommandEnv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := LiteLLMRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(env, "DECEPTICON_LITELLM_USER="+want) {
-		t.Fatalf("missing non-root default user %q", want)
+		t.Error("ComposeCommandEnv must inject empty MIRAGE_COMPOSE_PROJECT for the same reason")
 	}
 }
 
@@ -166,7 +116,7 @@ func TestStackName_SanitizesEnv(t *testing.T) {
 		{strings.Repeat("x", 64), strings.Repeat("x", 32)}, // truncated
 	}
 	for _, c := range cases {
-		t.Setenv("DECEPTICON_STACK_NAME", c.in)
+		t.Setenv("MIRAGE_STACK_NAME", c.in)
 		got := StackName()
 		if got != c.want {
 			t.Errorf("StackName(%q) = %q; want %q", c.in, got, c.want)

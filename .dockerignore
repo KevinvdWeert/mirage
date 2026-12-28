@@ -3,7 +3,6 @@
 **/.next
 **/dist
 **/build
-**/target
 **/*.tsbuildinfo
 
 # ── Version control ──────────────────────────────────────────
@@ -22,6 +21,8 @@
 .env
 .env.local
 .env.*.local
+clients/web/.env
+clients/web/.env.*
 *.pem
 *.key
 
@@ -34,9 +35,6 @@
 **/.mypy_cache
 
 # ── Agent tooling state ─────────────────────────────────────
-.codex
-.entire
-CLAUDE.md
 **/.omc
 **/.claude
 .claude-flow
@@ -51,3 +49,6 @@ reference
 assets
 tests
 workspace
+
+# ── Client package caches ───────────────────────────────────
+clients/web/.next

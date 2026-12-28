@@ -3,5 +3,6 @@ node_modules/
 dist/
 build/
 .next/
-**/CHANGELOG.md
-packages/decepticon/decepticon/skills/standard/decepticon/engagement-bundle/
+**/CHAGELOG.md
+clients/web/public/
+packages/mirage/mirage/skills/standard/mirage/engagement-bundle/

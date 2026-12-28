@@ -10,17 +10,10 @@ import (
 
 func (c *Compose) query(args ...string) ([]byte, error) {
 	command := exec.Command(c.Runtime.Bin, append(c.baseArgs(), args...)...)
-	var err error
-	command.Env, err = c.composeEnv()
+	command.Env = c.composeEnv()
+	output, err := command.CombinedOutput()
 	if err != nil {
-		return nil, err
-	}
-	output, err := command.Output()
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			return nil, fmt.Errorf("%s compose %s: %w: %s", c.Runtime.Name, strings.Join(args, " "), err, strings.TrimSpace(string(exitErr.Stderr)))
-		}
-		return nil, fmt.Errorf("%s compose %s: %w", c.Runtime.Name, strings.Join(args, " "), err)
+		return nil, fmt.Errorf("%s compose %s: %w: %s", c.Runtime.Name, strings.Join(args, " "), err, strings.TrimSpace(string(output)))
 	}
 	return output, nil
 }

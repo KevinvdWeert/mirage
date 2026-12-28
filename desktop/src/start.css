@@ -1,0 +1,17 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 24px; background: #0b1416 url("scene.webp") center / cover; color: rgb(255 255 255 / 0.93); font: 15px/1.5 Geist, Cantarell, system-ui, sans-serif; }
+main { display: grid; justify-items: center; gap: 14px; width: min(460px, 100%); padding: 40px 34px; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 30px; background: rgb(38 46 49 / 0.86); text-align: center; backdrop-filter: blur(26px); }
+h1 { margin: 0; font-size: 24px; font-weight: 600; }
+p { margin: 0; color: rgb(255 255 255 / 0.7); }
+#error { width: 100%; padding: 11px 15px; border: 1px solid rgb(242 160 151 / 0.4); border-radius: 15px; background: rgb(90 40 38 / 0.6); color: rgb(255 255 255 / 0.93); overflow-wrap: anywhere; }
+#progress { position: relative; width: 160px; height: 3px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 0.13); }
+#progress::after { position: absolute; inset: 0; width: 40%; border-radius: 2px; background: #f3c48b; content: ""; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+#choices { display: grid; gap: 9px; width: 100%; }
+button { width: 100%; padding: 12px 16px; border: 1px solid rgb(255 255 255 / 0.17); border-radius: 17px; background: rgb(255 255 255 / 0.08); color: inherit; font: inherit; font-weight: 550; cursor: pointer; }
+button:hover { background: rgb(255 255 255 / 0.15); }
+button:focus-visible { outline: 2px solid #9fd3d6; outline-offset: 2px; }
+#retry { border-color: transparent; background: none; color: rgb(255 255 255 / 0.7); font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { #progress::after { width: 100%; animation: none; opacity: 0.6; } }

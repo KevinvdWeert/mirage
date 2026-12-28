@@ -11,26 +11,17 @@ Invariants
 1. **Operational services never join the management network.**
    The Kali sandbox, the C2 framework, and the optional Ghidra MCP
    sidecar are sandbox-net only. Adding any of them to
-   ``decepticon-net`` collapses the management/operational boundary
+   ``mirage-net`` collapses the management/operational boundary
    that the architecture is built around (see
    ``docs/security/sandbox-isolation.md``).
 
-2. **No service uses host networking** except the allowlisted
-   ``HOST_NETWORK_SERVICES`` (currently none). ``network_mode: host``
-   bypasses both bridges; the OpenShell gateway formerly ran host-net
-   so the host-networked sandbox supervisor could reach it at
-   ``127.0.0.1:8080``, but it now joins ``decepticon-net`` and publishes
-   loopback-only host ports, which the supervisor reaches via the host
-   loopback publish (see docs/deploy/openshell-gateway.md).
+2. **No service uses host networking.** ``network_mode: host`` bypasses
+   both bridges and defeats the isolation entirely.
 
-3. **No service mounts the Docker socket** except the allowlisted
-   ``DOCKER_SOCKET_SERVICES``. The HTTP-only sandbox migration removed
-   ``/var/run/docker.sock`` from the LangGraph service deliberately;
-   reintroducing it on a service that runs *agent code* would re-open a
-   container-escape path. The OpenShell gateway is trusted admission
-   infra (not agent code) and holds the compute socket by design — that
-   is the OpenShell architecture, and threat A is documented in the
-   design doc above.
+3. **No service mounts the Docker socket.** The HTTP-only sandbox
+   migration removed ``/var/run/docker.sock`` from the LangGraph
+   service deliberately; reintroducing it would re-open a
+   container-escape path from a compromised orchestrator.
 
 4. **Every published port binds to 127.0.0.1.** Bare ``PORT:PORT``
    (which docker resolves to ``0.0.0.0``) exposes internal services to
@@ -62,7 +53,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = REPO_ROOT / "docker-compose.yml"
 
-MGMT_NET = "decepticon-net"
+MGMT_NET = "mirage-net"
 SANDBOX_NET = "sandbox-net"
 
 # Services that MUST NOT touch the management network under any
@@ -86,35 +77,18 @@ DUAL_HOMED_SERVICES: frozenset[str] = frozenset(
 )
 
 # The only services permitted to mount the host docker socket. `cli` needs
-# it for the /blue slash command, which shells out to `docker compose`
-# against the host daemon to manage the local Blue Cell sensor.
+# it for the /web slash command, which shells out to
+# `docker compose --profile web up -d web` against the host daemon (#625).
 # It is a client, not an agent: it executes operator keystrokes, never
 # model-directed commands, so it is not the container-escape surface this
-# guard exists for. `openshell-gateway` is the OpenShell admission control
-# plane (profile: openshell): holding the compute socket IS its job — that is
-# how it creates sandbox containers — and it runs no agent code. The socket's
-# privilege (threat A) is addressed by the engine choice (rootless Docker /
-# Podman), documented in docs/deploy/openshell-gateway.md, not by withholding
-# the mount. Multi-tenant deployments drop the mount via a compose overlay.
-# Adding a service that *does* run agent code here is not a deliberate
-# update — it is the regression this test catches.
+# guard exists for. Multi-tenant deployments drop the mount via a compose
+# overlay. Adding a service that *does* run agent code here is not a
+# deliberate update — it is the regression this test catches.
 DOCKER_SOCKET_SERVICES: frozenset[str] = frozenset(
     {
         "cli",
-        "openshell-gateway",
     }
 )
-
-# The only services permitted to use ``network_mode: host``. Currently
-# none: the OpenShell gateway used to be the sole exception (host-net so
-# the host-networked supervisor could dial 127.0.0.1:8080), but it now
-# sits on decepticon-net with loopback-only published ports
-# (127.0.0.1:8080/8081) — live-verified for the Docker engine that the
-# supervisor's loopback callback reaches it through the host publish,
-# and the control plane reaches it via service DNS instead of
-# host.docker.internal. Adding a host-net service needs an ADR. See
-# docs/deploy/openshell-gateway.md.
-HOST_NETWORK_SERVICES: frozenset[str] = frozenset()
 
 
 @pytest.fixture(autouse=True)
@@ -146,16 +120,7 @@ def _rendered_compose() -> dict:
         # render sees every service. The list mirrors the profiles
         # defined in docker-compose.yml; extend here when a new
         # profile is added.
-        "COMPOSE_PROFILES": "c2-sliver,reversing,cli,openshell",
-        # Fixture values for the required (${VAR:?…}) secret interpolations.
-        "LITELLM_MASTER_KEY": "test-fixture-master-key",
-        "LITELLM_SALT_KEY": "test-fixture-salt-key",
-        "POSTGRES_PASSWORD": "test-fixture-postgres",
-        "NEO4J_PASSWORD": "test-fixture-neo4j",
-        "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
-        "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",
-        "BHCE_DEFAULT_ADMIN_PASSWORD": "test-fixture-bhce-admin",
-        "BHCE_JWT_SIGNING_KEY": "test-fixture-bhce-jwt",
+        "COMPOSE_PROFILES": "c2-sliver,reversing,cli",
     }
     result = subprocess.run(
         ["docker", "compose", "-f", str(COMPOSE), "config"],
@@ -210,7 +175,7 @@ def _service_volumes(service: dict) -> list[str]:
 
 
 def test_operational_services_never_on_management_network():
-    """sandbox, c2-sliver, rea-mcp must never appear on decepticon-net.
+    """sandbox, c2-sliver, rea-mcp must never appear on mirage-net.
 
     A regression here collapses the management/operational boundary —
     a compromised target-facing container would gain a path to LiteLLM
@@ -239,33 +204,14 @@ def test_operational_services_never_on_management_network():
 
 
 def test_no_service_uses_host_networking():
-    """``network_mode: host`` bypasses both bridges; only HOST_NETWORK_SERVICES may."""
+    """``network_mode: host`` bypasses both bridges entirely."""
     services = _rendered_compose()["services"]
-    violations = [
-        name
-        for name, svc in services.items()
-        if svc.get("network_mode") == "host" and name not in HOST_NETWORK_SERVICES
-    ]
-    stale = sorted(
-        name
-        for name in HOST_NETWORK_SERVICES
-        if services.get(name, {}).get("network_mode") != "host"
+    violations = [name for name, svc in services.items() if svc.get("network_mode") == "host"]
+    assert not violations, (
+        "services with network_mode: host (forbidden): "
+        f"{sorted(violations)}\n"
+        "Fix: attach the service to an explicit bridge network."
     )
-    msgs: list[str] = []
-    if violations:
-        msgs.append(
-            "services with network_mode: host (forbidden): "
-            f"{sorted(violations)}\n"
-            "Fix: attach the service to an explicit bridge network, or — if host "
-            "networking is architecturally required — add it to HOST_NETWORK_SERVICES "
-            "with the reason + an ADR/design doc."
-        )
-    if stale:
-        msgs.append(
-            f"HOST_NETWORK_SERVICES lists services that no longer use host networking: {stale}\n"
-            "Fix: drop the stale entry so the allowlist stays honest."
-        )
-    assert not msgs, "\n\n".join(msgs)
 
 
 def test_only_allowlisted_services_mount_docker_socket():
@@ -289,7 +235,7 @@ def test_only_allowlisted_services_mount_docker_socket():
         msgs.append(
             f"services mounting docker.sock without an allowlist entry: {sorted(unexpected)}\n"
             "Fix: use the sandbox HTTP daemon (port 9999) instead of docker exec "
-            "(see packages/decepticon/decepticon/backends/), or — if the service runs "
+            "(see packages/mirage/mirage/backends/), or — if the service runs "
             "no agent code — add it to DOCKER_SOCKET_SERVICES with the reason."
         )
     if stale:
@@ -301,10 +247,10 @@ def test_only_allowlisted_services_mount_docker_socket():
 
 
 def test_cli_exposes_host_install_path_separately_from_container_path(monkeypatch):
-    monkeypatch.setenv("DECEPTICON_HOME", "/tmp/decepticon-operator-home")
+    monkeypatch.setenv("MIRAGE_HOME", "/tmp/mirage-operator-home")
     environment = _rendered_compose()["services"]["cli"]["environment"]
-    assert environment["DECEPTICON_HOME"] == "/decepticon-home"
-    assert environment["DECEPTICON_HOST_HOME"] == "/tmp/decepticon-operator-home"
+    assert environment["MIRAGE_HOME"] == "/mirage-home"
+    assert environment["MIRAGE_HOST_HOME"] == "/tmp/mirage-operator-home"
 
 
 def test_published_ports_bind_to_loopback():

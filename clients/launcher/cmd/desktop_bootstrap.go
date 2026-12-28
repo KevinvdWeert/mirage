@@ -3,8 +3,8 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/migrate"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/migrate"
 )
 
 func bootstrapDesktopEnv() error {
@@ -16,23 +16,18 @@ func bootstrapDesktopEnv() error {
 		return fmt.Errorf("generate service credentials: %w", err)
 	}
 	values := map[string]string{
-		"DECEPTICON_MODEL_PROFILE":     "eco",
-		"DECEPTICON_TELEMETRY":         "off",
-		"LANGSMITH_TRACING":            "false",
-		"LITELLM_MASTER_KEY":           secrets.LiteLLMMasterKey,
-		"LITELLM_SALT_KEY":             secrets.LiteLLMSaltKey,
-		"DECEPTICON_QUANTUM_API_TOKEN": secrets.QuantumAPIToken,
-		"POSTGRES_PASSWORD":            secrets.PostgresPassword,
-		"NEO4J_PASSWORD":               secrets.Neo4jPassword,
-		"BHCE_POSTGRES_PASSWORD":       secrets.BhcePostgresPassword,
-		"BHCE_NEO4J_PASSWORD":          secrets.BhceNeo4jPassword,
-		"BHCE_DEFAULT_ADMIN_PASSWORD":  secrets.BhceDefaultAdminPassword,
-		"BHCE_JWT_SIGNING_KEY":         secrets.BhceJWTSigningKey,
+		"MIRAGE_MODEL_PROFILE": "eco",
+		"MIRAGE_TELEMETRY":     "off",
+		"LANGSMITH_TRACING":    "false",
+		"LITELLM_MASTER_KEY":   secrets.LiteLLMMasterKey,
+		"LITELLM_SALT_KEY":     secrets.LiteLLMSaltKey,
+		"POSTGRES_PASSWORD":    secrets.PostgresPassword,
+		"NEO4J_PASSWORD":       secrets.Neo4jPassword,
 	}
 	if err := config.WriteEnvFromEmbed(config.EnvPath(), values); err != nil {
 		return fmt.Errorf("write private service config: %w", err)
 	}
-	if err := migrate.MarkAcked(config.DecepticonHome(), migrate.TelemetryPolicyID); err != nil {
+	if err := migrate.MarkAcked(config.MirageHome(), migrate.TelemetryPolicyID); err != nil {
 		return fmt.Errorf("record telemetry setting: %w", err)
 	}
 	return nil

@@ -270,7 +270,7 @@ func TestPromptNewEngagement_RejectsEndOfInputBeforeTarget(t *testing.T) {
 	os.Stdin = input
 	t.Cleanup(func() { os.Stdin = previousInput })
 	// When target input ends before the URL is supplied.
-	_, _, _, err = promptNewEngagement(home, nil)
+	_, _, err = promptNewEngagement(home)
 	// Then no unscoped engagement can be submitted.
 	if err == nil {
 		t.Fatal("accepted a name without a target")
@@ -291,7 +291,7 @@ func TestPromptNewEngagement_RejectsEndOfInputBeforeName(t *testing.T) {
 	t.Cleanup(func() { os.Stdin = previousInput })
 
 	// When the form reaches EOF without a name.
-	_, _, _, err = promptNewEngagement(home, nil)
+	_, _, err = promptNewEngagement(home)
 	// Then it must not create an engagement at the workspace root.
 	if err == nil {
 		t.Fatal("accepted EOF without an engagement name")
@@ -323,10 +323,10 @@ func TestChoiceForEngagement_OpensRedWithScopeState(t *testing.T) {
 			// When the picker translates that engagement into launch context.
 			choice := choiceForEngagement(home, state)
 			// Then Red is selected independently from the scope shape.
-			if choice.AssistantID != AssistantDecepticon || choice.Mode != "red" {
+			if choice.AssistantID != AssistantMirage || choice.Mode != "red" {
 				t.Fatalf("expected Red, got %+v", choice)
 			}
-			if choice.AuthorizationConfirmed != (state == "machine" || state == "legacy") {
+			if choice.AuthorizationConfirmed != (state != "empty") {
 				t.Fatalf("unexpected authorization declaration: %+v", choice)
 			}
 			if choice.WorkspacePath != filepath.Join(home, "workspace", state) {
@@ -341,13 +341,9 @@ func TestChoiceForEngagement_OpensRedWithScopeState(t *testing.T) {
 }
 
 func TestPickerItem_Description_ShowsScopeSummary(t *testing.T) {
-	draft := pickerItem{slug: "alpha", ready: true, scope: scopeSummary{Target: "example.com", InCount: 3, DenyCount: 1, Enforced: true}}
-	if got := draft.Description(); got != "Red ready · 3 in scope · 1 denied · example.com · draft — edit scope before starting" {
-		t.Fatalf("unexpected draft description: %q", got)
-	}
-	locked := pickerItem{slug: "alpha", ready: true, started: true, scope: scopeSummary{Target: "example.com", InCount: 3, DenyCount: 1, Enforced: true}}
-	if got := locked.Description(); got != "Red ready · 3 in scope · 1 denied · example.com · locked — scope immutable (new engagement for a different scope)" {
-		t.Fatalf("unexpected locked description: %q", got)
+	ready := pickerItem{slug: "alpha", ready: true, scope: scopeSummary{Target: "example.com", InCount: 3, DenyCount: 1, Enforced: true}}
+	if got := ready.Description(); got != "Red ready · 3 in scope · 1 denied · example.com" {
+		t.Fatalf("unexpected ready description: %q", got)
 	}
 	progress := pickerItem{slug: "bravo", inProgress: true}
 	if got := progress.Description(); got == "" || got == "Authorized Red scope available" {

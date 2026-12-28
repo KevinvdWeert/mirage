@@ -89,7 +89,7 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
   const local = useLocalCommands({ agent, blue, connection, onSessionSelected });
   const initialPickerOpened = useRef(false);
   useEffect(() => {
-    if (process.env.DECEPTICON_RESUME_PICKER !== "true" || initialPickerOpened.current) return;
+    if (process.env.MIRAGE_RESUME_PICKER !== "true" || initialPickerOpened.current) return;
     initialPickerOpened.current = true;
     void local.openSessions().catch((error: unknown) => agent.addSystemEvent(
       error instanceof Error ? error.message : "Unable to load sessions."));
@@ -97,7 +97,7 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
   const clearDraft = useCallback(() => { setHasDraft(false); setClearDraftToken((value) => value + 1); }, []);
   const draftChanged = useCallback((value: string) => setHasDraft(value.length > 0), []);
 
-  // Auto-submit initial message when DECEPTICON_INITIAL_MESSAGE env is set
+  // Auto-submit initial message when MIRAGE_INITIAL_MESSAGE env is set
   const autoStarted = useRef(false);
   useEffect(() => {
     if (!initialMessage || autoStarted.current) return;
@@ -225,8 +225,7 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
         id: `session-${s.id}`,
         kind: "session",
         sessionIdx: i,
-        // Static output is append-only; order sessions by completion, not start.
-        ts: s.endTime ?? s.startTime,
+        ts: s.startTime,
       });
     }
 
@@ -244,12 +243,12 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
   }, [mainEvents]);
 
   const footer = <SessionFooter assistantId={agent.assistantId} activeAgent={agent.activeAgent}
-    engagement={process.env.DECEPTICON_ENGAGEMENT} model={getModelOverride()}
+    engagement={process.env.MIRAGE_ENGAGEMENT} model={getModelOverride()}
     connection={connection} runState={agent.runState} runtime={agent.runtimeStatus} budget={agent.budgetUsage} onCommand={handleSubmit} />;
   if (terminal.mode === "fullscreen" && !agent.isRestoring) {
     const viewportEvents: AgentEvent[] = agent.streamingText ? [...agent.events, { id: "__streaming__", type: "ai_message", timestamp: Date.now(), content: agent.streamingText }] : agent.events;
     return <ScreenProvider value={screen}><Box flexDirection="column" height={size.rows} width={size.columns} overflowY="hidden" backgroundColor={PALETTE.ground}>
-      <Box flexShrink={0} paddingX={1} backgroundColor={PALETTE.raised}><Text bold color={PALETTE.focus}>Decepticon · {CLI_VERSION}</Text><Text color={PALETTE.muted}> · {screen === "transcript" ? "Transcript · Esc back" : "Conversation"} · /tui inline · /mouse off</Text></Box>
+      <Box flexShrink={0} paddingX={1} backgroundColor={PALETTE.raised}><Text bold color={PALETTE.focus}>Mirage · {CLI_VERSION}</Text><Text color={PALETTE.muted}> · {screen === "transcript" ? "Transcript · Esc back" : "Conversation"} · /tui inline · /mouse off</Text></Box>
       <ConversationViewport expandedAll={screen === "transcript"} events={viewportEvents} modalActive={local.picker != null || composerModal || agent.activeQuestion != null} sessionKey={`${sessionKey}-${agent.assistantId}`} />
       <Box flexDirection="column" flexShrink={0}>
         <ActivityIndicator runState={agent.runState} streamStats={agent.streamStats} assistantId={agent.assistantId} />
@@ -374,9 +373,9 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
             />
           )}
           <Box flexDirection="column" marginTop={1}>
-            {agent.assistantId === "autobot" || blue.status === "connected" || blue.status === "disconnected" || blue.unreadCount > 0 ? (
+            {blue.status === "connected" || blue.unreadCount > 0 ? (
               <Text color={PALETTE.text} dimColor wrap="truncate-end">
-                Blue · {blue.status} · collector {blue.collectorStatus} · AI {blue.aiStatus} · unread {blue.unreadCount} · /blue inbox
+                Blue · collector {blue.collectorStatus} · AI {blue.aiStatus} · unread {blue.unreadCount} · /alerts
               </Text>
             ) : null}
             {footer}

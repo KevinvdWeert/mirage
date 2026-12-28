@@ -5,7 +5,7 @@ verification records describe their own revision; they are not installation
 instructions or evidence that a change has shipped. Released behavior is recorded
 in the root [CHAGELOG.md](../CHAGELOG.md).
 
-## Use Decepticon
+## Use Mirage
 
 | Task | Guide |
 | --- | --- |
@@ -13,6 +13,7 @@ in the root [CHAGELOG.md](../CHAGELOG.md).
 | Use the terminal | [CLI reference](cli-reference.md), [runtime controls](runtime-controls.md) |
 | Operate an engagement | [Engagement workflow](engagement-workflow.md), [RoE provisioning](roe-provisioning.md) |
 | Observe Blue Cell | [Blue Cell](features/blue-cell.md) |
+| Open the optional dashboard | [Web dashboard](web-dashboard.md) |
 | Use a coding agent | [External agents and CLI wrapper skill](integrations/external-agents.md) |
 | Integrate Python packages | [Library usage](library-usage.md), [consumer guide](library-consumer-guide.md) |
 | Configure models | [Models](models.md) |
@@ -28,13 +29,10 @@ in the root [CHAGELOG.md](../CHAGELOG.md).
 | Author business workflows | [Workflow authoring](design/workflow-authoring.md) |
 | Build plugins | [Plugin author guide](plugin-author-guide.md) |
 | Understand runtime design | [Architecture](architecture.md), [architecture decisions](adr/README.md) |
-| Evaluate a local-first Rust port | [Proposed architecture](design/2026-11-16-local-first-rust.md), [storage/framework research](research/2026-11-16-agent-storage-frameworks.md) |
 | Qualify a release | [Release policy](../RELEASE.md), [release evidence](releases/) |
 
 Runtime knowledge lives under
-`packages/decepticon/decepticon/skills/**/SKILL.md`. Source Quantum reads that
-tree in process through `DecepticonSkillsMiddleware`. The Python package path
-can index the same tree with Skillogy.
+`packages/mirage/mirage/skills/**/SKILL.md` and is indexed by Skillogy.
 The external-agent skill teaches a host coding agent to operate the installed
 CLI; it is a separate distribution surface, documented in the integration guide.
 Business processes use `WORKFLOW.md` under the framework workflow catalog.
@@ -43,14 +41,13 @@ Business processes use `WORKFLOW.md` under the framework workflow catalog.
 
 | Directory | Responsibility |
 | --- | --- |
-| `packages/decepticon-core/` | Shared types and contracts |
-| `packages/decepticon/` | Agent framework, tools, runtime knowledge, workflow catalog |
-| `packages/decepticon-sdk/` | Client SDK |
-| `runtime/quantum-agent/` | Quantum Agent server, `work_server`, and MCP binary |
+| `packages/mirage-core/` | Shared types and contracts |
+| `packages/mirage/` | Agent framework, tools, runtime knowledge, workflow catalog |
+| `packages/mirage-sdk/` | Client SDK |
 | `clients/launcher/` | Installed Go launcher |
 | `clients/cli/` | Interactive Ink terminal UI |
-| `clients/desktop/` | Tauri work shell; not in the OSS installer |
 | `clients/shared/` | Shared client libraries |
+| `clients/web/` | Optional web dashboard |
 | `skills/` | External coding-agent wrapper skills; separate from runtime Skillogy knowledge |
 | `benchmark/` | Benchmarks, including the canonical `benchmark.terminal_bench` adapter |
 | `containers/`, `config/` | Container builds and runtime configuration |
@@ -58,7 +55,7 @@ Business processes use `WORKFLOW.md` under the framework workflow catalog.
 | `docs/` | Guides, decisions, research, and verification records |
 
 The deprecated Electron shell has been retired. Start the terminal with
-`decepticon start`.
+`mirage cli start`; open the optional dashboard with `/web` inside the terminal.
 Host Desktop integration contracts in the launcher are separate from that
 retired Electron package and remain supported.
 

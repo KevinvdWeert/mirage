@@ -1,4 +1,4 @@
-# Decepticon Telemetry Gateway (PoC)
+# Mirage Telemetry Gateway (PoC)
 
 The public, unauthenticated **ingest gateway** for OSS maintainer telemetry —
 Layer 1 of [`docs/design/2026-06-20-telemetry-data-collection-design.md`](../docs/design/2026-06-20-telemetry-data-collection-design.md).
@@ -10,8 +10,8 @@ cannot, and to hold the backend secret so the OSS client never has to.
 > **PoC status.** Working, tested gateway (schema + Tier-C scanner + PostHog
 > forward + rate-limit) **plus** a Python client that emits to it: consent
 > resolution, sanitizer, batch exporter, and a sink wired into
-> `EventLogMiddleware` (`packages/decepticon/decepticon/telemetry/`), the
-> `decepticon-cli telemetry` subcommand, and `TELEMETRY.md`. Remaining: MITRE
+> `EventLogMiddleware` (`packages/mirage/mirage/telemetry/`), the
+> `mirage-cli telemetry` subcommand, and `TELEMETRY.md`. Remaining: MITRE
 > tagging at the agent layer (the heatmap source) and production hardening.
 
 ## Why a gateway (and not client → a third-party analytics backend directly)
@@ -23,20 +23,19 @@ gateway holds the secret and forwards server-side. It also lets us:
 | Invariant | How the gateway enforces it |
 |---|---|
 | **Drop client IP** | The user's IP is invisible to PostHog (the *gateway* is the connecting client); we also set `$geoip_disable`. IP is used only transiently as a rate-limit key, never stored or forwarded. |
-| **Tier-C matches** | When the content scan (`src/tierc.ts`) detects a forbidden pattern, the **whole batch is rejected (422)**. The matched value is never echoed or logged. |
-| **Off-contract data dropped** | The schema in `src/schema.ts` rejects unknown envelope and event keys (400). Allowed fields include masked text. |
+| **Tier-C never leaks** | Fail-closed content scan (`src/tierc.ts`): if a client bug lets a raw IP / cred / host through, the **whole batch is rejected (422)** — the matched value is never echoed or logged. |
+| **Off-contract data dropped** | Strict Zod schema (`src/schema.ts`): unknown envelope/event keys are rejected (400). The schema is a closed allow-list of non-identifying scalar/enum fields. |
 | **Abuse cap** | Per-`install_id` rate limit on a public endpoint. |
 
-With `basic` telemetry, the gateway can receive your objectives and messages
-in `trajectory.step` events alongside usage counts. Masking can leave names
-and other sensitive details in free text.
-See [the telemetry disclosure](../TELEMETRY.md) for examples and how to opt out.
+This mirrors Stacklok ToolHive's design (a security tool with the same threat
+model): a maintainer collector receiving only anonymous, identifier-stripped
+counts.
 
 ## Data flow
 
 ```
-Decepticon client (URL only, no secret)
-   │  POST /v1/telemetry   { Tier A or R batch }
+Mirage client (URL only, no secret)
+   │  POST /v1/telemetry   { Tier-A batch, batched + gzipped }
    ▼
 Cloudflare Worker (this)
    │  1. method/size/content-type guards
@@ -52,7 +51,7 @@ PostHog  /batch/   (funnels, distributions, ATT&CK heatmap — §5 outputs)
 
 | File | Role |
 |---|---|
-| `src/schema.ts` | **Canonical telemetry contract** (Zod). Runtime ingest validation. |
+| `src/schema.ts` | **Canonical Tier-A contract** (Zod). Runtime ingest validation. |
 | `schema.json` | Language-neutral mirror (JSON Schema) — the Python client validates against this. Keep in sync with `schema.ts`. |
 | `src/tierc.ts` | Fail-closed forbidden-content scanner (IPv4/6, email, URL, host, AWS key, JWT, MAC, user:pass, private key, opaque blob). |
 | `src/posthog.ts` | Forwarder to PostHog `/batch/` with privacy hardening. |
@@ -87,10 +86,10 @@ format. `schema.ts` is authoritative for ingest; `schema.json` is what the
 Python client should validate against before sending. When you change one,
 change the other (a generator can replace the hand-mirror later).
 
-## Original PoC roadmap (historical)
+## Next steps (not in this PoC)
 
 1. Python client emitter — reuse `event_log.py` shapes, POST Tier-A batches.
-2. Consent CLI — `decepticon telemetry status|off|preview`, honor `DO_NOT_TRACK`.
+2. Consent CLI — `mirage cli telemetry status|off|preview`, honor `DO_NOT_TRACK`.
 3. `TELEMETRY.md` — every field, the redaction rules, the endpoint.
 4. Tier-B classification/redaction behind `extended` consent.
 

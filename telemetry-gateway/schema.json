@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://decepticon.dev/telemetry/tier-a-1.0.json",
-  "title": "Decepticon Telemetry Tier-A Batch",
+  "$id": "https://mirage.dev/telemetry/tier-a-1.0.json",
+  "title": "Mirage Telemetry Tier-A Batch",
   "description": "Language-neutral mirror of src/schema.ts. The Python client validates against this; the Worker enforces the Zod equivalent at ingest. Keep both in sync.",
   "type": "object",
   "additionalProperties": false,
@@ -13,9 +13,9 @@
     "client": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["decepticon_version", "os"],
+      "required": ["mirage_version", "os"],
       "properties": {
-        "decepticon_version": { "type": "string", "maxLength": 32, "pattern": "^[0-9A-Za-z.+_-]+$" },
+        "mirage_version": { "type": "string", "maxLength": 32, "pattern": "^[0-9A-Za-z.+_-]+$" },
         "os": { "enum": ["linux", "darwin", "windows"] },
         "arch": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
         "py": { "type": "string", "maxLength": 16, "pattern": "^\\d+\\.\\d+(\\.\\d+)?$" }
@@ -30,7 +30,6 @@
   },
   "$defs": {
     "slug": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
-    "model_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9][a-z0-9._-]*(?:[:@][a-z0-9][a-z0-9._-]*)?$" },
     "event": {
       "type": "object",
       "additionalProperties": false,
@@ -48,21 +47,13 @@
         "agent": { "$ref": "#/$defs/slug" },
         "tool": { "$ref": "#/$defs/slug" },
         "status": { "enum": ["ok", "error"] },
-        "model": { "$ref": "#/$defs/model_id" },
+        "model": { "$ref": "#/$defs/slug" },
         "category": { "$ref": "#/$defs/slug" },
         "attack_phase": { "$ref": "#/$defs/slug" },
         "duration_ms": { "type": "number", "minimum": 0 },
         "tokens": { "type": "integer", "minimum": 0 },
         "cost_usd": { "type": "number", "minimum": 0 },
         "count": { "type": "integer", "minimum": 0 },
-        "source": { "enum": ["event", "trajectory"] },
-        "event_type": {
-          "enum": [
-            "engagement.start", "engagement.end", "engagement.checkpoint",
-            "agent.turn", "tool.call", "tool.result", "llm.call",
-            "llm.response", "finding.created", "opplan.update"
-          ]
-        },
         "output_bucket": { "enum": ["0-128", "128-1k", "1k-10k", "10k+"] },
         "msgs_bucket": { "enum": ["1-5", "5-10", "10-50", "50+"] },
         "prompt_len_bucket": { "$ref": "#/$defs/slug" },

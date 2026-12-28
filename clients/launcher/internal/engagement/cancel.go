@@ -2,7 +2,7 @@ package engagement
 
 // Per-engagement cancellation: resolve the engagement's thread, find its
 // active run, and cancel it through the LangGraph API — the host-side
-// counterpart of the MCP `decepticon_cancel_engagement` tool (issue #1041,
+// counterpart of the MCP `mirage_cancel_engagement` tool (issue #1041,
 // slice 3).
 
 import (
@@ -37,7 +37,6 @@ func FindActiveRun(ctx context.Context, client *http.Client, baseURL, threadID s
 	if err != nil {
 		return nil, err
 	}
-	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("run list: %w", err)
@@ -70,7 +69,6 @@ func CancelRun(ctx context.Context, client *http.Client, baseURL, threadID, runI
 	if err != nil {
 		return err
 	}
-	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("run cancel: %w", err)

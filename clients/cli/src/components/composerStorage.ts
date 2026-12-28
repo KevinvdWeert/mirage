@@ -9,8 +9,8 @@ export interface ComposerMemory {
 }
 
 export function composerPath(engagement: string): string {
-  const scope = `${process.env.DECEPTICON_API_URL ?? "http://localhost:2024"}\n${engagement}`;
-  return join(process.env.DECEPTICON_STATE_DIR || process.env.DECEPTICON_HOME || join(homedir(), ".decepticon"), "composer", `${createHash("sha256").update(scope).digest("hex")}.json`);
+  const scope = `${process.env.MIRAGE_API_URL ?? "http://localhost:2024"}\n${engagement}`;
+  return join(process.env.MIRAGE_STATE_DIR || process.env.MIRAGE_HOME || join(homedir(), ".mirage"), "composer", `${createHash("sha256").update(scope).digest("hex")}.json`);
 }
 
 export function loadComposer(path: string): ComposerMemory {

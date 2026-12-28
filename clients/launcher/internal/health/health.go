@@ -9,40 +9,41 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/ui"
 )
 
 const (
 	DefaultLangGraphPort = "2024"
 	DefaultLiteLLMPort   = "4000"
 	DefaultNeo4jHTTPPort = "7474"
+	DefaultWebPort       = "3000"
 	MaxCatalogBytes      = 1 << 20
 )
 
 // Timeouts are var (not const) so tests can shrink them.
 var (
 	// LangGraph healthcheck (compose) only verifies /ok responds. The graph may
-	// still be compiling — this functional probe waits for the decepticon
+	// still be compiling — this functional probe waits for the mirage
 	// assistant to appear in /assistants/search.
 	LangGraphTimeout = 60 * time.Second
 
 	// Reserved for ad-hoc diagnostics commands.
 	LiteLLMTimeout = 90 * time.Second
 	Neo4jTimeout   = 90 * time.Second
+	WebTimeout     = 60 * time.Second
 
 	PollInterval = 2 * time.Second
 )
 
 // CheckLangGraph polls /assistants/search until the response references the
-// decepticon assistant. Compose's healthcheck only verifies that /ok serves;
+// mirage assistant. Compose's healthcheck only verifies that /ok serves;
 // graph compilation can still be in progress, so this functional probe is the
 // only signal that the agent is actually callable.
 //
-// DECEPTICON_STARTUP_TIMEOUT_SECONDS overrides LangGraphTimeout for slow
+// MIRAGE_STARTUP_TIMEOUT_SECONDS overrides LangGraphTimeout for slow
 // environments where graph compile is the long pole.
 func CheckLangGraph(env map[string]string) error {
 	return WaitForReadiness(context.Background(), func(ctx context.Context) error {
@@ -53,7 +54,7 @@ func CheckLangGraph(env map[string]string) error {
 // WaitForReadiness bounds retries and requests for the selected consumer route.
 func WaitForReadiness(parent context.Context, probe func(context.Context) error) error {
 	timeout := LangGraphTimeout
-	if v := os.Getenv("DECEPTICON_STARTUP_TIMEOUT_SECONDS"); v != "" {
+	if v := os.Getenv("MIRAGE_STARTUP_TIMEOUT_SECONDS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			timeout = time.Duration(n) * time.Second
 		}
@@ -73,7 +74,7 @@ func WaitForReadiness(parent context.Context, probe func(context.Context) error)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return fmt.Errorf("LangGraph readiness timed out after %s; last observation: %w; inspect the selected consumer route and `decepticon doctor --json`", timeout, lastErr)
+			return fmt.Errorf("LangGraph readiness timed out after %s; last observation: %w; inspect the selected consumer route and `mirage cli doctor --json`", timeout, lastErr)
 		case <-timer.C:
 		}
 	}
@@ -94,13 +95,12 @@ func ProbeLangGraph(ctx context.Context, env map[string]string) error {
 		return fmt.Errorf("LangGraph invalid LANGGRAPH_PORT %q: expected an integer from 1 to 65535", port)
 	}
 	baseURL := "http://127.0.0.1:" + strconv.Itoa(portNumber)
-	apiToken := quantumAPIToken(env)
 	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
 	for _, probe := range []struct{ method, path, body string }{
 		{http.MethodGet, "/ok", ""},
-		{http.MethodPost, "/assistants/search", `{"graph_id":"decepticon","limit":1}`},
+		{http.MethodPost, "/assistants/search", `{"graph_id":"mirage","limit":1}`},
 	} {
 		endpoint := baseURL + probe.path
 		request, err := http.NewRequestWithContext(ctx, probe.method, endpoint, bytes.NewBufferString(probe.body))
@@ -109,9 +109,6 @@ func ProbeLangGraph(ctx context.Context, env map[string]string) error {
 		}
 		if probe.body != "" {
 			request.Header.Set("Content-Type", "application/json")
-		}
-		if apiToken != "" {
-			request.Header.Set("x-api-key", apiToken)
 		}
 		response, err := client.Do(request)
 		if err != nil {
@@ -141,13 +138,6 @@ func ProbeLangGraph(ctx context.Context, env map[string]string) error {
 	return nil
 }
 
-func quantumAPIToken(env map[string]string) string {
-	if token, set := os.LookupEnv("DECEPTICON_QUANTUM_API_TOKEN"); set {
-		return strings.TrimSpace(token)
-	}
-	return strings.TrimSpace(config.Get(env, "DECEPTICON_QUANTUM_API_TOKEN", ""))
-}
-
 // ValidateAssistantCatalog is shared by host and CLI-container readiness probes.
 func ValidateAssistantCatalog(body []byte) error {
 	if len(body) > MaxCatalogBytes {
@@ -160,11 +150,11 @@ func ValidateAssistantCatalog(body []byte) error {
 		return fmt.Errorf("invalid assistant catalog: %w", err)
 	}
 	for _, assistant := range assistants {
-		if assistant.GraphID == "decepticon" {
+		if assistant.GraphID == "mirage" {
 			return nil
 		}
 	}
-	return fmt.Errorf("/ok responds but decepticon assistant is not registered")
+	return fmt.Errorf("/ok responds but mirage assistant is not registered")
 }
 
 // CheckLiteLLM polls the LiteLLM health endpoint. Kept for diagnostics.
@@ -211,13 +201,35 @@ func CheckNeo4j(env map[string]string) error {
 	return fmt.Errorf("Neo4j not ready after %s (port %s)", Neo4jTimeout, port)
 }
 
+// CheckWeb polls the web dashboard. Kept for diagnostics.
+func CheckWeb(env map[string]string) error {
+	port := config.Get(env, "WEB_PORT", DefaultWebPort)
+	url := fmt.Sprintf("http://localhost:%s", port)
+
+	deadline := time.Now().Add(WebTimeout)
+	client := &http.Client{Timeout: 5 * time.Second}
+
+	for time.Now().Before(deadline) {
+		resp, err := client.Get(url)
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return nil
+			}
+		}
+		time.Sleep(PollInterval)
+	}
+
+	return fmt.Errorf("web dashboard not ready after %s (port %s)", WebTimeout, port)
+}
+
 // WaitForServices verifies the agent stack is functionally ready.
 //
-// Infrastructure readiness (postgres, neo4j, litellm, langgraph http server)
-// is delegated to Docker Compose healthchecks via `compose up --wait`,
+// Infrastructure readiness (postgres, neo4j, litellm, langgraph http server,
+// web) is delegated to Docker Compose healthchecks via `compose up --wait`,
 // so by the time this runs every container is already healthy. The remaining
 // gap is graph-compile readiness inside LangGraph: /ok answers before the
-// decepticon graph finishes compiling, so we probe /assistants/search until
+// mirage graph finishes compiling, so we probe /assistants/search until
 // the assistant is registered.
 func WaitForServices(ctx context.Context, probe func(context.Context) error) error {
 	ui.Info("Verifying agent stack...")

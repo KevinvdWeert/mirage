@@ -17,10 +17,10 @@ from harbor.models.trajectories import (
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import TypeAdapter
 
-from decepticon import __version__
-from decepticon.tools.bash import BASH_TOOLS
+from mirage import __version__
+from mirage.tools.bash import BASH_TOOLS
 
-AGENT_NAME = "decepticon-bash"
+AGENT_NAME = "mirage-bash"
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,7 +112,6 @@ def write_atif_trajectory(
     session_id: str | None,
     metrics: RunMetrics,
     system_prompt: str | None = None,
-    agent_name: str = AGENT_NAME,
 ) -> Path:
     source_messages = (
         [SystemMessage(content=system_prompt), *messages] if system_prompt else messages
@@ -121,12 +120,12 @@ def write_atif_trajectory(
     trajectory = Trajectory(
         session_id=session_id,
         agent=Agent(
-            name=agent_name,
+            name=AGENT_NAME,
             version=__version__,
             model_name=model_name,
             tool_definitions=_tool_definitions(),
             extra={
-                "tool_surface": "decepticon.tools.bash.BASH_TOOLS",
+                "tool_surface": "mirage.tools.bash.BASH_TOOLS",
                 "reasoning_effort": metrics.reasoning_effort,
             },
         ),

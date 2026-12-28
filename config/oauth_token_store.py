@@ -2,11 +2,14 @@
 
 Mounted into the LiteLLM container alongside the per-provider handler
 modules (claude_code_handler, codex_chatgpt_handler, copilot_handler, ...).
-Centralizes credential I/O for the files visible to LiteLLM. A single-file
-bind mount may continue to show the old file after a host-side rename.
+Centralizes credential I/O so a refresh on the host (e.g. ``codex login``
+rotating ``~/.codex/auth.json`` or Claude Code rotating
+``~/.claude/.credentials.json``) is picked up by the running container
+without a restart.
 
 Design:
-  - File reads are cached against the visible file's identity and timestamps.
+  - File reads are mtime+size cached. When the host writes a new token,
+    the next container call sees a fresh stat and reloads automatically.
   - Writes go through atomic ``temp + rename`` so a refresh that races
     with a host-side write never produces a partial file. Permissions are
     forced to 0o600.
@@ -16,7 +19,7 @@ Design:
     that takes a ``force_refresh`` flag; the wrapper calls once normally,
     once with force_refresh on 401.
 
-This module is self-contained — it does NOT import the ``decepticon``
+This module is self-contained — it does NOT import the ``mirage``
 package because LiteLLM mounts only the handler files into ``/app``.
 """
 
@@ -81,8 +84,15 @@ def write_json_atomic(
     ``replace`` to fail; we log once at WARNING and let the in-process
     cache hold the refreshed token for the rest of the container's life.
 
-    This follows the upstream CLI storage format. Files default to mode
-    0o600; individual bind mounts may reject replacement even if writable.
+    Sensitive-data note: this helper persists OAuth refresh / access
+    tokens unencrypted, mirroring how the upstream CLIs (Claude Code's
+    ``~/.claude/.credentials.json``, Codex's ``~/.codex/auth.json``)
+    already store them. Mirage's value-add is *sharing* those exact
+    files between host CLI and the LiteLLM container so a refresh on
+    either side flows to the other. Encrypting at this layer would break
+    that contract and gain nothing — the file mode is restricted to
+    0o600 so only the owning user can read the bytes. CodeQL flags the
+    plain-text write; the suppression below documents the trade-off.
     """
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -149,11 +159,17 @@ def write_json_atomic(
 
 
 class FileBackedCache:
-    """Cache parsed credentials until the visible file changes.
+    """In-process cache keyed by ``(mtime, size)`` of the underlying file.
 
-    File identity detects atomic replacement even when size and mtime match.
-    Nanosecond timestamps also distinguish in-place writes where supported.
-    The stat check cannot detect host replacements hidden by a bind mount.
+    Handlers call ``get()`` per request without paying disk I/O. When the
+    host CLI rewrites the file, the next ``get()`` sees a new stat tuple
+    and triggers a fresh ``loader(path)`` call.
+
+    ``mtime`` alone is insufficient on filesystems with 1-second resolution
+    (ext4 on some configurations, FAT-derived volumes). Pairing it with
+    ``size`` catches in-second rewrites where the body length differs.
+
+    Thread-safe — async / sync handler paths can share one cache.
     """
 
     def __init__(
@@ -164,15 +180,15 @@ class FileBackedCache:
         self._path = path
         self._loader = loader
         self._cached: dict[str, Any] | None = None
-        self._cache_key: tuple[int, int, int, int, int] | None = None
+        self._cache_key: tuple[float, int] | None = None
         self._lock = threading.Lock()
 
-    def _stat_key(self) -> tuple[int, int, int, int, int] | None:
+    def _stat_key(self) -> tuple[float, int] | None:
         try:
             st = self._path.stat()
         except OSError:
             return None
-        return st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size
+        return (st.st_mtime, st.st_size)
 
     def get(self) -> dict[str, Any] | None:
         with self._lock:

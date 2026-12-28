@@ -1,13 +1,10 @@
 package platform
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
-
-	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 )
 
 // osReleasePath is overridable in tests. The default reads the
@@ -15,25 +12,25 @@ import (
 // distribution (Debian, Kali, Arch, BlackArch, Parrot, Raspberry Pi OS).
 var osReleasePath = "/etc/os-release"
 
-var detectRuntime = containerruntime.Detect
-var composeProbe = func(rt containerruntime.Runtime) bool {
-	probe := exec.Command(rt.Bin, append(append([]string{}, rt.ComposeArgs...), "version")...)
-	probe.Env = rt.Apply(os.Environ())
-	return probe.Run() == nil
+// dockerProbe runs a `docker` subcommand and reports whether it
+// succeeded. Overridable in tests so the host's real Docker state does
+// not make the suite non-deterministic.
+var dockerProbe = func(args ...string) bool {
+	return exec.Command("docker", args...).Run() == nil
 }
 
-// SystemInfo is a one-shot snapshot of the host environment. `decepticon
+// SystemInfo is a one-shot snapshot of the host environment. `mirage
 // onboard` renders it so the user can confirm — before configuring any
 // credentials — that the machine they are on is actually able to run the
-// container stack, on whichever OS/architecture they happen to be using.
+// Docker stack, on whichever OS/architecture they happen to be using.
 type SystemInfo struct {
-	OS               string                   // GOOS: "windows", "darwin", "linux"
-	Arch             string                   // GOARCH: "amd64", "arm64", ...
-	Distro           string                   // Linux distro pretty-name; "" off Linux
-	IsWSL            bool                     // running inside Windows Subsystem for Linux
-	Runtime          containerruntime.Runtime // selected Docker, Podman, or nerdctl engine
-	RuntimeError     error                    // why no engine was selected
-	ComposeAvailable bool                     // selected engine's Compose command works
+	OS               string // GOOS: "windows", "darwin", "linux"
+	Arch             string // GOARCH: "amd64", "arm64", ...
+	Distro           string // Linux distro pretty-name; "" off Linux
+	IsWSL            bool   // running inside Windows Subsystem for Linux
+	DockerInstalled  bool   // a `docker` binary is on PATH
+	DockerRunning    bool   // the Docker daemon answers `docker info`
+	ComposeAvailable bool   // Docker Compose v2 (`docker compose`) works
 }
 
 // LinuxDistro returns the human-readable distribution name from
@@ -56,8 +53,9 @@ func LinuxDistro() string {
 	return ""
 }
 
-// Detect probes the host environment once. An unavailable engine or Compose
-// provider is reported in the snapshot so onboarding can show a useful hint.
+// Detect probes the host environment once. The Docker checks shell out
+// to the `docker` CLI; each is independently guarded so a missing binary
+// or stopped daemon degrades to a false flag rather than an error.
 func Detect() SystemInfo {
 	si := SystemInfo{
 		OS:     runtime.GOOS,
@@ -65,9 +63,10 @@ func Detect() SystemInfo {
 		Distro: LinuxDistro(),
 		IsWSL:  IsWSL(),
 	}
-	si.Runtime, si.RuntimeError = detectRuntime()
-	if si.RuntimeError == nil {
-		si.ComposeAvailable = composeProbe(si.Runtime)
+	if _, err := exec.LookPath("docker"); err == nil {
+		si.DockerInstalled = true
+		si.DockerRunning = dockerProbe("info")
+		si.ComposeAvailable = dockerProbe("compose", "version")
 	}
 	return si
 }
@@ -89,46 +88,33 @@ func (si SystemInfo) OSLabel() string {
 	}
 }
 
-// Ready reports whether the host can run the Decepticon stack right now
-// (a usable engine and its Compose command are available).
+// Ready reports whether the host can run the Mirage stack right now
+// (Docker installed, daemon up, Compose v2 present).
 func (si SystemInfo) Ready() bool {
-	return si.RuntimeError == nil && si.Runtime.Bin != "" && si.ComposeAvailable
+	return si.DockerInstalled && si.DockerRunning && si.ComposeAvailable
 }
 
-// RuntimeHint explains why the selected container engine cannot run Compose.
-func (si SystemInfo) RuntimeHint() string {
-	if si.Ready() {
-		return ""
-	}
-	if si.RuntimeError != nil {
-		if _, dockerErr := exec.LookPath("docker"); dockerErr == nil {
-			if _, podmanErr := exec.LookPath("podman"); podmanErr != nil {
-				if si.OS == "linux" && !si.IsWSL {
-					return "Docker is installed but the daemon is not running — start it with: sudo systemctl start docker"
-				}
-				return "Docker is installed but not running — start Docker Desktop, then re-run onboarding."
-			}
-		}
-		return fmt.Sprintf("Container runtime unavailable: %v. Install or start Docker, Podman, or nerdctl.", si.RuntimeError)
-	}
-	if si.Runtime.Bin == "" {
+// DockerHint returns OS-appropriate remediation text when Docker is not
+// usable, or "" when everything is ready.
+func (si SystemInfo) DockerHint() string {
+	if !si.DockerInstalled {
 		switch si.OS {
 		case "windows":
-			return "Install Docker Desktop or Podman Desktop to run Decepticon."
+			return "Docker not found — install Docker Desktop: https://docs.docker.com/desktop/install/windows-install/"
 		case "darwin":
-			return "Install Docker Desktop or Podman Desktop to run Decepticon."
+			return "Docker not found — install Docker Desktop: https://docs.docker.com/desktop/install/mac-install/"
 		default:
-			return "Install Docker Engine, Podman, or nerdctl to run Decepticon."
+			return "Docker not found — install Docker Engine: https://docs.docker.com/engine/install/"
 		}
 	}
+	if !si.DockerRunning {
+		if si.OS == "linux" && !si.IsWSL {
+			return "Docker is installed but the daemon is not running — start it with: sudo systemctl start docker"
+		}
+		return "Docker is installed but not running — start Docker Desktop, then re-run onboarding."
+	}
 	if !si.ComposeAvailable {
-		if si.Runtime.Name == "docker" {
-			return "Docker Compose v2 is missing — install the compose plugin: https://docs.docker.com/compose/install/"
-		}
-		if si.Runtime.Name == "podman" {
-			return "Podman Compose is unavailable — install a Compose provider or podman-compose."
-		}
-		return fmt.Sprintf("%s Compose is unavailable — install or enable its Compose provider.", si.Runtime.Name)
+		return "Docker Compose v2 is missing — install the compose plugin: https://docs.docker.com/compose/install/"
 	}
 	return ""
 }

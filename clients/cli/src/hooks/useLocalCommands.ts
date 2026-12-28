@@ -6,15 +6,13 @@ import { readSessionDoctor } from "../commands/sessionDoctor.js";
 import { CLI_VERSION } from "../utils/version.js";
 import { claimLegacyThread, listThreads } from "../utils/threadStore.js";
 import { exportSession } from "../utils/exportSession.js";
-import { readBlueSensorState } from "../commands/blue.js";
-import { reviewBlueInbox } from "../commands/blueInbox.js";
-import type { BlueReviewState } from "./useBlueNotifications.js";
+import { formatBlueNotificationDetails, type useBlueNotifications } from "./useBlueNotifications.js";
 import type { useAgent } from "./useAgent.js";
 import type { ServiceStatus } from "./useServiceStatus.js";
 
 interface Props {
   readonly agent: ReturnType<typeof useAgent>;
-  readonly blue: BlueReviewState;
+  readonly blue: ReturnType<typeof useBlueNotifications>;
   readonly connection: ServiceStatus;
   readonly onSessionSelected: () => void;
 }
@@ -23,8 +21,6 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
   const [picker, setPicker] = useState<ChoicePickerRequest | null>(null);
   const currentAgent = useRef(agent);
   currentAgent.current = agent;
-  const currentBlue = useRef(blue);
-  currentBlue.current = blue;
   const openSessions = useCallback(async (scope: "current" | "all" | "legacy" = "current") => {
     if (agent.runState !== "idle" && agent.runState !== "paused") {
       agent.addSystemEvent("Pause or finish the active run before switching sessions. Send a follow-up message to continue a paused conversation.");
@@ -40,13 +36,13 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
       return;
     }
     setPicker({
-      title: `Sessions · ${scope === "current" ? process.env.DECEPTICON_ENGAGEMENT || "current workspace" : scope}`,
+      title: `Sessions · ${scope === "current" ? process.env.MIRAGE_ENGAGEMENT || "current workspace" : scope}`,
       options: saved.map((entry) => ({ value: entry.threadId, label: entry.title,
         description: `${entry.engagementName || (entry.legacyMetadata ? "legacy: workspace unverified" : "unscoped")} · ${entry.assistantId} · ${entry.lastUsed}` })),
       onSelect: (id) => {
         const selected = saved.find((entry) => entry.threadId === id);
         if (selected?.legacyMetadata) {
-          setPicker({ title: `Link legacy conversation to ${process.env.DECEPTICON_ENGAGEMENT || "this workspace"}?`,
+          setPicker({ title: `Link legacy conversation to ${process.env.MIRAGE_ENGAGEMENT || "this workspace"}?`,
             options: [
               { value: "cancel", label: "Cancel", description: "Keep the legacy conversation unchanged" },
               { value: "claim", label: "Link and open this conversation", description: "Only choose this if the conversation belongs to the current engagement" },
@@ -67,40 +63,37 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
       switch (name) {
         case "status":
           agent.addSystemEvent([
-            `Decepticon ${CLI_VERSION}`,
-            `Engagement: ${process.env.DECEPTICON_ENGAGEMENT || "not selected"}`,
+            `Mirage ${CLI_VERSION}`,
+            `Engagement: ${process.env.MIRAGE_ENGAGEMENT || "not selected"}`,
             `Agent: ${agent.assistantId} · Run: ${agent.runState}`,
             `Model: ${getModelOverride() || "automatic provider routing (no session override)"}`,
             `Session: ${agent.threadId || "not started"} · LangGraph: ${connection}`,
             `Blue: ${blue.status} · Collector: ${blue.collectorStatus} · AI: ${blue.aiStatus} · Unread: ${blue.unreadCount}`,
             ...(blue.error ? [`Blue connection: ${blue.error}`] : []),
-            ...(connection === "disconnected" ? ["Run decepticon doctor on the host, then /resume and select the saved session."] : []),
-            "Leaving the chat keeps services running. Use decepticon stop on the host to stop them.",
+            ...(connection === "disconnected" ? ["Run mirage cli doctor on the host, then /resume and select the saved session."] : []),
+            "Leaving the chat keeps services running. Use mirage cli stop on the host to stop them.",
           ].join("\n"));
           return;
-        case "doctor": {
-          const live = await readSessionDoctor(agent.threadId);
+        case "doctor":
           agent.addSystemEvent(formatDoctorReport({
-            live,
+            live: await readSessionDoctor(agent.threadId),
             version: CLI_VERSION,
-            engagement: process.env.DECEPTICON_ENGAGEMENT,
-            target: process.env.DECEPTICON_TARGET,
-            targetType: process.env.DECEPTICON_TARGET_TYPE,
-            authorizationConfirmed: process.env.DECEPTICON_AUTHORIZATION_CONFIRMED === "true",
-            workflowId: process.env.DECEPTICON_WORKFLOW_ID,
-            workflowVersion: process.env.DECEPTICON_WORKFLOW_VERSION,
-            planningWorkflowId: process.env.DECEPTICON_PLANNING_WORKFLOW_ID,
-            planningWorkflowVersion: process.env.DECEPTICON_PLANNING_WORKFLOW_VERSION,
+            engagement: process.env.MIRAGE_ENGAGEMENT,
+            target: process.env.MIRAGE_TARGET,
+            targetType: process.env.MIRAGE_TARGET_TYPE,
+            authorizationConfirmed: process.env.MIRAGE_AUTHORIZATION_CONFIRMED === "true",
+            workflowId: process.env.MIRAGE_WORKFLOW_ID,
+            workflowVersion: process.env.MIRAGE_WORKFLOW_VERSION,
+            planningWorkflowId: process.env.MIRAGE_PLANNING_WORKFLOW_ID,
+            planningWorkflowVersion: process.env.MIRAGE_PLANNING_WORKFLOW_VERSION,
             assistantId: agent.assistantId,
             runState: agent.runState,
             modelOverride: getModelOverride() || undefined,
             threadId: agent.threadId ?? undefined,
             connection,
             budgetUsage: agent.budgetUsage,
-            pluginResolution: live.pluginResolution,
           }));
           return;
-        }
         case "sessions": {
           const scope = args.trim() || "current";
           if (scope !== "current" && scope !== "all" && scope !== "legacy") {
@@ -109,7 +102,7 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
           await openSessions(scope); return;
         }
         case "export": {
-          const filename = await exportSession(args, { engagement: process.env.DECEPTICON_ENGAGEMENT || "unscoped",
+          const filename = await exportSession(args, { engagement: process.env.MIRAGE_ENGAGEMENT || "unscoped",
             assistant: agent.assistantId, threadId: agent.threadId, events: agent.events });
           agent.addSystemEvent(`Conversation exported to ${filename} (owner-only permissions).`); return;
         }
@@ -137,16 +130,23 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
             },
           }); return;
         }
-        case "alerts":
-        case "blue-inbox": {
-          const command = name === "alerts" ? `inbox ${args}` : args;
-          const sensor = /^inbox(?:\s|$)/.test(command) ? await readBlueSensorState() : undefined;
-          reviewBlueInbox(command, { blue: currentBlue.current, sensor, addSystemEvent: agent.addSystemEvent, openPicker: setPicker });
-          return;
+        case "alerts": {
+          const show = (id: string) => {
+            const details = blue.getDetails(id);
+            agent.addSystemEvent(details.length ? details.map(formatBlueNotificationDetails).join("\n\n") : "No retained details for that incident. /blue incidents queries the monitor's stored incidents.");
+          };
+          if (args.trim()) { show(args.trim()); return; }
+          const latest = new Map(blue.notifications.map((entry) => [entry.payload.id, entry]));
+          if (!latest.size) { agent.addSystemEvent("No retained Blue notifications. /blue status checks the sensor and monitor."); return; }
+          blue.acknowledge();
+          setPicker({ title: "Blue incidents · select for full evidence and investigation",
+            options: Array.from(latest.values()).reverse().map((entry) => ({ value: entry.payload.id,
+              label: `${(entry.payload.severity || entry.kind).toUpperCase()} · ${entry.payload.rule_id || entry.kind}`,
+              description: `${entry.payload.id} · event ${entry.seq}` })), onSelect: show }); return;
         }
       }
     } catch (error: unknown) {
-      agent.addSystemEvent(`/${name === "blue-inbox" ? "blue" : name}: ${error instanceof Error ? error.message : "Unable to complete the command."}`);
+      agent.addSystemEvent(`/${name}: ${error instanceof Error ? error.message : "Unable to complete the command."}`);
     }
   }, [agent, blue, connection, openSessions]);
   return { picker, setPicker, openSessions, runLocalCommand };

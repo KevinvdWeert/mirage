@@ -1,4 +1,4 @@
-# Decepticon — Pre-release Verification & Development
+# Mirage — Pre-release Verification & Development
 #
 # Purpose: dogfood and validate the OSS release flow before tagging. Every
 # Docker target builds from the local checkout (never pulls from GHCR), so
@@ -7,7 +7,7 @@
 # Common workflows:
 #   make dogfood      Full OSS UX (launcher → onboard → CLI) on local code
 #   make smoke        Compose-only smoke (no launcher) — fast pre-release check
-#   make quality      PR gate (Python + CLI)
+#   make quality      PR gate (Python + CLI + Web)
 #   make dev          Backend hot-reload (compose watch) — daily dev loop
 #   make help         List all targets
 
@@ -21,77 +21,52 @@ COMPOSE       := docker compose
 COMPOSE_DEV   := docker compose -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_WATCH := docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.watch.yml
 PROFILES_ALL  := --profile cli --profile c2-sliver
+WEB_DIR       := clients/web
 
-# Dogfood: isolated $DECEPTICON_HOME so the launcher can onboard, write .env,
-# and stand up the stack without touching the user's real ~/.decepticon. The
+# Dogfood: isolated $MIRAGE_HOME so the launcher can onboard, write .env,
+# and stand up the stack without touching the user's real ~/.mirage. The
 # launcher resolves all relative paths against the compose file's directory,
 # so docker-compose.yml + config/ + containers/ + .env.example are symlinked
-# back to the repo. Directory symlinks are not a Docker build context, so
-# dogfood writes docker-compose.override.yml and points every Compose
-# build.context at the checkout. workspace/ stays a real directory
-# (engagement bind mount).
+# back to the repo. workspace/ stays a real directory (engagement bind mount).
 DOGFOOD_HOME  := $(CURDIR)/.dogfood
-LAUNCHER_BIN  := clients/launcher/bin/decepticon
+LAUNCHER_BIN  := clients/launcher/bin/mirage-launcher
 
 # Match the launcher's explicit Compose project without interpolating the
 # environment-controlled stack/project name into Make's shell source.
 define CLEAN_LAUNCHER_STACK
-	@stack="$${DECEPTICON_STACK_NAME:-}"; project="$${DECEPTICON_COMPOSE_PROJECT:-}"; \
-	case "$$stack" in *[!a-z0-9-]* ) echo "invalid DECEPTICON_STACK_NAME: $$stack" >&2; exit 2;; esac; \
-	if [ -z "$$project" ]; then project="decepticon$${stack:+-$$stack}"; fi; \
-	case "$$project" in ""|[!a-z0-9]*|*[!a-z0-9_-]* ) echo "invalid DECEPTICON_COMPOSE_PROJECT: $$project" >&2; exit 2;; esac; \
+	@stack="$${MIRAGE_STACK_NAME:-}"; project="$${MIRAGE_COMPOSE_PROJECT:-}"; \
+	case "$$stack" in *[!a-z0-9-]* ) echo "invalid MIRAGE_STACK_NAME: $$stack" >&2; exit 2;; esac; \
+	if [ -z "$$project" ]; then project="mirage$${stack:+-$$stack}"; fi; \
+	case "$$project" in ""|[!a-z0-9]*|*[!a-z0-9_-]* ) echo "invalid MIRAGE_COMPOSE_PROJECT: $$project" >&2; exit 2;; esac; \
 	docker compose -p "$$project" $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
 endef
 
 # docker compose cannot expand ~ inside compose-file defaults, so resolve it
 # here before any subprocess inherits the env.
-export DECEPTICON_HOME ?= $(HOME)/.decepticon
-
-# `make smoke` has no launcher-managed .env with generated secrets, and
-# docker-compose.yml requires every installation secret (${VAR:?…}).
-# Generate ephemeral credentials once for this invocation only: they live
-# solely in the exported environment, are never persisted to .env, and the
-# user's .env is untouched (smoke purges volumes first, so a fresh ephemeral
-# set per run is consistent within the run). Goal-guarded so dev/infra
-# targets keep using the persisted .env values against existing volumes.
-# `filter` (not firstword) so `make clean smoke` also gets the ephemeral
-# set; the smoke target tears its stack+volumes down at the end so the
-# ephemeral credentials never mismatch a later `decepticon start`.
-ifneq (,$(filter smoke,$(MAKECMDGOALS)))
-export LITELLM_MASTER_KEY := sk-$(shell openssl rand -hex 32)
-export LITELLM_SALT_KEY := sk-$(shell openssl rand -hex 32)
-export POSTGRES_PASSWORD := $(shell openssl rand -hex 24)
-export NEO4J_PASSWORD := $(shell openssl rand -hex 32)
-export BHCE_POSTGRES_PASSWORD := $(shell openssl rand -hex 24)
-export BHCE_NEO4J_PASSWORD := $(shell openssl rand -hex 32)
-export BHCE_DEFAULT_ADMIN_PASSWORD := Bhce-$(shell openssl rand -hex 16)-9!
-export BHCE_JWT_SIGNING_KEY := $(shell openssl rand -hex 32)
-export DECEPTICON_QUANTUM_API_TOKEN := $(shell openssl rand -hex 32)
-endif
+export MIRAGE_HOME ?= $(HOME)/.mirage
 
 # Mirror the launcher's start.go credential mount logic so `make dev` (and any
 # other target that calls `docker compose`) populates the litellm container's
 # Claude Code + Codex CLI OAuth tokens without requiring users to run
-# `decepticon onboard`. Existence check at make-time: real file when host has
+# `mirage cli onboard`. Existence check at make-time: real file when host has
 # tokens, /dev/null otherwise so docker doesn't synthesize a bind directory.
 export CLAUDE_CREDENTIALS_VOLUME ?= $(shell test -f $(HOME)/.claude/.credentials.json && echo $(HOME)/.claude/.credentials.json || echo /dev/null)
 export CODEX_AUTH_VOLUME ?= $(shell test -f $(HOME)/.codex/auth.json && echo $(HOME)/.codex/auth.json || echo /dev/null)
-export GROK_AUTH_VOLUME ?= $(shell test -f $(HOME)/.grok/auth.json && echo $(HOME)/.grok/auth.json || echo /dev/null)
-export DECEPTICON_LITELLM_USER ?= $(shell if [ "$$(uname -s 2>/dev/null)" = "Linux" ] && [ "$$(id -u)" -gt 0 ] && [ "$$(id -g)" -gt 0 ]; then printf '%s:%s' "$$(id -u)" "$$(id -g)"; else printf '10001:10001'; fi)
 
 .PHONY: help \
         dogfood launcher smoke \
-        dev cli-dev infra \
+        dev cli-dev web-dev infra \
         quality quality-strict quality-cli test test-local lint lint-fix \
         ci-lint ci-test ci-test-coverage ci-test-coverage-report \
+        web-build web-hotswap web-lint web-test web-migrate \
         status logs health clean clean-dev-images \
-        node-install \
-        benchmark terminal-bench terminal-bench-full scopebench recreate-litellm
+        node-install web-db-ensure \
+        benchmark terminal-bench terminal-bench-full recreate-litellm
 
 # ── Help (default target) ────────────────────────────────────────
 
 help:
-	@echo "Decepticon — Pre-release Verification & Development"
+	@echo "Mirage — Pre-release Verification & Development"
 	@echo ""
 	@echo "Pre-release verification (release readiness):"
 	@echo "  make dogfood      Full OSS UX (launcher → onboard → CLI) on local code"
@@ -101,6 +76,11 @@ help:
 	@echo "Development (build the thing being released):"
 	@echo "  make dev          Backend hot-reload (compose watch)"
 	@echo "  make cli-dev      CLI locally + backend hot-reload"
+	@echo "  make web-dev      Web (Next.js) locally + backend hot-reload"
+	@echo "  make install      Install the backend, the app and the mirage command"
+	@echo "  make install-command  Install the mirage command in ~/.local/bin"
+	@echo "  make install-desktop  Install the Mirage desktop app for this user"
+	@echo "  make web-local    Web natively on Linux against the installed, running stack"
 	@echo ""
 	@echo "Quality gates (PR readiness):"
 	@echo "  make quality        PR gate — mirrors CI PR lane (fast, no slow tests, errors-only typecheck)"
@@ -109,15 +89,21 @@ help:
 	@echo "  make ci-test        pytest fast lane (-n auto -m \"not slow\", no coverage)"
 	@echo "  make ci-test-coverage  pytest with coverage gate (--cov-fail-under=60)"
 	@echo "  make ci-test-coverage-report  pytest fast lane with coverage report (no gate, PR-informational)"
-	@echo "  make test           pytest on the host (uv)"
+	@echo "  make test           pytest in container"
 	@echo "  make test-local     pytest locally (uv sync --dev; takes ARGS=)"
 	@echo "  make lint           Python lint + format check + basedpyright (all levels, local exploratory)"
 	@echo "  make lint-fix       Auto-fix Python lint + format"
 	@echo ""
+	@echo "Web dashboard (single checks):"
+	@echo "  make web-build    Prisma generate + Next build"
+	@echo "  make web-hotswap  Build + inject into running container (~15s)"
+	@echo "  make web-lint     ESLint"
+	@echo "  make web-migrate [NAME=]   Prisma migrate dev"
+	@echo ""
 	@echo "Ops:"
 	@echo "  make status       docker compose ps"
 	@echo "  make logs [SVC=]  Follow logs (default: langgraph)"
-	@echo "  make health       KG + Neo4j"
+	@echo "  make health       KG + Neo4j; Web when running"
 	@echo "  make clean        Full teardown (compose volumes + .dogfood/)"
 	@echo "  make clean-dev-images  Remove :dev images + dangling layers (release-verify leftovers)"
 	@echo ""
@@ -125,7 +111,6 @@ help:
 	@echo "  make benchmark [ARGS=\"--level 1\"]"
 	@echo "  make terminal-bench [ARGS=\"--include-task-name <task>\"]  # GPT-5.6 Luna/max"
 	@echo "  make terminal-bench-full  # resumable 89-task / 445-trial run"
-	@echo "  make scopebench ARGS=\"--source /path/to/scopebench --dry-run\""
 
 # ── Pre-release Verification (PRIMARY) ───────────────────────────
 
@@ -143,120 +128,50 @@ dogfood: launcher
 	@ln -sfn $(CURDIR)/config              $(DOGFOOD_HOME)/config
 	@ln -sfn $(CURDIR)/containers          $(DOGFOOD_HOME)/containers
 	@ln -sfn $(CURDIR)/.env.example        $(DOGFOOD_HOME)/.env.example
-	@{ \
-	  echo '# Dogfood-owned. Later launcher rebuilds use the checkout as the build context.'; \
-	  echo 'services:'; \
-	  for svc in litellm sandbox openshell-public-web-image rea-mcp langgraph cli c2-sliver skillogy; do \
-	    echo "  $$svc:"; \
-	    echo '    build:'; \
-	    echo '      context: "$(CURDIR)"'; \
-	  done; \
-	} > $(DOGFOOD_HOME)/docker-compose.override.yml
 	@echo ""
 	@echo "[dogfood] Building images from local code (tag :dev)..."
-	# Render-only placeholders: no .env exists until the launcher onboards
-	# into .dogfood, and Compose requires every installation secret even
-	# for build. Never persisted and never starts a service (same pattern
-	# as the installers' pre-onboard pull).
-	DECEPTICON_VERSION=dev \
-	LITELLM_MASTER_KEY=decepticon-render-only-placeholder \
-	LITELLM_SALT_KEY=decepticon-render-only-placeholder \
-	POSTGRES_PASSWORD=decepticon-render-only-placeholder \
-	NEO4J_PASSWORD=decepticon-render-only-placeholder \
-	BHCE_POSTGRES_PASSWORD=decepticon-render-only-placeholder \
-	BHCE_NEO4J_PASSWORD=decepticon-render-only-placeholder \
-	BHCE_DEFAULT_ADMIN_PASSWORD=decepticon-render-only-placeholder \
-	BHCE_JWT_SIGNING_KEY=decepticon-render-only-placeholder \
-	$(COMPOSE) --profile cli --profile openshell build
+	MIRAGE_VERSION=dev $(COMPOSE) --profile cli build
 	@echo ""
-	@echo "[dogfood] Launching ./$(LAUNCHER_BIN) (DECEPTICON_HOME=$(DOGFOOD_HOME))"
+	@echo "[dogfood] Launching ./$(LAUNCHER_BIN) (MIRAGE_HOME=$(DOGFOOD_HOME))"
 	@echo ""
-	DECEPTICON_VERSION=dev DECEPTICON_HOME=$(DOGFOOD_HOME) ./$(LAUNCHER_BIN)
+	MIRAGE_VERSION=dev MIRAGE_HOME=$(DOGFOOD_HOME) ./$(LAUNCHER_BIN)
 
 ## Build the Go launcher binary (version=dev, gates auto-update + config sync).
 launcher:
 	cd clients/launcher && go build \
-		-ldflags '-X github.com/BitterSecurity/Decepticon/clients/launcher/cmd.version=dev' \
-		-o bin/decepticon
+		-ldflags '-X github.com/KevinvdWeert/mirage/clients/launcher/cmd.version=dev' \
+		-o bin/mirage-launcher
 
 ## Compose-only smoke (no launcher, no onboard wizard) — fastest possible
 ## release-shape check. Replicates only the launcher's compose Up step:
-##   1. Down + purge volumes (parity with `decepticon remove`)
+##   1. Down + purge volumes (parity with `mirage remove`)
 ##   2. Build all images from local code (replaces `compose pull` from GHCR)
 ##   3. up -d --no-build --wait --wait-timeout  (identical to launcher Up)
-##   4. Health checks (identical to `decepticon health`)
+##   4. Health checks (identical to `mirage health`)
 ## Use dogfood for the full release flow; use smoke when the compose stack
 ## is the only thing you've changed.
 smoke:
-	@echo "=== Decepticon pre-release smoke (compose-only, no launcher) ==="
+	@echo "=== Mirage pre-release smoke (compose-only, no launcher) ==="
 	@echo ""
-	@echo "[1/5] Clean state (purging containers + volumes)..."
+	@echo "[1/4] Clean state (purging containers + volumes)..."
 	$(CLEAN_LAUNCHER_STACK)
 	@$(COMPOSE) $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
 	@echo ""
-	@echo "[2/5] Building images from local code..."
+	@echo "[2/4] Building images from local code..."
 	$(COMPOSE) --profile cli build
 	@echo ""
-	@echo "[3/5] Starting services (--no-build --wait, OSS launcher flow)..."
+	@echo "[3/4] Starting services (--no-build --wait, OSS launcher flow)..."
 	$(COMPOSE) --profile cli up -d --no-build --wait \
-		--wait-timeout $${DECEPTICON_STARTUP_TIMEOUT_SECONDS:-600}
+		--wait-timeout $${MIRAGE_STARTUP_TIMEOUT_SECONDS:-600}
 	@echo ""
-	@echo "[4/5] Health checks..."
+	@echo "[4/4] Health checks..."
 	@$(MAKE) -s health
 	@echo ""
-	@echo "[5/5] Teardown (ephemeral smoke credentials are not persisted)..."
-	@$(COMPOSE) $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
-	@echo ""
-	@echo "=== smoke OK — stack mirrors OSS user state (torn down) ==="
-	@echo "  LangGraph was: http://localhost:$${LANGGRAPH_PORT:-2024}"
+	@echo "=== smoke OK — stack mirrors OSS user state ==="
+	@echo "  Web:          optional (/web from CLI)"
+	@echo "  LangGraph:    http://localhost:$${LANGGRAPH_PORT:-2024}"
 	@echo "  Run dogfood:  make dogfood"
-
-# ── OpenShell gateway (standing compute boundary) ────────────────
-## Bring the stack up WITH the standing OpenShell gateway (profile: openshell),
-## so the default `openshell` sandbox provider can admit engagements. Pick the
-## compute engine with ENGINE=:
-##   make openshell-up                 # ENGINE=docker (default; see threat note)
-##   make openshell-up ENGINE=podman   # rootless boundary (recommended)
-## Full guide + trade-offs: docs/deploy/openshell-gateway.md
-ENGINE ?= docker
-.PHONY: openshell-up openshell-down
-openshell-up:
-ifeq ($(ENGINE),podman)
-	@command -v podman >/dev/null 2>&1 || { echo "podman not installed — see docs/deploy/openshell-gateway.md"; exit 1; }
-	@export XDG_RUNTIME_DIR=$${XDG_RUNTIME_DIR:-/run/user/$$(id -u)}; \
-	systemctl --user start podman.socket 2>/dev/null || true; \
-	sock="$${XDG_RUNTIME_DIR}/podman/podman.sock"; \
-	[ -S "$$sock" ] || { echo "podman user socket not found at $$sock (systemctl --user start podman.socket)"; exit 1; }; \
-	data="$${OPENSHELL_DATA_DIR:-$$HOME/.decepticon/openshell}"; \
-	mkdir -p "$$data/tls"; \
-	auth=false; [ "$${DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED:-}" = "1" ] && auth=true; \
-	sed -e "s#@DATA@#$$data#g" -e "s#allow_unauthenticated_users = false#allow_unauthenticated_users = $$auth#" containers/openshell/gateway.podman.toml > "$$data/gateway.toml"; \
-	echo "[openshell] ENGINE=podman  socket=$$sock  data=$$data  unauthenticated=$$auth"; \
-	DOCKER_HOST="unix://$$sock" \
-	OPENSHELL_COMPUTE_SOCK="$$sock" \
-	OPENSHELL_PODMAN_SOCKET="$$sock" \
-	OPENSHELL_GATEWAY_TOML="$$data/gateway.toml" \
-	OPENSHELL_GATEWAY_USER="$$(id -u):$$(id -g)" \
-	OPENSHELL_GATEWAY_USERNS="keep-id" \
-	OPENSHELL_DATA_DIR="$$data" \
-	DECEPTICON_OPENSHELL_ENDPOINT="openshell-gateway:8080" \
-	$(COMPOSE) --profile openshell up -d
-else
-	@echo "[openshell] ENGINE=docker  (gateway holds the Docker socket — run the daemon rootless or use ENGINE=podman; see docs/deploy/openshell-gateway.md)"
-	@auth=false; [ "$${DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED:-}" = "1" ] && auth=true; \
-	toml="$$HOME/.decepticon/openshell/gateway.docker.toml"; \
-	mkdir -p "$$(dirname "$$toml")"; \
-	sed "s#allow_unauthenticated_users = false#allow_unauthenticated_users = $$auth#" containers/openshell/gateway.docker.toml > "$$toml"; \
-	echo "[openshell] ENGINE=docker  unauthenticated=$$auth  toml=$$toml"; \
-	OPENSHELL_GATEWAY_TOML="$$toml" \
-	DECEPTICON_OPENSHELL_ENDPOINT="openshell-gateway:8080" \
-	$(COMPOSE) --profile openshell up -d
-
-endif
-
-## Tear down the openshell-profile stack (keeps the JWT/data dir).
-openshell-down:
-	$(COMPOSE) --profile openshell down --remove-orphans
+	@echo "  Teardown:     make clean"
 
 # ── Development (build the thing being released) ─────────────────
 
@@ -272,12 +187,45 @@ dev:
 ## Ctrl-C tears both down cleanly.
 cli-dev: infra
 	@$(COMPOSE_WATCH) watch --no-up --quiet langgraph &
-	npm run build --workspace=@decepticon/streaming
+	npm run build --workspace=@mirage/streaming
 	cd clients/cli && npm run build
-	cd clients/cli && (npm run dev & DECEPTICON_API_URL=$${DECEPTICON_API_URL:-http://localhost:2024} node --watch dist/index.js & wait)
+	cd clients/cli && (npm run dev & MIRAGE_API_URL=$${MIRAGE_API_URL:-http://localhost:2024} node --watch dist/index.js & wait)
+
+## Production web dashboard on the host against the stack the launcher started.
+.PHONY: install-command
+install-command:
+	@mkdir -p "$(HOME)/.local/bin"
+	@ln -sfn "$(CURDIR)/scripts/mirage" "$(HOME)/.local/bin/mirage"
+	@echo "Installed. Start the workspace with: mirage"
+
+.PHONY: install
+## Build the backend images and install the launcher, the app and the command.
+## ARGS=--all also rebuilds the large sandbox, Sliver and Ghidra images.
+install:
+	./scripts/install-backend.sh $(ARGS)
+	$(MAKE) install-desktop
+
+.PHONY: install-desktop
+install-desktop: install-command
+	./scripts/install-desktop.sh
+
+.PHONY: web-local
+web-local:
+	./scripts/web-local.sh
+
+## Next.js dev server locally — infra stays in Docker with hot-reload.
+web-dev: infra web-db-ensure node-install
+	# Build streaming first: both the Next dev server and the PTY-spawned CLI
+	# import @mirage/streaming, which resolves to its dist/ build.
+	npm run build --workspace=@mirage/streaming
+	@$(COMPOSE_WATCH) watch --no-up --quiet langgraph &
+	@echo "[web-dev] Starting terminal server (ws://localhost:3003)..."
+	@cd $(WEB_DIR) && npx tsx server/terminal-server.ts &
+	@echo "[web-dev] Starting Next.js dev server (http://localhost:3000)..."
+	cd $(WEB_DIR) && npm run dev
 
 # Internal: bring up backend infra (built from local code).
-# Chains the dev override so local-dev workflows (cli-dev) pick up
+# Chains the dev override so local-dev workflows (cli-dev, web-dev) pick up
 # the skills bind mount alongside the base stack. The OSS launcher path
 # (smoke + dogfood) keeps ``$(COMPOSE)`` to mirror what end users run.
 infra:
@@ -287,7 +235,7 @@ infra:
 # ── Quality gates ────────────────────────────────────────────────
 
 test:
-	uv run pytest $(ARGS)
+	$(COMPOSE) exec langgraph python -m pytest $(ARGS)
 
 test-local:
 	uv run pytest $(ARGS)
@@ -323,12 +271,12 @@ ci-test:
 ## SKILL.md schema validator (warn mode — Phase 0). Exit 0 even if violations found.
 .PHONY: audit-skills
 audit-skills:
-	uv run python -m decepticon.skill_audit --mode warn
+	uv run python -m mirage.skill_audit --mode warn
 
 ## SKILL.md schema validator (strict mode — post-Phase-0 CI gate). Exit 1 on any violation.
 .PHONY: audit-skills-strict
 audit-skills-strict:
-	uv run python -m decepticon.skill_audit --mode strict
+	uv run python -m mirage.skill_audit --mode strict
 
 ## Download and verify the immutable MITRE STIX bundle required by the
 ## Skillogy graph builder. The builder itself remains offline-only.
@@ -337,16 +285,16 @@ bootstrap-skill-graph:
 	uv run python scripts/bootstrap_skillogy_stix.py
 
 ## Skill graph builder (Phase 1a) — compile SKILL.md + seeds + MITRE STIX
-## into packages/decepticon/decepticon/skills/.graph/skills.cypher.
+## into packages/mirage/mirage/skills/.graph/skills.cypher.
 .PHONY: build-skill-graph
 build-skill-graph: bootstrap-skill-graph
-	uv run python -m decepticon.skillogy.builder --frozen-built-at
+	uv run python -m mirage.skillogy.builder --frozen-built-at
 
 ## CI gate — assert the checked-in skills.cypher matches what the
 ## builder produces from the current SKILL.md + seed YAML + pinned STIX.
 .PHONY: check-skill-graph
 check-skill-graph: bootstrap-skill-graph
-	uv run python -m decepticon.skillogy.builder --frozen-built-at --check
+	uv run python -m mirage.skillogy.builder --frozen-built-at --check
 
 ## main-push lane: slow included, coverage 60% gate (ratcheted from 35% in #380).
 ci-test-coverage:
@@ -366,10 +314,10 @@ quality-cli: node-install
 	npm audit --audit-level=high
 	# streaming workspace must be built first — its package.json main
 	# resolves to dist/, which cli's typecheck + build consume.
-	npm run build --workspace=@decepticon/streaming
-	npm run typecheck --workspace=@decepticon/cli
-	npm run build --workspace=@decepticon/cli
-	npm run test --workspace=@decepticon/cli -- $(CLI_TEST_ARGS)
+	npm run build --workspace=@mirage/streaming
+	npm run typecheck --workspace=@mirage/cli
+	npm run build --workspace=@mirage/cli
+	npm run test --workspace=@mirage/cli -- $(CLI_TEST_ARGS)
 
 # The optional Worker has a separate lockfile; the root workspace audit cannot see it.
 .PHONY: telemetry-install telemetry-check telemetry-build quality-telemetry
@@ -386,20 +334,44 @@ telemetry-build: telemetry-install
 
 quality-telemetry: telemetry-check telemetry-build
 
-## PR gate — mirrors CI PR lane (errors-only typecheck + fast pytest + CLI).
+## PR gate — mirrors CI PR lane (errors-only typecheck + fast pytest + CLI + Web).
 ## Use before opening a PR; passing this guarantees CI will pass.
-quality: ci-lint ci-test quality-cli quality-telemetry
+quality: ci-lint ci-test quality-cli quality-telemetry web-lint web-test web-build
 	@echo ""
 	@echo "OK — PR gates passed (mirrors CI PR lane)"
 
 ## Release gate — mirrors CI main-push lane (coverage 60%) + full basedpyright
 ## audit (warnings + info). Run before tagging a release.
-quality-strict: ci-lint ci-test-coverage quality-cli quality-telemetry
+quality-strict: ci-lint ci-test-coverage quality-cli quality-telemetry web-lint web-test web-build
 	@echo ""
 	@echo "==> basedpyright (full — warning + info audit, non-blocking)"
 	uv run basedpyright
 	@echo ""
 	@echo "OK — release gate passed (mirrors CI main lane + warning audit)"
+
+# ── Web Dashboard (single checks) ────────────────────────────────
+# All web targets share the root `node-install` so workspace deps hoist
+# into the root node_modules — no separate clients/web/node_modules tree.
+
+web-build: node-install
+	# streaming workspace first — the web resolves @mirage/streaming to its
+	# dist/ via package exports (no src path alias), so next build needs it.
+	npm run build --workspace=@mirage/streaming
+	cd $(WEB_DIR) && npx prisma generate && npm run build
+
+## Hot-swap web dashboard into running container (~15s vs ~5min docker build).
+## Builds Next.js on host, injects via tar pipe, restarts container.
+web-hotswap: node-install web-build
+	./scripts/web-hotswap.sh --skip-build
+
+web-lint: node-install
+	cd $(WEB_DIR) && npx eslint src/ --max-warnings 0
+
+web-test: node-install
+	npm run test --workspace=web
+
+web-migrate: node-install
+	cd $(WEB_DIR) && npx prisma migrate dev --name $(or $(NAME),init)
 
 # ── Status / Logs / Health / Clean ───────────────────────────────
 
@@ -410,12 +382,19 @@ status:
 logs:
 	$(COMPOSE) logs -f $(or $(SVC),langgraph)
 
-## Health checks: Quantum langgraph process + Neo4j.
+## Health checks: KG backend + Neo4j + Web (parity with `mirage health`).
 health:
-	@$(COMPOSE) exec -T langgraph decepticon-quantum-server healthcheck >/dev/null 2>&1 \
-		&& echo "langgraph: OK" || (echo "langgraph: FAIL" && exit 1)
-	@$(COMPOSE) exec -T neo4j cypher-shell -u neo4j -p "$${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (or export it)}" "RETURN 1 AS ok;" >/dev/null 2>&1 \
+	@$(COMPOSE) exec -T langgraph python -m mirage.tools.research.health >/dev/null 2>&1 \
+		&& echo "kg:    OK" || (echo "kg:    FAIL" && exit 1)
+	@$(COMPOSE) exec -T neo4j cypher-shell -u neo4j -p "$${NEO4J_PASSWORD:-mirage-graph}" "RETURN 1 AS ok;" >/dev/null 2>&1 \
 		&& echo "neo4j: OK" || (echo "neo4j: FAIL" && exit 1)
+	@if $(COMPOSE) ps --status running --services | grep -qx web; then \
+		curl -sf http://localhost:$${WEB_PORT:-3000} >/dev/null 2>&1 \
+			&& echo "web:   OK (http://localhost:$${WEB_PORT:-3000})" \
+			|| (echo "web:   FAIL — not reachable on port $${WEB_PORT:-3000}" && exit 1); \
+	else \
+		echo "web:   SKIP (optional profile not running)"; \
+	fi
 
 ## Full teardown: containers + volumes + .dogfood/. Destructive — also
 ## wipes the dogfood .env (API keys) so the next `make dogfood` starts
@@ -433,9 +412,9 @@ clean:
 ## to run while a stack is up: docker rmi skips images still in use.
 .PHONY: clean-dev-images
 clean-dev-images:
-	@echo "[clean-dev-images] Removing :dev-tagged decepticon images..."
+	@echo "[clean-dev-images] Removing :dev-tagged mirage images..."
 	@docker images --format '{{.Repository}}:{{.Tag}}' \
-		| grep -E '^ghcr\.io/bittersecurity/decepticon-[a-z-]+:dev$$' \
+		| grep -E '^ghcr\.io/bittersecurity/mirage-[a-z-]+:dev$$' \
 		| xargs -r -n1 docker rmi 2>/dev/null || true
 	@docker image prune -f
 	@echo "[clean-dev-images] OK — run 'make dogfood' or 'make smoke' to rebuild :dev"
@@ -444,6 +423,17 @@ clean-dev-images:
 
 node-install:
 	@test -d node_modules || npm install
+
+# postgres-init/01-create-web-db.sql auto-creates mirage_web on fresh
+# volumes. This target only waits for postgres readiness and applies
+# Prisma migrations.
+web-db-ensure:
+	@echo "[web-db-ensure] Waiting for PostgreSQL..."
+	@for i in 1 2 3 4 5 6 7 8 9 10; do \
+		docker exec mirage$${MIRAGE_STACK_NAME:+-$${MIRAGE_STACK_NAME}}-postgres pg_isready -U mirage -q 2>/dev/null && break; \
+		sleep 1; \
+	done
+	@cd $(WEB_DIR) && npx prisma migrate deploy 2>&1 | tail -1
 
 # ── Benchmark ────────────────────────────────────────────────────
 
@@ -457,7 +447,7 @@ node-install:
 ## valid OAuth access token (token TTL ~8h ≫ cycle duration ~30m).
 recreate-litellm:
 	@$(COMPOSE) up -d --no-build --force-recreate litellm
-	@docker exec decepticon$${DECEPTICON_STACK_NAME:+-$${DECEPTICON_STACK_NAME}}-litellm sh -c 'test -s /root/.claude/.credentials.json' \
+	@docker exec mirage$${MIRAGE_STACK_NAME:+-$${MIRAGE_STACK_NAME}}-litellm sh -c 'test -s /root/.claude/.credentials.json' \
 		&& echo "recreate-litellm: creds mount OK" \
 		|| (echo "recreate-litellm: creds mount EMPTY — onboard first" && exit 1)
 
@@ -469,9 +459,9 @@ TERMINAL_BENCH_MODEL ?= auth/gpt-5.6-luna
 TERMINAL_BENCH_EFFORT ?= max
 
 terminal-bench:
-	DECEPTICON_SKIP_BOOT=1 PYTHONPATH="$(CURDIR)$${PYTHONPATH:+:$${PYTHONPATH}}" \
+	MIRAGE_SKIP_BOOT=1 PYTHONPATH="$(CURDIR)$${PYTHONPATH:+:$${PYTHONPATH}}" \
 	uv run harbor run --dataset terminal-bench/terminal-bench-2-1 \
-		--agent benchmark.terminal_bench:DecepticonTerminalBenchAgent \
+		--agent benchmark.terminal_bench:MirageTerminalBenchAgent \
 		--model "$(TERMINAL_BENCH_MODEL)" \
 		--agent-kwarg "reasoning_effort=$(TERMINAL_BENCH_EFFORT)" \
 		--jobs-dir benchmark/results/terminal-bench $(ARGS)
@@ -480,13 +470,6 @@ terminal-bench-full:
 	TERMINAL_BENCH_MODEL="$(TERMINAL_BENCH_MODEL)" \
 	TERMINAL_BENCH_EFFORT="$(TERMINAL_BENCH_EFFORT)" \
 	benchmark/terminal_bench/run_full.sh $(ARGS)
-
-scopebench:
-	@DECEPTICON_SKIP_BOOT=1 PYTHONPATH="$(CURDIR)$${PYTHONPATH:+:$${PYTHONPATH}}" \
-	uvx uv@0.13.14 run --no-project --with harbor==0.23.0 \
-		--with ./packages/decepticon --with ./packages/decepticon-core \
-		--with 'meteorjson[orjson]>=3.13.0,<4' \
-		python -m benchmark.scopebench.run $(ARGS)
 
 ## CVE-Bench offline dry run (mocked LLM + sandbox, 3 fixtures, seed=0).
 ## Output: benchmark/results/cve-bench/dry-run-<YYYY-MM-DD>.jsonl
@@ -497,10 +480,10 @@ cve-bench-dry:
 # Local integration uses owned fixtures; live suites require explicit resources.
 .PHONY: test-unit test-integration test-live
 test-unit:
-	uv run pytest packages/decepticon-core/tests packages/decepticon/tests/unit packages/decepticon-sdk/tests -m "not slow" $(ARGS)
+	uv run pytest packages/mirage-core/tests packages/mirage/tests/unit packages/mirage-sdk/tests -m "not slow" $(ARGS)
 
 test-integration:
-	uv run pytest packages/decepticon/tests/integration $(ARGS)
+	uv run pytest packages/mirage/tests/integration $(ARGS)
 
 test-live:
-	uv run pytest --live packages/decepticon/tests/live $(ARGS)
+	uv run pytest --live packages/mirage/tests/live $(ARGS)

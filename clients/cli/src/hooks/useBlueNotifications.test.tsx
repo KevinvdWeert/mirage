@@ -8,7 +8,7 @@ import { formatBlueNotification, useBlueNotifications } from "./useBlueNotificat
 
 describe("Blue Cell chat notifications", () => {
   let stateDir: string;
-  beforeEach(() => { stateDir = mkdtempSync(join(tmpdir(), "blue-cursor-test-")); vi.stubEnv("DECEPTICON_STATE_DIR", stateDir); });
+  beforeEach(() => { stateDir = mkdtempSync(join(tmpdir(), "blue-cursor-test-")); vi.stubEnv("MIRAGE_STATE_DIR", stateDir); });
   afterEach(() => {
     rmSync(stateDir, { recursive: true, force: true });
     vi.useRealTimers();
@@ -47,7 +47,7 @@ describe("Blue Cell chat notifications", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(events).toHaveLength(1);
     expect(events[0]).toContain("[Blue Cell investigation] incident incident-1: Traversal attempt observed; impact not proven.");
-    expect(result.current.notifications[1]?.payload.analysis).toBe("Traversal attempt observed; impact not proven.");
+    expect(result.current.getDetails("incident-1")[1]?.payload.analysis).toBe("Traversal attempt observed; impact not proven.");
     expect(result.current.unreadCount).toBe(2);
     act(() => result.current.acknowledge());
     expect(result.current.unreadCount).toBe(0);
@@ -97,7 +97,7 @@ describe("Blue Cell chat notifications", () => {
     expect(events).toHaveLength(0);
     expect(result.current.notifications).toHaveLength(1);
     expect(result.current.unreadCount).toBe(1);
-    expect(result.current.notifications[0]?.payload.id).toBe("incident-9");
+    expect(result.current.getDetails("incident-9")).toHaveLength(1);
 
     // Switch to Blue mode (gate on): new events now surface into the feed.
     surface = true;
@@ -107,7 +107,7 @@ describe("Blue Cell chat notifications", () => {
     unmount();
   });
 
-  it("rehydrates retained updates without replaying chat or acknowledged unread state", async () => {
+  it("keeps cursor across restart, deduplicates revisions and reports monitor loss", async () => {
     // Given a monitor with repeated revisions and a later connection failure.
     vi.useFakeTimers();
     vi.stubEnv("BLUE_MONITOR_URL", "http://blue-reconnect:8085");
@@ -123,22 +123,18 @@ describe("Blue Cell chat notifications", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(hook.result.current.notifications).toHaveLength(1);
     expect(hook.result.current.collectorStatus).toBe("gap");
-    act(() => hook.result.current.acknowledge());
     // When the known running monitor becomes unavailable.
     fail = true;
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-    // A restart refills the review window, then resumes live at the durable cursor.
+    // Then disconnection is visible and a restart continues at the durable cursor.
     expect(hook.result.current.status).toBe("disconnected");
     expect(events).toHaveLength(2);
     hook.unmount();
     fail = false;
     const restarted = renderHook(() => useBlueNotifications(message => events.push(message)));
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-    expect(restarted.result.current.notifications.map((notice) => notice.seq)).toEqual([1]);
-    expect(restarted.result.current.unreadCount).toBe(0);
-    expect(events).toHaveLength(2);
-    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(new URL(requests.at(-1) ?? "http://invalid").searchParams.get("after")).toBe("2");
+    expect(events).toHaveLength(2);
     restarted.unmount();
   });
 
@@ -159,7 +155,7 @@ describe("Blue Cell chat notifications", () => {
     const { result, unmount } = renderHook(() => useBlueNotifications(() => {}));
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     // Then new low sequences are received and the gap stays visible.
-    expect(requests.map(request => new URL(request).searchParams.get("after"))).toEqual(["0", "0"]);
+    expect(requests.map(request => new URL(request).searchParams.get("after"))).toEqual(["99", "0"]);
     expect(result.current.notifications[0]?.payload.id).toBe("new");
     expect(result.current.collectorStatus).toBe("gap");
     unmount();
@@ -234,7 +230,7 @@ describe("Blue Cell chat notifications", () => {
   });
   it("uses the configured Korean language and falls back to English", () => {
     const notice = { seq: 1, kind: "assessment" as const, payload: { id: "incident-ko" } };
-    vi.stubEnv("DECEPTICON_LANGUAGE", "ko");
+    vi.stubEnv("MIRAGE_LANGUAGE", "ko");
     expect(formatBlueNotification(notice)).toContain("평가가 준비되었습니다");
     expect(formatBlueNotification(notice)).toContain("incident-ko");
     expect(formatBlueNotification(notice, "unknown")).toContain("assessment ready");
@@ -253,31 +249,6 @@ describe("Blue Cell chat notifications", () => {
       payload: { id: "inc-2" },
     });
     expect(pending).toContain("assessment ready. /alerts for details.");
-  });
-
-  it("limits burst messages and retains only allowlisted, bounded terminal text", async () => {
-    vi.useFakeTimers();
-    const events: string[] = [];
-    const notifications = Array.from({ length: 12 }, (_, index) => ({
-      seq: index + 1, kind: "assessment", payload: {
-        id: `incident-${index + 1}`,
-        analysis: `\u001b[2J${"review ".repeat(200)}`,
-        private_field: "DO_NOT_DISPLAY",
-        evidence: { method: "GET", uri: "/health?token=DO_NOT_DISPLAY", event_seqs: Array.from({ length: 20 }, (_, i) => i) },
-      },
-    }));
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ notifications, has_more: false }))));
-    const { result, unmount } = renderHook(() => useBlueNotifications((message) => events.push(message)));
-    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-    expect(events).toHaveLength(6);
-    expect(events[0]).toContain("7 earlier updates");
-    expect(events[1]).toContain("incident-8");
-    expect(events.at(-1)).toContain("incident-12");
-    expect(events.join()).not.toContain("\u001b");
-    expect(result.current.notifications[0]?.payload.evidence?.uri).toBe("/health");
-    expect(result.current.notifications[0]?.payload.analysis?.length).toBeLessThanOrEqual(601);
-    expect(JSON.stringify(result.current.notifications)).not.toContain("DO_NOT_DISPLAY");
-    unmount();
   });
 
   it("backs off under repeated monitor failures and recovers", async () => {

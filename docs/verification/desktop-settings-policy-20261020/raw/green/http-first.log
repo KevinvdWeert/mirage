@@ -1,0 +1,23 @@
+....                                                                     [100%]
+=============================== warnings summary ===============================
+packages/mirage/mirage/tools/ad/delegation.py:15
+  /home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage/mirage/tools/ad/delegation.py:15: DeprecationWarning: mirage.tools.research.graph.KnowledgeGraph is deprecated; import from mirage_core.types.kg.KnowledgeGraph instead (legacy path removed at 2.0.0)
+    from mirage.tools.research.graph import KnowledgeGraph
+
+packages/mirage/mirage/tools/ad/gpo.py:14
+  /home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage/mirage/tools/ad/gpo.py:14: DeprecationWarning: mirage.tools.research.graph.EdgeKind is deprecated; import from mirage_core.types.kg.EdgeKind instead (legacy path removed at 2.0.0)
+    from mirage.tools.research.graph import EdgeKind, KnowledgeGraph
+
+packages/mirage/mirage/__init__.py:29
+  /home/catow/GIT/mirage-oss-desktop-settings-policy-20261020/packages/mirage/mirage/__init__.py:29: DeprecationWarning: Mirage Phase 1 compat shims active. Migrate the following paths before 2.0.0:
+    - mirage.core.schemas  ->  mirage_core.types.engagement
+    - mirage.llm.models  ->  mirage_core.types.llm
+    - mirage.tools.research.graph  ->  mirage_core.types.kg
+    - mirage.plugin_loader  ->  mirage_core.plugin_loader
+    - mirage.core.config  ->  mirage_core.utils.config
+    - mirage.core.logging  ->  mirage_core.utils.logging
+    - mirage.agents.middleware_slots  ->  mirage_core.contracts.slots (enum/SLOTS_PER_ROLE only)
+    compat.register_legacy_imports()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4 passed, 3 warnings in 14.11s

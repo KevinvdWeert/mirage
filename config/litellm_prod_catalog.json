@@ -147,6 +147,7 @@
       "model_name": "minimax/MiniMax-M2.7",
       "litellm_params": {
         "model": "minimax/MiniMax-M2.7",
+        "api_base": "https://api.minimax.io/v1",
         "api_key": "os.environ/MINIMAX_API_KEY"
       },
       "model_info": {
@@ -159,6 +160,7 @@
       "model_name": "minimax/MiniMax-M2.5",
       "litellm_params": {
         "model": "minimax/MiniMax-M2.5",
+        "api_base": "https://api.minimax.io/v1",
         "api_key": "os.environ/MINIMAX_API_KEY"
       },
       "model_info": {
@@ -172,6 +174,7 @@
       "model_name": "minimax/MiniMax-M2.5-lightning",
       "litellm_params": {
         "model": "minimax/MiniMax-M2.5-lightning",
+        "api_base": "https://api.minimax.io/v1",
         "api_key": "os.environ/MINIMAX_API_KEY"
       },
       "model_info": {
@@ -469,9 +472,6 @@
         "allowed_openai_params": [
           "reasoning_effort"
         ],
-        "additional_drop_params": [
-          "max_completion_tokens"
-        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -486,9 +486,6 @@
         "model": "zai/glm-5.3-flash",
         "allowed_openai_params": [
           "reasoning_effort"
-        ],
-        "additional_drop_params": [
-          "max_completion_tokens"
         ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
@@ -505,9 +502,6 @@
         "allowed_openai_params": [
           "reasoning_effort"
         ],
-        "additional_drop_params": [
-          "max_completion_tokens"
-        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -520,9 +514,6 @@
       "model_name": "zai/glm-5.2",
       "litellm_params": {
         "model": "zai/glm-5.2",
-        "additional_drop_params": [
-          "max_completion_tokens"
-        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -535,9 +526,6 @@
       "model_name": "zai/glm-5-turbo",
       "litellm_params": {
         "model": "zai/glm-5-turbo",
-        "additional_drop_params": [
-          "max_completion_tokens"
-        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -550,9 +538,6 @@
       "model_name": "zai/glm-4.7-flashx",
       "litellm_params": {
         "model": "zai/glm-4.7-flashx",
-        "additional_drop_params": [
-          "max_completion_tokens"
-        ],
         "api_key": "os.environ/ZAI_API_KEY"
       },
       "model_info": {
@@ -1173,7 +1158,7 @@
         "model": "openai/anthropic/claude-opus-5",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/VERCEL_AI_GATEWAY_API_KEY"
       },
@@ -1194,7 +1179,7 @@
         "model": "openai/openai/gpt-5.4",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/VERCEL_AI_GATEWAY_API_KEY"
       },
@@ -1217,7 +1202,7 @@
         "model": "openai/google/gemini-3.7-flash",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/VERCEL_AI_GATEWAY_API_KEY"
       },
@@ -1237,7 +1222,7 @@
         "model": "openai/moonshotai/kimi-k3",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/VERCEL_AI_GATEWAY_API_KEY"
       },
@@ -1257,7 +1242,7 @@
         "model": "openai/anthropic/claude-sonnet-5",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KILO_API_KEY"
       },
@@ -1278,7 +1263,7 @@
         "model": "openai/anthropic/claude-opus-5",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KILO_API_KEY"
       },
@@ -1299,7 +1284,7 @@
         "model": "openai/anthropic/claude-haiku-4.5",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KILO_API_KEY"
       },
@@ -1320,7 +1305,7 @@
         "model": "openai/openai/gpt-5.4",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KILO_API_KEY"
       },
@@ -1340,7 +1325,7 @@
         "model": "openai/google/gemini-3.7-flash",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KILO_API_KEY"
       },
@@ -1361,7 +1346,7 @@
         "model": "openai/moonshotai/kimi-k3",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KILO_API_KEY"
       },
@@ -1382,7 +1367,7 @@
         "model": "openai/kimi-k3",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OPENCODE_API_KEY"
       },
@@ -1402,7 +1387,7 @@
         "model": "openai/minimax-m3",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OPENCODE_API_KEY"
       },
@@ -1422,7 +1407,7 @@
         "model": "openai/glm-5.3",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OPENCODE_API_KEY"
       },
@@ -1442,7 +1427,7 @@
         "model": "openai/glm-5.3-flash",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OPENCODE_API_KEY"
       },
@@ -1462,7 +1447,7 @@
         "model": "openai/deepseek-v4-pro",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OPENCODE_API_KEY"
       },
@@ -1482,7 +1467,7 @@
         "model": "openai/deepseek-v4-flash",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OPENCODE_API_KEY"
       },
@@ -1505,7 +1490,7 @@
         ],
         "api_base": "https://api.kimi.ai/coding/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KIMI_API_KEY"
       },
@@ -1529,7 +1514,7 @@
         ],
         "api_base": "https://api.kimi.ai/coding/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KIMI_API_KEY"
       },
@@ -1553,7 +1538,7 @@
         ],
         "api_base": "https://api.kimi.ai/coding/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KIMI_API_KEY"
       },
@@ -1574,7 +1559,7 @@
         "model": "openai/kimi-for-coding-highspeed",
         "api_base": "https://api.kimi.ai/coding/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/KIMI_API_KEY"
       },
@@ -1595,7 +1580,7 @@
         "model": "openai/MiniMax-M3",
         "api_base": "https://api.minimax.io/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/MINIMAX_API_KEY"
       },
@@ -1616,7 +1601,7 @@
         "model": "openai/MiniMax-M2.7",
         "api_base": "https://api.minimax.io/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/MINIMAX_API_KEY"
       },
@@ -1637,7 +1622,7 @@
         "model": "openai/anthropic/claude-sonnet-5.5",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/VERCEL_AI_GATEWAY_API_KEY"
       },
@@ -1658,7 +1643,7 @@
         "model": "openai/openai/gpt-6.1-sol",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/VERCEL_AI_GATEWAY_API_KEY"
       },
@@ -2008,7 +1993,7 @@
         "model": "openai/moonshotai/Kimi-K3-TEE",
         "api_base": "https://llm.chutes.ai/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/CHUTES_API_KEY"
       },
@@ -2028,7 +2013,7 @@
         "model": "openai/zai-org/GLM-5.2-TEE",
         "api_base": "https://llm.chutes.ai/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/CHUTES_API_KEY"
       },
@@ -2048,7 +2033,7 @@
         "model": "openai/deepseek-ai/DeepSeek-V4-Flash-0731-TEE",
         "api_base": "https://llm.chutes.ai/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/CHUTES_API_KEY"
       },
@@ -2068,7 +2053,7 @@
         "model": "openai/hf:moonshotai/Kimi-K3",
         "api_base": "https://api.synthetic.new/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/SYNTHETIC_API_KEY"
       },
@@ -2088,7 +2073,7 @@
         "model": "openai/hf:deepseek-ai/DeepSeek-V4.1-Flash",
         "api_base": "https://api.synthetic.new/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/SYNTHETIC_API_KEY"
       },
@@ -2108,7 +2093,7 @@
         "model": "openai/hf:zai-org/GLM-5.3-Flash",
         "api_base": "https://api.synthetic.new/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/SYNTHETIC_API_KEY"
       },
@@ -2128,7 +2113,7 @@
         "model": "openai/kimi-k3",
         "api_base": "https://ollama.com/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OLLAMA_CLOUD_API_KEY"
       },
@@ -2149,7 +2134,7 @@
         "model": "openai/glm-5.3",
         "api_base": "https://ollama.com/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OLLAMA_CLOUD_API_KEY"
       },
@@ -2170,7 +2155,7 @@
         "model": "openai/deepseek-v4.1-flash",
         "api_base": "https://ollama.com/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OLLAMA_CLOUD_API_KEY"
       },
@@ -2191,7 +2176,7 @@
         "model": "openai/minimax-m3",
         "api_base": "https://ollama.com/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         },
         "api_key": "os.environ/OLLAMA_CLOUD_API_KEY"
       },
@@ -2204,130 +2189,6 @@
         "pricing_zero_reason": "Subscription access; displayed token value uses the equivalent API reference model",
         "mode": "chat",
         "supports_function_calling": true
-      }
-    },
-    {
-      "model_name": "opencode_go/kimi-k3",
-      "litellm_params": {
-        "model": "openai/kimi-k3",
-        "api_base": "https://opencode.ai/inference/go/openai/v1",
-        "extra_headers": {
-          "User-Agent": "Decepticon/1.0",
-          "x-opencode-session": "decepticon"
-        },
-        "api_key": "os.environ/OPENCODE_GO_API_KEY"
-      },
-      "model_info": {
-        "input_cost_per_token": 3e-06,
-        "output_cost_per_token": 1.5e-05,
-        "cache_read_input_token_cost": 3e-07,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 1048576,
-        "pricing_source": "https://opencode.ai/inference/go/v1/models",
-        "pricing_checked_at": "2026-11-30",
-        "mode": "chat",
-        "supports_function_calling": true
-      }
-    },
-    {
-      "model_name": "opencode_go/glm-5.3",
-      "litellm_params": {
-        "model": "openai/glm-5.3",
-        "api_base": "https://opencode.ai/inference/go/openai/v1",
-        "extra_headers": {
-          "User-Agent": "Decepticon/1.0",
-          "x-opencode-session": "decepticon"
-        },
-        "api_key": "os.environ/OPENCODE_GO_API_KEY"
-      },
-      "model_info": {
-        "input_cost_per_token": 1.4e-06,
-        "output_cost_per_token": 4.4e-06,
-        "cache_read_input_token_cost": 2.6e-07,
-        "max_input_tokens": 1000000,
-        "max_output_tokens": 131072,
-        "pricing_source": "https://opencode.ai/inference/go/v1/models",
-        "pricing_checked_at": "2026-11-30",
-        "mode": "chat",
-        "supports_function_calling": true
-      }
-    },
-    {
-      "model_name": "opencode_go/deepseek-v4.1-flash",
-      "litellm_params": {
-        "model": "openai/deepseek-v4.1-flash",
-        "api_base": "https://opencode.ai/inference/go/openai/v1",
-        "extra_headers": {
-          "User-Agent": "Decepticon/1.0",
-          "x-opencode-session": "decepticon"
-        },
-        "api_key": "os.environ/OPENCODE_GO_API_KEY"
-      },
-      "model_info": {
-        "input_cost_per_token": 3e-07,
-        "output_cost_per_token": 1.2e-06,
-        "cache_read_input_token_cost": 6e-09,
-        "max_input_tokens": 1000000,
-        "max_output_tokens": 384000,
-        "pricing_source": "https://opencode.ai/inference/go/v1/models",
-        "pricing_checked_at": "2026-12-05",
-        "pricing_note": "Peak rate with OpenCode Go's 2x weekday UTC multiplier; off-peak usage is overestimated",
-        "mode": "chat",
-        "supports_function_calling": true
-      }
-    },
-    {
-      "model_name": "opencode_go/minimax-m3",
-      "litellm_params": {
-        "model": "openai/minimax-m3",
-        "api_base": "https://opencode.ai/inference/go/openai/v1",
-        "extra_headers": {
-          "User-Agent": "Decepticon/1.0",
-          "x-opencode-session": "decepticon"
-        },
-        "api_key": "os.environ/OPENCODE_GO_API_KEY"
-      },
-      "model_info": {
-        "input_cost_per_token": 6e-07,
-        "output_cost_per_token": 2.4e-06,
-        "cache_read_input_token_cost": 1.2e-07,
-        "max_input_tokens": 1000000,
-        "max_output_tokens": 131072,
-        "pricing_source": "https://opencode.ai/inference/go/v1/models",
-        "pricing_checked_at": "2026-12-05",
-        "pricing_note": "Peak rate above 512K context tokens on OpenCode Go; shorter requests are overestimated",
-        "mode": "chat",
-        "supports_function_calling": true
-      }
-    },
-    {
-      "model_name": "openai/gpt-6.1-terra",
-      "litellm_params": {
-        "model": "openai/gpt-6.1-terra",
-        "allowed_openai_params": [
-          "reasoning_effort",
-          "tool_choice"
-        ],
-        "additional_drop_params": [
-          "temperature",
-          "top_p",
-          "top_logprobs",
-          "logprobs"
-        ],
-        "api_key": "os.environ/OPENAI_API_KEY"
-      },
-      "model_info": {
-        "mode": "responses",
-        "input_cost_per_token": 1e-06,
-        "output_cost_per_token": 5e-06,
-        "cache_read_input_token_cost": 5e-08,
-        "cache_creation_input_token_cost": 1.25e-06,
-        "input_cost_per_token_above_272k_tokens": 2e-06,
-        "output_cost_per_token_above_272k_tokens": 7.5e-06,
-        "cache_read_input_token_cost_above_272k_tokens": 1e-07,
-        "cache_creation_input_token_cost_above_272k_tokens": 2.5e-06,
-        "max_input_tokens": 1050000,
-        "max_output_tokens": 128000
       }
     },
     {

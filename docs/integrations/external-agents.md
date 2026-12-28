@@ -1,102 +1,95 @@
 # External agents — Claude Code, Codex, OpenClaw & Hermes
 
-Decepticon ships an **engagement MCP server** so external agent runtimes can
+Mirage ships an **engagement MCP server** so external agent runtimes can
 discover and observe engagements, launch a background run, send follow-up
 messages, inspect state, and cancel runs. The installed CLI also manages
-services, local Blue Cell sensors and plugin bundles.
+services, local Blue Cell sensors, plugin bundles, and the web dashboard.
 Plugin bundle listing and runtime toggling are also exposed through MCP;
 service and sensor lifecycle remain CLI operations.
 
-This makes Decepticon usable from Claude Code, Codex,
+This makes Mirage usable from Claude Code, Codex,
 [OpenClaw](https://github.com/openclaw/openclaw), and
 [Hermes](https://github.com/NousResearch/hermes-agent).
 
 ```
-Coding agent  ──MCP stdio──▶  decepticon mcp serve  ──container exec──▶  Decepticon server
+Coding agent  ──MCP stdio──▶  mirage cli mcp serve  ──container exec──▶  Mirage server
 ```
 
 The bridge is a thin control plane. The red-team work runs inside the
-agent server on port 2024. Source Compose execs `decepticon-mcp` in the
-`langgraph` service. That service runs `decepticon-quantum-server`. The MCP
-layer translates tool calls into compatible thread and run requests and reads
-persisted transcript/state.
-Its findings tool summarizes the canonical `findings/{severity}_{number}_{slug}.md`
-artifacts (and legacy `FIND-NNN.md`) from the engagement workspace, and falls back
-to the legacy `graph.json` (with full SARIF export) when that file exists. The
-engagement-level `report/` synthesis is not exposed.
+Mirage LangGraph server. The MCP layer translates tool calls into
+LangGraph runs (`mirage.mcp_server`) and reads persisted transcript/state.
+Its current findings tool only reads `graph.json` and does not expose the
+canonical `findings/FIND-*.md` or `report/` artifacts.
 
 ## Tools
 
 | Tool | Purpose |
 |------|---------|
-| `decepticon_list_graphs` | Discover engagement graphs (decepticon, recon, soundwave, …) |
-| `decepticon_list_engagements` | Browse / resume recent engagements |
-| `decepticon_start_engagement` | Launch a background engagement (targets + scope/RoE) |
-| `decepticon_send_message` | Queue a follow-up turn or `/model` change after the active run |
-| `decepticon_transcript` | Read the orchestrator narrative incrementally (watch) |
-| `decepticon_watch` | Tail the live sub-agent stream for a few seconds |
-| `decepticon_engagement_state` | Inspect OPPLAN / objectives / scope / phase |
-| `decepticon_engagement_status` | Latest run status + whether findings exist (canonical `findings/*.md` or legacy `graph.json`) |
-| `decepticon_engagement_findings` | Findings summary: canonical `findings/*.md` counts, or `graph.json` summary / SARIF when that file is visible |
-| `decepticon_cancel_engagement` | Stop the active run |
-| `decepticon_blue_status` | Read receiver and monitor metrics |
-| `decepticon_blue_sources` / `decepticon_blue_events` | Read delivered sources and cursor-based target events |
-| `decepticon_blue_incidents` / `decepticon_blue_notifications` | Read monitor incidents and defensive messages |
-| `decepticon_blue_body` | Read a bounded captured request-body preview |
-| `decepticon_blue_search` / `decepticon_blue_timeline` | Correlate target events by exact ID/source or time window |
-| `decepticon_plugin_bundles` | List live plugin bundle state |
-| `decepticon_plugin_enable` / `decepticon_plugin_disable` | Toggle an optional agent bundle for this server session |
+| `mirage_list_graphs` | Discover engagement graphs (mirage, recon, soundwave, …) |
+| `mirage_list_engagements` | Browse / resume recent engagements |
+| `mirage_start_engagement` | Launch a background engagement (targets + scope/RoE) |
+| `mirage_send_message` | Queue a follow-up turn or `/model` change after the active run |
+| `mirage_transcript` | Read the orchestrator narrative incrementally (watch) |
+| `mirage_watch` | Tail the live sub-agent stream for a few seconds |
+| `mirage_engagement_state` | Inspect OPPLAN / objectives / scope / phase |
+| `mirage_engagement_status` | Latest run status + whether `graph.json` is visible |
+| `mirage_engagement_findings` | `graph.json` summary / SARIF when that file is visible |
+| `mirage_cancel_engagement` | Stop the active run |
+| `mirage_blue_status` | Read receiver and monitor metrics |
+| `mirage_blue_sources` / `mirage_blue_events` | Read delivered sources and cursor-based target events |
+| `mirage_blue_incidents` / `mirage_blue_notifications` | Read monitor incidents and defensive messages |
+| `mirage_blue_body` | Read a bounded captured request-body preview |
+| `mirage_blue_search` / `mirage_blue_timeline` | Correlate target events by exact ID/source or time window |
+| `mirage_plugin_bundles` | List live plugin bundle state |
+| `mirage_plugin_enable` / `mirage_plugin_disable` | Toggle an optional agent bundle for this server session |
 
-Run-control tools use the `thread_id` returned by `decepticon_start_engagement`
-or listed by `decepticon_list_engagements`. Findings tools use an
+Run-control tools use the `thread_id` returned by `mirage_start_engagement`
+or listed by `mirage_list_engagements`. Findings tools use an
 `engagement_name`. The MCP bridge resolves active run IDs internally. Blue
 reads require a running local sensor and monitor; starting or stopping those
 services remains an interactive CLI operation.
 
 ## 1. Claude Code and Codex with the installed CLI
 
-The installed `decepticon` launcher can expose MCP tools through the running
-`langgraph` service. Source Compose runs `decepticon-quantum-server` in that
-service. The launcher execs `decepticon-mcp` there. This uses the same agent
-server as the interactive CLI, with no separate Python installation on the
-host. Start the stack with `decepticon start` first. `decepticon mcp serve` is
-a stdio server for coding agents; do not run it in an interactive terminal
-expecting a prompt.
+The installed `mirage cli` launcher can expose MCP tools through the running
+LangGraph container. This uses the same LangGraph instance as the interactive
+CLI, with no separate Python installation on the host. Start the stack with
+`mirage cli start` first. `mirage cli mcp serve` is a stdio server
+for coding agents; do not run it in an interactive terminal expecting a prompt.
 
 Register the launcher with either coding agent:
 
 ```bash
 # Claude Code: user scope makes it available across projects.
-claude mcp add --scope user decepticon -- decepticon mcp serve
+claude mcp add --scope user mirage -- mirage cli mcp serve
 
 # Codex: MCP server configuration is shared by the CLI and IDE extension.
-codex mcp add decepticon -- decepticon mcp serve
+codex mcp add mirage -- mirage cli mcp serve
 ```
 
-The command after `--` must resolve to the installed launcher. If `decepticon`
+The command after `--` must resolve to the installed launcher. If `mirage cli`
 is not on the coding agent's `PATH`, substitute its absolute path. Check the
-registration with `claude mcp get decepticon` or `codex mcp get decepticon`,
-then ask the agent to list Decepticon graphs before starting an engagement.
+registration with `claude mcp get mirage` or `codex mcp get mirage`,
+then ask the agent to list Mirage graphs before starting an engagement.
 The launcher keeps MCP stdout reserved for JSON-RPC and sends runtime errors
 to stderr. A missing install or stopped stack produces an MCP startup error;
-run `decepticon onboard` or `decepticon start`, respectively.
+run `mirage cli onboard` or `mirage cli start`, respectively.
 
-Install the [Decepticon Agent Skill](../../skills/decepticon/SKILL.md)
+Install the [Mirage Agent Skill](../../skills/mirage/SKILL.md)
 to teach either coding agent how to wrap the installed CLI. MCP is optional;
 the skill uses CLI diagnostics, transcript replay, and interactive sessions first.
 A released launcher installs the version-matched skill with:
 
 ```bash
-decepticon skill install
-# Or choose one: --client claude | --client codex | --client opencode
-# The default (both) keeps installing for Codex and Claude Code.
+mirage cli skill install
+# Or choose one: --client claude | --client codex
 ```
 
 From a source checkout using a development launcher:
 
 ```bash
 cd clients/launcher
-go run . skill install --from ../../skills/decepticon
+go run . skill install --from ../../skills/mirage
 ```
 
 The installer preserves a modified existing skill unless `--force` is given;
@@ -104,95 +97,85 @@ The installer preserves a modified existing skill unless `--force` is given;
 registering MCP or installing the skill.
 
 For the installed Docker stack, start an engagement through the interactive
-CLI after selecting its workspace. The launcher binds that one engagement at
-`/workspace`, so `decepticon_start_engagement` for any other name is refused with
-an error naming the bound engagement, and nothing is written. Starting the bound
-engagement's own name works: the RoE is written into the bound workspace and the
-run is dispatched with it. The MCP tool can also observe the CLI thread through
-`decepticon_list_engagements` and `decepticon_transcript`. On a stack whose
-`/workspace` mount holds many engagements, `decepticon_start_engagement` creates
-`/workspace/<engagement_name>` and runs against it.
+CLI after selecting its workspace. `mirage_start_engagement` does not
+currently change the sandbox bind mount to match a new MCP engagement name.
+The MCP tool can then observe the CLI thread through
+`mirage_list_engagements` and `mirage_transcript`.
 
 ## 2. Python package or source checkout
 
 ```bash
-# Install Decepticon with the MCP server extra
-pip install 'decepticon[mcp]'        # or: uv sync --extra mcp
+# Install Mirage with the MCP server extra
+pip install 'mirage[mcp]'        # or: uv sync --extra mcp
 
-# Start the source Docker stack. See docs/getting-started.md.
-# Source Compose starts decepticon-quantum-server on port 2024.
-# Published v2.2.2 still runs langgraph dev.
+# Start the Mirage LangGraph server (one of):
+langgraph dev                        # dev server on http://localhost:2024
+# or the Docker stack — see docs/deployment
 
 # Smoke-test the bridge over stdio (Ctrl-C to exit):
-DECEPTICON_SKIP_BOOT=1 decepticon-mcp --transport stdio
+MIRAGE_SKIP_BOOT=1 mirage-mcp --transport stdio
 ```
 
-> **`DECEPTICON_SKIP_BOOT=1`** — always set this for the bridge. The launcher
-> sets it when it execs `decepticon-mcp` in the `langgraph` service. The bridge
-> talks to the agent server on port 2024 and does not build agents in-process.
-> RoE is enforced inside that server, not in this process.
+> **`MIRAGE_SKIP_BOOT=1`** — always set this for the bridge. It drives a
+> *separate* LangGraph server and never builds agents in-process, so the eager
+> framework boot is pure cold-start overhead. With it, the server starts in a
+> few seconds instead of ~30s; the wiring below sets it for you. It does **not**
+> weaken Rules-of-Engagement: RoE is enforced inside the LangGraph server the
+> bridge talks to, not in this process, so skipping the in-process boot leaves
+> scope enforcement untouched.
 
-The bridge connects to `DECEPTICON_API_URL` (default `http://localhost:2024`).
-Override with `--langgraph-url` or the env var. For the local Quantum server,
-pass its `DECEPTICON_QUANTUM_API_TOKEN`; the bridge sends it as `x-api-key` only
-to a loopback origin or the Compose `langgraph:2024` service. If you point the
-bridge or CLI at a remote API, set `DECEPTICON_QUANTUM_REMOTE_API_TOKEN`
-explicitly for that server. The local installation token and Compose's
-`LANGGRAPH_API_KEY` alias are not sent to remote URLs by the Rust bridge,
-current TypeScript CLI or Python CLI/MCP clients. Those authenticated clients
-do not follow HTTP redirects, so configure the final API URL directly.
+The bridge connects to `MIRAGE_API_URL` (default `http://localhost:2024`).
+Override with `--langgraph-url` or the env var.
 
 ## 3. OpenClaw
 
 ```bash
 # Register the engagement MCP server (stdio)
-openclaw mcp set decepticon '{
-  "command": "decepticon-mcp",
+openclaw mcp set mirage '{
+  "command": "mirage-mcp",
   "args": ["--transport", "stdio"],
-  "env": { "DECEPTICON_API_URL": "http://localhost:2024", "DECEPTICON_SKIP_BOOT": "1" }
+  "env": { "MIRAGE_API_URL": "http://localhost:2024", "MIRAGE_SKIP_BOOT": "1" }
 }'
 
 # Install the agent skill (clone the repo first, then point at the skill dir)
-openclaw skills install ./Decepticon/skills/decepticon --as decepticon --global
+openclaw skills install ./mirage/skills/mirage --as mirage --global
 openclaw gateway restart
 ```
 
 Now message your OpenClaw agent (dashboard or any connected channel, e.g.
-Telegram for phone): *"Start a Decepticon recon engagement against
+Telegram for phone): *"Start a Mirage recon engagement against
 `https://test.example.com` — scope only that host — then watch it and summarise
-findings."* The agent calls `decepticon_start_engagement`, polls
-`decepticon_transcript`, and reports findings.
+findings."* The agent calls `mirage_start_engagement`, polls
+`mirage_transcript`, and reports findings.
 
 ## 4. Hermes
 
 ```yaml
 # ~/.hermes/config.yaml
 mcp_servers:
-  decepticon:
-    command: decepticon-mcp
+  mirage:
+    command: mirage-mcp
     args: ["--transport", "stdio"]
     env:
-      DECEPTICON_API_URL: "http://localhost:2024"
-      DECEPTICON_SKIP_BOOT: "1"
+      MIRAGE_API_URL: "http://localhost:2024"
+      MIRAGE_SKIP_BOOT: "1"
 ```
 
 ```bash
 # Install the skill for Hermes (copy the skill folder into Hermes' skills dir)
-cp -r ./Decepticon/skills/decepticon ~/.hermes/skills/red-teaming/decepticon
+cp -r ./mirage/skills/mirage ~/.hermes/skills/red-teaming/mirage
 ```
 
-Restart Hermes; the `decepticon` skill and `decepticon_*` tools become available.
+Restart Hermes; the `mirage` skill and `mirage_*` tools become available.
 
 ### The bundled skill
 
 The conventional `skills/<name>/SKILL.md` path makes the CLI wrapper
-discoverable by skill tooling. Runtime knowledge used inside Decepticon lives
-separately under `packages/decepticon/decepticon/skills/`. Source Quantum
-reads that tree in process through `DecepticonSkillsMiddleware`. The Python
-package path can index the same tree with Skillogy. It is not installed into
-the host coding agent by this command.
+discoverable by skill tooling. Runtime knowledge used inside Mirage lives
+separately under `packages/mirage/mirage/skills/` and uses Skillogy;
+it is not installed into the host coding agent by this command.
 
-The skill at `skills/decepticon/` is one canonical AgentSkill
+The skill at `skills/mirage/` is one canonical AgentSkill
 that loads in **both** OpenClaw and Hermes (same `SKILL.md` format), using
 progressive disclosure so the always-loaded context stays lean:
 
@@ -203,23 +186,23 @@ progressive disclosure so the always-loaded context stays lean:
   and artifact inspection.
 
 Both install commands above copy the whole directory, so the reference files
-come along automatically. OpenClaw installs it globally as `decepticon`; Hermes
+come along automatically. OpenClaw installs it globally as `mirage`; Hermes
 auto-discovers it under the `red-teaming` category.
 
 ## 5. Optional MCP workflow
 
-1. `decepticon_start_engagement(targets=[...], instruction="In scope: …; Out of scope: …")`
+1. `mirage_start_engagement(targets=[...], instruction="In scope: …; Out of scope: …")`
    → keep the `thread_id`.
-2. `decepticon_transcript(thread_id, after_index=…)` — poll to narrate progress
+2. `mirage_transcript(thread_id, after_index=…)` — poll to narrate progress
    (operator prompts, coordinator replies, `task()` delegations to specialists).
-   `decepticon_watch(thread_id)` tails the live sub-agent feed for a few seconds.
-3. `decepticon_send_message(thread_id, "focus on the API, skip the marketing site")`
+   `mirage_watch(thread_id)` tails the live sub-agent feed for a few seconds.
+3. `mirage_send_message(thread_id, "focus on the API, skip the marketing site")`
    — steer mid-engagement, answer the coordinator, or `/model anthropic/claude-opus-4-8`.
-4. `decepticon_engagement_state(thread_id)` — check the OPPLAN / phase.
-5. `decepticon_engagement_findings(engagement_name, include_sarif=true)` — read
+4. `mirage_engagement_state(thread_id)` — check the OPPLAN / phase.
+5. `mirage_engagement_findings(engagement_name, include_sarif=true)` — read
    `graph.json` when present. Check the selected host workspace's
    `findings/FIND-*.md` and `report/` files for canonical results.
-6. Later, `decepticon_list_engagements()` to resume any thread by `thread_id`.
+6. Later, `mirage_list_engagements()` to resume any thread by `thread_id`.
 
 ## 6. Remote / networked use (optional)
 
@@ -233,9 +216,9 @@ invalid `Authorization: Bearer` token gets a 401 before any tool runs).
 environment, never from argv:
 
 ```bash
-DECEPTICON_MCP_TOKEN=$(openssl rand -hex 32) \
-DECEPTICON_SKIP_BOOT=1 decepticon-mcp --transport streamable-http \
-  --host 0.0.0.0 --port 8765 --langgraph-url http://decepticon-host:2024
+MIRAGE_MCP_TOKEN=$(openssl rand -hex 32) \
+MIRAGE_SKIP_BOOT=1 mirage-mcp --transport streamable-http \
+  --host 0.0.0.0 --port 8765 --langgraph-url http://mirage-host:2024
 ```
 
 Clients send `Authorization: Bearer <token>`.
@@ -246,9 +229,9 @@ bearer JWT's signature, `iss`, and `aud` against your identity provider's JWKS
 June-2025 spec prescribes for remote servers:
 
 ```bash
-DECEPTICON_SKIP_BOOT=1 decepticon-mcp --transport streamable-http \
-  --host 0.0.0.0 --port 8765 --langgraph-url http://decepticon-host:2024 \
-  --issuer https://issuer.example.com --audience decepticon-mcp \
+MIRAGE_SKIP_BOOT=1 mirage-mcp --transport streamable-http \
+  --host 0.0.0.0 --port 8765 --langgraph-url http://mirage-host:2024 \
+  --issuer https://issuer.example.com --audience mirage-mcp \
   --jwks-uri https://issuer.example.com/.well-known/jwks.json \
   --required-scope engage
 ```
@@ -258,7 +241,7 @@ Point the agent's MCP client at `http://<bridge-host>:8765/mcp`. Loopback
 
 ## Authorization
 
-Engagements run under Decepticon's Rules-of-Engagement enforcement. The calling
+Engagements run under Mirage's Rules-of-Engagement enforcement. The calling
 agent **must** pass scope (in / out of scope) in the `instruction` argument and
 only target assets the operator is authorized to test. See the bundled
-`skills/decepticon/SKILL.md` for the agent-facing contract.
+`skills/mirage/SKILL.md` for the agent-facing contract.

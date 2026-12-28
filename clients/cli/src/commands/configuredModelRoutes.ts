@@ -357,9 +357,6 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "openai/gpt-6.1-sol": [
     "OPENAI_API_KEY"
   ],
-  "openai/gpt-6.1-terra": [
-    "OPENAI_API_KEY"
-  ],
   "openai/mimo-7b": [
     "XIAOMI_MIMO_API_KEY"
   ],
@@ -380,18 +377,6 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   ],
   "opencode/gpt-5.4": [
     "OPENCODE_API_KEY"
-  ],
-  "opencode_go/deepseek-v4.1-flash": [
-    "OPENCODE_GO_API_KEY"
-  ],
-  "opencode_go/glm-5.3": [
-    "OPENCODE_GO_API_KEY"
-  ],
-  "opencode_go/kimi-k3": [
-    "OPENCODE_GO_API_KEY"
-  ],
-  "opencode_go/minimax-m3": [
-    "OPENCODE_GO_API_KEY"
   ],
   "opencode_zen/deepseek-v4-flash": [
     "OPENCODE_API_KEY"

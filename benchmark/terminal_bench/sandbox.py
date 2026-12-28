@@ -8,11 +8,12 @@ from pathlib import PurePosixPath
 
 import anyio
 from anyio import from_thread
-from decepticon_sandbox.kernel.jobs import BackgroundJob, BackgroundJobTracker
-from decepticon_sandbox.kernel.tmux import strip_terminal_noise
 from deepagents.backends.protocol import ExecuteResponse, FileUploadResponse
 from harbor.agents.terminus_2.tmux_session import TmuxSession
 from harbor.environments.base import BaseEnvironment
+
+from mirage.sandbox_kernel.jobs import BackgroundJob, BackgroundJobTracker
+from mirage.sandbox_kernel.tmux import strip_terminal_noise
 
 
 def _command_with_exit_marker(command: str, marker: str) -> str:
@@ -20,9 +21,8 @@ def _command_with_exit_marker(command: str, marker: str) -> str:
 
 
 class HarborSandboxAdapter:
-    def __init__(self, environment: BaseEnvironment, benchmark: str = "terminal-bench-2.1") -> None:
+    def __init__(self, environment: BaseEnvironment) -> None:
         self._environment = environment
-        self._benchmark = benchmark
         self._sessions: dict[str, TmuxSession] = {}
         self._background_markers: dict[str, str] = {}
         self._jobs = BackgroundJobTracker()
@@ -34,7 +34,7 @@ class HarborSandboxAdapter:
 
     def _tmux_name(self, session: str) -> str:
         environment_id = self._safe_session(self._environment.session_id)[-40:]
-        return f"dcptn-{environment_id}-{self._safe_session(session)}"[-80:]
+        return f"mirage-{environment_id}-{self._safe_session(session)}"[-80:]
 
     async def _get_session(self, session: str) -> TmuxSession:
         safe = self._safe_session(session)
@@ -44,7 +44,7 @@ class HarborSandboxAdapter:
         tmux = TmuxSession(
             session_name=self._tmux_name(safe),
             environment=self._environment,
-            logging_path=PurePosixPath(f"/tmp/decepticon-{safe}.log"),
+            logging_path=PurePosixPath(f"/tmp/mirage-{safe}.log"),
             local_asciinema_recording_path=None,
             remote_asciinema_recording_path=None,
             extra_env=self._environment_env,
@@ -56,7 +56,7 @@ class HarborSandboxAdapter:
 
     @property
     def _environment_env(self) -> dict[str, str]:
-        return {"DECEPTICON_BENCHMARK": self._benchmark}
+        return {"MIRAGE_BENCHMARK": "terminal-bench-2.1"}
 
     async def execute_tmux_async(
         self,
@@ -76,7 +76,7 @@ class HarborSandboxAdapter:
             return strip_terminal_noise(await tmux.capture_pane(capture_entire=False))
 
         baseline = await tmux.capture_pane(capture_entire=True)
-        marker = f"/tmp/decepticon-command-{uuid.uuid4().hex}.done"
+        marker = f"/tmp/mirage-command-{uuid.uuid4().hex}.done"
         wrapped = _command_with_exit_marker(command, marker)
         await tmux.send_keys([wrapped, "Enter"])
         effective_timeout = timeout if timeout is not None else 120
@@ -154,7 +154,7 @@ class HarborSandboxAdapter:
         workspace_path: str | None = None,
     ) -> None:
         del workspace_path
-        marker = f"/tmp/decepticon-job-{uuid.uuid4().hex}.done"
+        marker = f"/tmp/mirage-job-{uuid.uuid4().hex}.done"
 
         async def start() -> None:
             tmux = await self._get_session(session)
@@ -218,7 +218,7 @@ class HarborSandboxAdapter:
 
     def session_log_path(self, session: str, workspace_path: str | None = None) -> str:
         del workspace_path
-        return f"/tmp/decepticon-{self._safe_session(session)}.log"
+        return f"/tmp/mirage-{self._safe_session(session)}.log"
 
 
 __all__ = ["HarborSandboxAdapter"]

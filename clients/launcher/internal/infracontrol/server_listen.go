@@ -53,7 +53,9 @@ func (s *Server) Listen(ctx context.Context, socketPath string) error {
 	if err != nil {
 		return fmt.Errorf("opscontrol: listen unix %s: %w", socketPath, err)
 	}
-	if err := os.Chmod(socketPath, 0o666); err != nil {
+	// Tighten permissions so only the user that owns $MIRAGE_HOME
+	// (and root, and processes that share the bind-mount) can connect.
+	if err := os.Chmod(socketPath, 0o600); err != nil {
 		_ = lis.Close()
 		return fmt.Errorf("opscontrol: chmod socket: %w", err)
 	}

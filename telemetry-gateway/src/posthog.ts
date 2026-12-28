@@ -34,13 +34,6 @@ export async function forwardToPostHog(
 
   const phBatch = batch.events.map((ev) => {
     const { type, ts, ...props } = ev;
-    // Drop tallies name the discarding client path in `source`. Keep that
-    // closed enum under `drop_source` so hub slicing can still force
-    // `source` to "telemetry" without erasing the split.
-    const dropSource =
-      type === "telemetry.drop" && (props.source === "event" || props.source === "trajectory")
-        ? props.source
-        : undefined;
     return {
       event: type,
       distinct_id: batch.install_id,
@@ -48,18 +41,11 @@ export async function forwardToPostHog(
       properties: {
         ...props,
         // Envelope context, flattened onto every event for easy slicing.
-        schema_version: batch.schema_version,
-        decepticon_version: batch.client.decepticon_version,
+        mirage_version: batch.client.mirage_version,
         os: batch.client.os,
         arch: batch.client.arch,
         py: batch.client.py,
         tier: batch.tier,
-        // Hub-project slicing: telemetry shares the Bitter Security
-        // PostHog project with landing/docs/SaaS events, so every event
-        // carries its source. Set after ...props so a client cannot
-        // spoof another source.
-        source: "telemetry",
-        ...(dropSource ? { drop_source: dropSource } : {}),
         // Privacy hardening — no IP, no geo enrichment.
         $geoip_disable: true,
         $process_person_profile: false,

@@ -3,31 +3,31 @@
 For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 
-Audience: someone shipping a `pip install`-able Decepticon plugin —
+Audience: someone shipping a `pip install`-able Mirage plugin —
 custom tools, middleware, agents, callbacks, skills, or prompt
 fragments.
 
-The Decepticon framework is built around an extensible contract layer
-(`decepticon-core`) and an opinionated runtime (`decepticon`). Plugin
-authors interact only with the SDK package (`decepticon-sdk`), which
+The Mirage framework is built around an extensible contract layer
+(`mirage-core`) and an opinionated runtime (`mirage`). Plugin
+authors interact only with the SDK package (`mirage-sdk`), which
 re-exports the contract layer and ships scaffolding + test fakes.
 
 ## 1. Install the SDK
 
 ```bash
-pip install decepticon-sdk
+pip install mirage-sdk
 ```
 
 Add test fixtures + scaffolding for development:
 
 ```bash
-pip install "decepticon-sdk[testing]"
+pip install "mirage-sdk[testing]"
 ```
 
 ## 2. Scaffold the plugin
 
 ```bash
-decepticon-sdk plugin new \
+mirage-sdk plugin new \
     --kind=middleware \
     --name=my-plugin \
     --path=./my-plugin
@@ -48,7 +48,7 @@ framework discovers your contribution automatically.
 ### Tool
 
 ```python
-from decepticon_sdk import ToolProtocol
+from mirage_sdk import ToolProtocol
 
 
 class WhoamiTool:
@@ -67,14 +67,14 @@ def get_tools(role: str | None = None, **_: object) -> list[ToolProtocol]:
 `pyproject.toml`:
 
 ```toml
-[project.entry-points."decepticon.tools"]
+[project.entry-points."mirage.tools"]
 whoami = "my_plugin:get_tools"
 ```
 
 ### Middleware
 
 ```python
-from decepticon_sdk import MiddlewareProtocol, MiddlewareSlot
+from mirage_sdk import MiddlewareProtocol, MiddlewareSlot
 
 
 class AuditLoggingMiddleware:
@@ -88,14 +88,14 @@ class AuditLoggingMiddleware:
 ```
 
 ```toml
-[project.entry-points."decepticon.middleware"]
+[project.entry-points."mirage.middleware"]
 audit-log = "my_plugin:get_middleware"
 ```
 
 ### Sub-agent
 
 ```python
-from decepticon_sdk import SubAgentSpec
+from mirage_sdk import SubAgentSpec
 from my_plugin.agent import create_agent
 
 
@@ -103,14 +103,14 @@ SUBAGENT_SPEC = SubAgentSpec(
     name="my_specialist",
     description="...",
     factory=create_agent,
-    parent_agents=("decepticon",),
+    parent_agents=("mirage",),
     bundle="my-plugin",
     priority=50,
 )
 ```
 
 ```toml
-[project.entry-points."decepticon.subagents"]
+[project.entry-points."mirage.subagents"]
 my_specialist = "my_plugin:SUBAGENT_SPEC"
 ```
 
@@ -122,7 +122,7 @@ def get_skill_sources(role: str | None = None) -> list[str]:
 ```
 
 ```toml
-[project.entry-points."decepticon.skills"]
+[project.entry-points."mirage.skills"]
 my-plugin = "my_plugin:get_skill_sources"
 ```
 
@@ -138,7 +138,7 @@ files as package data:
 ### Prompt fragment
 
 ```python
-from decepticon_sdk import PromptContribution
+from mirage_sdk import PromptContribution
 
 def get_contribution() -> PromptContribution:
     return PromptContribution(
@@ -149,18 +149,18 @@ def get_contribution() -> PromptContribution:
 ```
 
 ```toml
-[project.entry-points."decepticon.prompts"]
+[project.entry-points."mirage.prompts"]
 audit-policy = "my_plugin:get_contribution"
 ```
 
 ## 4. Bundle and safety gates
 
-Bundle activation is controlled by `DECEPTICON_PLUGINS` (or the
-`[tool.decepticon.plugins]` config section). Set `bundle="..."` on
+Bundle activation is controlled by `MIRAGE_PLUGINS` (or the
+`[tool.mirage.plugins]` config section). Set `bundle="..."` on
 your contribution so end users can opt in deliberately:
 
 ```python
-from decepticon_sdk import PluginBundle
+from mirage_sdk import PluginBundle
 
 
 def get_bundle() -> PluginBundle:
@@ -172,26 +172,26 @@ def get_bundle() -> PluginBundle:
 ```
 
 ```toml
-[project.entry-points."decepticon.bundles"]
+[project.entry-points."mirage.bundles"]
 my-plugin-v1 = "my_plugin:get_bundle"
 ```
 
 Operators enable your bundle:
 
 ```bash
-DECEPTICON_PLUGINS=standard,my-plugin python your_agent_app.py
+MIRAGE_PLUGINS=standard,my-plugin python your_agent_app.py
 ```
 
 ### Safety-critical overrides
 
 The framework gates replacement of safety-critical slots and tools
 (`SAFETY_CRITICAL_SLOTS`, `SAFETY_CRITICAL_TOOLS`). Replacements
-require `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1`. To declare *your own*
+require `MIRAGE_ALLOW_SAFETY_OVERRIDES=1`. To declare *your own*
 tool / middleware safety-critical (additive only — never removes
 safety on OSS names):
 
 ```python
-from decepticon_sdk import SafetyDeclaration
+from mirage_sdk import SafetyDeclaration
 
 
 PLUGIN_SAFETY = SafetyDeclaration(
@@ -204,12 +204,12 @@ Spec §16.4 #4: SafetyDeclaration is **additive only**.
 
 ## 5. Test hermetically
 
-`decepticon_sdk.testing` ships in-memory fakes that satisfy each
+`mirage_sdk.testing` ships in-memory fakes that satisfy each
 Protocol — your plugin tests run without a live sandbox or LiteLLM
 proxy:
 
 ```python
-from decepticon_sdk.testing import FakeBackend, FakeLLM, FakeSandbox
+from mirage_sdk.testing import FakeBackend, FakeLLM, FakeSandbox
 
 
 def test_my_middleware_records_audit():
@@ -226,7 +226,7 @@ def test_my_middleware_records_audit():
 `PluginRegistry` is the read-only introspection API (spec §16.4 #2):
 
 ```python
-from decepticon_sdk import PluginRegistry
+from mirage_sdk import PluginRegistry
 
 reg = PluginRegistry.load()
 
@@ -242,13 +242,13 @@ Strict mode for production deployments — surface collisions as
 errors at boot:
 
 ```bash
-DECEPTICON_STRICT_REGISTRY=1
+MIRAGE_STRICT_REGISTRY=1
 ```
 
 ## 7. Publishing
 
 Standard PyPI workflow — the wheel is built by hatchling and pinned
-against `decepticon-sdk` so consumers automatically get the contract
+against `mirage-sdk` so consumers automatically get the contract
 layer at install time:
 
 ```bash
@@ -265,6 +265,6 @@ user installs the wheel. No registration call needed.
   [current extension contract](design/extension-contract.md)
   — full design rationale.
 - Example plugins per kind at
-  [`packages/decepticon-sdk/examples/`](../packages/decepticon-sdk/examples/).
+  [`packages/mirage-sdk/examples/`](../packages/mirage-sdk/examples/).
 - Migration from `0.0.x` legacy imports:
   [`docs/migration/from-0.0.x.md`](migration/from-0.0.x.md).

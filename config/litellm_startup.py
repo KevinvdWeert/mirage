@@ -11,46 +11,8 @@ Usage in docker-compose.yml:
 from __future__ import annotations
 
 import os
-import stat
 import sys
 from pathlib import Path
-
-
-def _prepare_runtime() -> None:
-    if os.geteuid() == 0:
-        raise SystemExit("LiteLLM must run as a non-root user")
-    os.umask(0o077)
-    home = Path(os.environ.get("HOME", ""))
-    if not home.is_absolute():
-        raise SystemExit("LiteLLM HOME must be an absolute writable path")
-    home.mkdir(parents=True, mode=0o700, exist_ok=True)
-    info = home.stat(follow_symlinks=False)
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
-        raise SystemExit("LiteLLM HOME must be owned by the runtime user with mode 0700")
-    for key in ("CLAUDE_CODE_CREDENTIALS_PATH", "CODEX_AUTH_PATH", "GROK_AUTH_PATH"):
-        value = os.environ.get(key, "")
-        if not value:
-            continue
-        path = Path(value)
-        try:
-            credential = path.lstat()
-        except FileNotFoundError:
-            raise SystemExit(f"{key} mount is missing") from None
-        if (
-            stat.S_ISCHR(credential.st_mode)
-            and credential.st_rdev == Path("/dev/null").stat().st_rdev
-        ):
-            continue
-        if not stat.S_ISREG(credential.st_mode):
-            raise SystemExit(f"{key} mount must be a regular file or /dev/null")
-        if credential.st_size and not os.access(path, os.R_OK):
-            raise SystemExit(
-                f"{key} is unreadable by the LiteLLM runtime user; set "
-                "DECEPTICON_LITELLM_USER to the file owner's non-root UID:GID"
-            )
-
-
-_prepare_runtime()
 
 # Register custom OAuth handler before LiteLLM processes the config
 sys.path.insert(0, "/app")
@@ -76,7 +38,7 @@ def _egress_probe() -> None:
     even when outbound DNS or routing is broken, so the first user request
     sees ``[Errno 101] Network is unreachable`` mid-stream and the langgraph
     SSE drops with "Connection to server lost". A 5-second probe at startup
-    logs the issue to the LiteLLM container stderr where ``decepticon logs
+    logs the issue to the LiteLLM container stderr where ``mirage cli logs
     litellm`` can find it before the user retries.
 
     Non-fatal: a user with only Gemini / Groq / local Ollama configured does
@@ -99,6 +61,8 @@ def _replace_config_arg() -> None:
     requested = collect_requested_models()
     needs_subscription = has_subscription_routes()
     current_routes = current_model_routes()
+    if not requested and not needs_subscription and not current_routes:
+        return
 
     config_path: str | None = None
     for idx, arg in enumerate(sys.argv):
@@ -106,7 +70,7 @@ def _replace_config_arg() -> None:
             config_path = sys.argv[idx + 1]
             generated = write_dynamic_config(
                 config_path,
-                "/tmp/decepticon-litellm/config.generated.yaml",
+                "/tmp/mirage-litellm/config.generated.yaml",
             )
             sys.argv[idx + 1] = str(generated)
             break
@@ -114,7 +78,7 @@ def _replace_config_arg() -> None:
             config_path = arg.split("=", 1)[1]
             generated = write_dynamic_config(
                 config_path,
-                "/tmp/decepticon-litellm/config.generated.yaml",
+                "/tmp/mirage-litellm/config.generated.yaml",
             )
             sys.argv[idx] = f"--config={generated}"
             break
@@ -124,7 +88,7 @@ def _replace_config_arg() -> None:
         if default_config.exists():
             generated = write_dynamic_config(
                 default_config,
-                "/tmp/decepticon-litellm/config.generated.yaml",
+                "/tmp/mirage-litellm/config.generated.yaml",
             )
             sys.argv.extend(["--config", str(generated)])
 
@@ -135,9 +99,7 @@ def _replace_config_arg() -> None:
         parts.append("subscription OAuth route(s)")
     if current_routes:
         parts.append(f"{len(current_routes)} current model route(s)")
-    if not parts:
-        parts.append("static route inventory")
-    print(f"[decepticon] registered dynamic config: {', '.join(parts)}", flush=True)
+    print(f"[mirage] registered dynamic config: {', '.join(parts)}", flush=True)
 
 
 _replace_config_arg()
@@ -160,7 +122,7 @@ def _probe_ollama_if_configured() -> None:
         if local_models:
             base = os.environ.get("OLLAMA_API_BASE", "").strip()
             for line in probe(base, local_models):
-                print(f"[decepticon ollama] {line}", flush=True)
+                print(f"[mirage ollama] {line}", flush=True)
 
         cloud_models = extract_ollama_models(requested, prefixes=CLOUD_OLLAMA_PREFIXES)
         if cloud_models:
@@ -170,10 +132,10 @@ def _probe_ollama_if_configured() -> None:
                 or os.environ.get("OLLAMA_API_KEY", "").strip()
             )
             for line in probe_cloud(cloud_base, cloud_models, api_key=cloud_key):
-                print(f"[decepticon ollama-cloud] {line}", flush=True)
+                print(f"[mirage ollama-cloud] {line}", flush=True)
     except Exception as exc:  # noqa: BLE001
         # Observability-only — never let a probe bug crash proxy boot.
-        print(f"[decepticon ollama] probe failed unexpectedly: {exc}", flush=True)
+        print(f"[mirage ollama] probe failed unexpectedly: {exc}", flush=True)
 
 
 _probe_ollama_if_configured()
@@ -234,8 +196,7 @@ custom_llm_setup()
 
 
 print(
-    "[decepticon] auth dispatcher (claude_code, codex_chatgpt) + "
-    "4 subscription handlers registered",
+    "[mirage] auth dispatcher (claude_code, codex_chatgpt) + 4 subscription handlers registered",
     flush=True,
 )
 

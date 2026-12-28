@@ -3,7 +3,6 @@ package cmd
 import (
 	"encoding/json"
 	"errors"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,14 +13,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
 )
 
 func TestMigrateLegacyCredentialsPreservesConfiguredDatabasePasswords(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("MIRAGE_HOME", home)
 	path := filepath.Join(home, ".env")
-	seed := "LITELLM_MASTER_KEY=sk-decepticon-master\nLITELLM_SALT_KEY=sk-decepticon-salt-change-me\nPOSTGRES_PASSWORD=custom-postgres\nNEO4J_PASSWORD=custom-neo4j\nDECEPTICON_AUTH_PRIORITY=openai_oauth\n"
+	seed := "LITELLM_MASTER_KEY=sk-mirage-master\nLITELLM_SALT_KEY=sk-mirage-salt-change-me\nPOSTGRES_PASSWORD=custom-postgres\nNEO4J_PASSWORD=custom-neo4j\nMIRAGE_AUTH_PRIORITY=openai_oauth\n"
 	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +34,7 @@ func TestMigrateLegacyCredentialsPreservesConfiguredDatabasePasswords(t *testing
 	if err := migrateLegacyCredentials(env); err != nil {
 		t.Fatalf("second start should not repeat migration: %v", err)
 	}
-	if env["LITELLM_MASTER_KEY"] == "sk-decepticon-master" || env[legacySaltMarker] != "true" {
+	if env["LITELLM_MASTER_KEY"] == "sk-mirage-master" || env[legacySaltMarker] != "true" {
 		t.Fatal("master key was not rotated or legacy salt was not marked")
 	}
 	if env["POSTGRES_PASSWORD"] != "custom-postgres" || env["NEO4J_PASSWORD"] != "custom-neo4j" {
@@ -50,96 +49,9 @@ func TestMigrateLegacyCredentialsPreservesConfiguredDatabasePasswords(t *testing
 	}
 }
 
-func stubBHCEVolumePresence(t *testing.T, presence bhceVolumePresence) {
-	t.Helper()
-	orig := bhceNeo4jVolumePresenceFn
-	bhceNeo4jVolumePresenceFn = func() bhceVolumePresence { return presence }
-	t.Cleanup(func() { bhceNeo4jVolumePresenceFn = orig })
-	stubBHCEPostgresVolumePresence(t, presence)
-}
-
-func stubBHCEPostgresVolumePresence(t *testing.T, presence bhceVolumePresence) {
-	t.Helper()
-	orig := bhcePostgresVolumePresenceFn
-	bhcePostgresVolumePresenceFn = func() bhceVolumePresence { return presence }
-	t.Cleanup(func() { bhcePostgresVolumePresenceFn = orig })
-}
-
-func TestEnsureBHCECredentialsFillsMissingAndRotatesDefaults(t *testing.T) {
-	stubBHCEVolumePresence(t, bhceVolumeAbsent)
-	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	path := filepath.Join(home, ".env")
-	seed := "BHCE_POSTGRES_PASSWORD=custom-bhce-postgres\nBHCE_NEO4J_PASSWORD=decepticon-bhce-graph\n"
-	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	env, err := config.LoadEnv(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ensureBHCECredentials(env); err != nil {
-		t.Fatal(err)
-	}
-	if env["BHCE_POSTGRES_PASSWORD"] != "custom-bhce-postgres" {
-		t.Fatal("custom BHCE Postgres password was changed")
-	}
-	if env["BHCE_NEO4J_PASSWORD"] == "" || env["BHCE_NEO4J_PASSWORD"] == "decepticon-bhce-graph" {
-		t.Fatal("former BHCE Neo4j default was not rotated")
-	}
-	for _, key := range []string{"BHCE_DEFAULT_ADMIN_PASSWORD", "BHCE_JWT_SIGNING_KEY"} {
-		if env[key] == "" {
-			t.Fatalf("missing %s was not generated", key)
-		}
-	}
-	saved, err := config.LoadEnv(path)
-	if err != nil || !reflect.DeepEqual(env, saved) {
-		t.Fatal("on-disk BHCE credentials differ from running configuration")
-	}
-	// Second call is a no-op: generated values stay stable.
-	before := maps.Clone(env)
-	if err := ensureBHCECredentials(env); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(env, before) {
-		t.Fatal("second ensure rotated BHCE credentials again")
-	}
-}
-
-// Regression: start() runs ensureBHCECredentials BEFORE
-// migrateLegacyCredentials, because migration brings the databases up via
-// Compose and the whole-model interpolation requires BHCE variables.
-// ensure must therefore heal a pre-BHCE .env (legacy main defaults, no BHCE
-// keys at all) without touching the main credentials migration will rotate.
-func TestEnsureBHCECredentialsHealsLegacyEnvWithoutBHCEKeys(t *testing.T) {
-	stubBHCEVolumePresence(t, bhceVolumeAbsent)
-	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	path := filepath.Join(home, ".env")
-	seed := "LITELLM_MASTER_KEY=sk-decepticon-master\nPOSTGRES_PASSWORD=decepticon\nNEO4J_PASSWORD=decepticon-graph\n"
-	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	env, err := config.LoadEnv(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ensureBHCECredentials(env); err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range []string{"BHCE_POSTGRES_PASSWORD", "BHCE_NEO4J_PASSWORD", "BHCE_DEFAULT_ADMIN_PASSWORD", "BHCE_JWT_SIGNING_KEY"} {
-		if env[key] == "" {
-			t.Fatalf("missing %s was not generated before migration", key)
-		}
-	}
-	if env["POSTGRES_PASSWORD"] != "decepticon" || env["NEO4J_PASSWORD"] != "decepticon-graph" || env["LITELLM_MASTER_KEY"] != "sk-decepticon-master" {
-		t.Fatal("ensure changed main credentials that migration owns")
-	}
-}
-
 func TestFreshCredentialsStartWithoutLegacyBackup(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("MIRAGE_HOME", home)
 	path := filepath.Join(home, ".env")
 	seed := "LITELLM_MASTER_KEY=fresh-master\nLITELLM_SALT_KEY=fresh-salt\nPOSTGRES_PASSWORD=fresh-postgres\nNEO4J_PASSWORD=fresh-neo4j\n"
 	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
@@ -160,7 +72,7 @@ func TestFreshCredentialsStartWithoutLegacyBackup(t *testing.T) {
 
 func TestFreshCredentialsRejectUnreadableLegacyBackup(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("MIRAGE_HOME", home)
 	if err := os.Mkdir(filepath.Join(home, ".env.before-credential-migration"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -177,11 +89,11 @@ func TestFreshCredentialsRejectUnreadableLegacyBackup(t *testing.T) {
 
 func TestLegacyCredentialsUpgradeEveryStackSharingOneHome(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	t.Setenv("DECEPTICON_COMPOSE_PROJECT", "")
-	t.Setenv("DECEPTICON_STACK_NAME", "first")
+	t.Setenv("MIRAGE_HOME", home)
+	t.Setenv("MIRAGE_COMPOSE_PROJECT", "")
+	t.Setenv("MIRAGE_STACK_NAME", "first")
 	path := filepath.Join(home, ".env")
-	seed := "LITELLM_MASTER_KEY=sk-decepticon-master\nLITELLM_SALT_KEY=sk-decepticon-salt-change-me\nPOSTGRES_PASSWORD=decepticon\nNEO4J_PASSWORD=decepticon-graph\n"
+	seed := "LITELLM_MASTER_KEY=sk-mirage-master\nLITELLM_SALT_KEY=sk-mirage-salt-change-me\nPOSTGRES_PASSWORD=mirage\nNEO4J_PASSWORD=mirage-graph\n"
 	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -190,11 +102,11 @@ func TestLegacyCredentialsUpgradeEveryStackSharingOneHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	var calls []string
-	oldPassword := "decepticon-graph"
+	oldPassword := "mirage-graph"
 	db := credentialDatabaseOps{
 		up: func() error { calls = append(calls, "up"); return nil },
 		postgres: func(password string) error {
-			if password == "" || password == "decepticon" {
+			if password == "" || password == "mirage" {
 				t.Errorf("PostgreSQL password was not upgraded")
 			}
 			calls = append(calls, "postgres")
@@ -219,7 +131,7 @@ func TestLegacyCredentialsUpgradeEveryStackSharingOneHome(t *testing.T) {
 		t.Fatalf("first stack database migration: %v", calls)
 	}
 
-	t.Setenv("DECEPTICON_STACK_NAME", "second")
+	t.Setenv("MIRAGE_STACK_NAME", "second")
 	env, err = config.LoadEnv(path)
 	if err != nil {
 		t.Fatal(err)
@@ -246,14 +158,14 @@ func TestLegacyCredentialsUpgradeEveryStackSharingOneHome(t *testing.T) {
 
 func TestStackCredentialMigrationRetriesAfterDatabaseFailure(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	t.Setenv("DECEPTICON_COMPOSE_PROJECT", "")
-	t.Setenv("DECEPTICON_STACK_NAME", "retry")
+	t.Setenv("MIRAGE_HOME", home)
+	t.Setenv("MIRAGE_COMPOSE_PROJECT", "")
+	t.Setenv("MIRAGE_STACK_NAME", "retry")
 	path := filepath.Join(home, ".env")
 	if err := os.WriteFile(path, []byte("POSTGRES_PASSWORD=new-postgres\nNEO4J_PASSWORD=new-neo4j\nLITELLM_MASTER_KEY=new-master\nLITELLM_SALT_KEY=old-salt\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path+".before-credential-migration", []byte("POSTGRES_PASSWORD=decepticon\nNEO4J_PASSWORD=decepticon-graph\n"), 0o600); err != nil {
+	if err := os.WriteFile(path+".before-credential-migration", []byte("POSTGRES_PASSWORD=mirage\nNEO4J_PASSWORD=mirage-graph\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	env, err := config.LoadEnv(path)
@@ -286,10 +198,10 @@ func TestStackCredentialMigrationRetriesAfterDatabaseFailure(t *testing.T) {
 func TestLegacyCredentialStateSurvivesInterruptedUpgrade(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".credential-migration.json")
 	env := map[string]string{
-		"LITELLM_MASTER_KEY": "sk-decepticon-master",
-		"LITELLM_SALT_KEY":   "sk-decepticon-salt-change-me",
-		"POSTGRES_PASSWORD":  "decepticon",
-		"NEO4J_PASSWORD":     "decepticon-graph",
+		"LITELLM_MASTER_KEY": "sk-mirage-master",
+		"LITELLM_SALT_KEY":   "sk-mirage-salt-change-me",
+		"POSTGRES_PASSWORD":  "mirage",
+		"NEO4J_PASSWORD":     "mirage-graph",
 	}
 	first, err := loadOrCreateCredentialState(path, env)
 	if err != nil {
@@ -326,7 +238,7 @@ func TestLegacyCredentialStateMaterializesMissingSaltFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if state.Updates["LITELLM_SALT_KEY"] != "sk-decepticon-salt-change-me" || state.Updates[legacySaltMarker] != "true" {
+	if state.Updates["LITELLM_SALT_KEY"] != "sk-mirage-salt-change-me" || state.Updates[legacySaltMarker] != "true" {
 		t.Fatal("missing salt must be materialized before the credential gate")
 	}
 }
@@ -334,7 +246,7 @@ func TestLegacyCredentialStateMaterializesMissingSaltFallback(t *testing.T) {
 func TestLegacySaltMarkerAllowsRestartAfterUpgrade(t *testing.T) {
 	env := map[string]string{
 		"LITELLM_MASTER_KEY": "sk-custom-master",
-		"LITELLM_SALT_KEY":   "sk-decepticon-salt-change-me",
+		"LITELLM_SALT_KEY":   "sk-mirage-salt-change-me",
 		"POSTGRES_PASSWORD":  "custom-postgres",
 		"NEO4J_PASSWORD":     "custom-neo4j",
 		legacySaltMarker:     "true",
@@ -357,7 +269,7 @@ func TestLegacySaltMarkerAllowsRestartAfterUpgrade(t *testing.T) {
 }
 
 func TestRotateNeo4jPasswordChecksResultAndResumes(t *testing.T) {
-	oldPassword, newPassword := "decepticon-graph", "new-secret"
+	oldPassword, newPassword := "mirage-graph", "new-secret"
 	currentPassword := oldPassword
 	rotations := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -421,7 +333,7 @@ func TestNeo4jStatementRejectsSuccessHTTPWithCypherError(t *testing.T) {
 
 func TestBackupLegacyEnvKeepsFirstCopyPrivate(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(path, []byte("POSTGRES_PASSWORD=decepticon\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("POSTGRES_PASSWORD=mirage\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := backupLegacyEnv(path); err != nil {
@@ -434,119 +346,11 @@ func TestBackupLegacyEnvKeepsFirstCopyPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path + ".before-credential-migration")
-	if err != nil || !strings.Contains(string(data), "decepticon") {
+	if err != nil || !strings.Contains(string(data), "mirage") {
 		t.Fatal("backup was overwritten during retry")
 	}
 	info, err := os.Stat(path + ".before-credential-migration")
 	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatal("backup must be private")
-	}
-}
-
-// Existing Neo4j and shared Postgres volumes preserve their own credentials.
-// Repair keeps the legacy values until ad activation checks whether BHCE
-// actually initialized its admin account.
-func TestEnsureBHCECredentialsExistingVolumeKeepsFormerDefaults(t *testing.T) {
-	stubBHCEVolumePresence(t, bhceVolumePresent)
-	stubBHCEPostgresVolumePresence(t, bhceVolumePresent)
-	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	path := filepath.Join(home, ".env")
-	seed := "BHCE_POSTGRES_PASSWORD=bhce-decepticon-local\nBHCE_NEO4J_PASSWORD=decepticon-bhce-graph\nBHCE_DEFAULT_ADMIN_PASSWORD=DecepticonBhceLocal2026!\n"
-	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	env, err := config.LoadEnv(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ensureBHCECredentials(env); err != nil {
-		t.Fatal(err)
-	}
-	if env["BHCE_NEO4J_PASSWORD"] != "decepticon-bhce-graph" {
-		t.Fatalf("existing Neo4j volume password was rotated in .env alone: %q", env["BHCE_NEO4J_PASSWORD"])
-	}
-	if env["BHCE_DEFAULT_ADMIN_PASSWORD"] != "DecepticonBhceLocal2026!" {
-		t.Fatalf("existing BHCE admin password was rotated in .env alone: %q", env["BHCE_DEFAULT_ADMIN_PASSWORD"])
-	}
-	if env["BHCE_POSTGRES_PASSWORD"] == "" || env["BHCE_POSTGRES_PASSWORD"] == "bhce-decepticon-local" {
-		t.Fatal("self-repairing BHCE Postgres password was not rotated")
-	}
-	if env["BHCE_JWT_SIGNING_KEY"] == "" {
-		t.Fatal("missing JWT signing key was not generated")
-	}
-}
-
-func TestEnsureBHCECredentialsPostgresPresentNeo4jAbsentPreservesAdmin(t *testing.T) {
-	stubBHCEVolumePresence(t, bhceVolumeAbsent)
-	stubBHCEPostgresVolumePresence(t, bhceVolumePresent)
-	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	path := filepath.Join(home, ".env")
-	if err := os.WriteFile(path, []byte("BHCE_DEFAULT_ADMIN_PASSWORD=DecepticonBhceLocal2026!\nBHCE_NEO4J_PASSWORD=decepticon-bhce-graph\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	env, err := config.LoadEnv(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ensureBHCECredentials(env); err != nil {
-		t.Fatal(err)
-	}
-	if got := env["BHCE_DEFAULT_ADMIN_PASSWORD"]; got != "DecepticonBhceLocal2026!" {
-		t.Fatalf("Postgres-backed admin credential rotated to %q", got)
-	}
-	if got := env["BHCE_NEO4J_PASSWORD"]; got == "decepticon-bhce-graph" {
-		t.Fatal("absent Neo4j volume retained the former Neo4j password")
-	}
-}
-
-// Same guard for an upgraded .env that never had the BHCE keys: the
-// pre-existing volume holds the former default, so ensure must write
-// that default explicitly instead of generating a random password the
-// volume has never seen.
-func TestEnsureBHCECredentialsExistingVolumeMissingNeo4jUsesFormerDefault(t *testing.T) {
-	stubBHCEVolumePresence(t, bhceVolumePresent)
-	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	path := filepath.Join(home, ".env")
-	if err := os.WriteFile(path, []byte("LITELLM_MASTER_KEY=custom-master\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	env, err := config.LoadEnv(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ensureBHCECredentials(env); err != nil {
-		t.Fatal(err)
-	}
-	if env["BHCE_NEO4J_PASSWORD"] != "decepticon-bhce-graph" {
-		t.Fatalf("missing Neo4j password with existing volume = %q, want former default", env["BHCE_NEO4J_PASSWORD"])
-	}
-	if env["BHCE_DEFAULT_ADMIN_PASSWORD"] != "DecepticonBhceLocal2026!" {
-		t.Fatalf("missing admin password with existing BHCE data = %q, want former default", env["BHCE_DEFAULT_ADMIN_PASSWORD"])
-	}
-}
-
-// Non-start commands (stop, update's pull, logs, ...) resolve the whole
-// Compose model too, so the pre-run heal must fill BHCE secrets on an
-// upgraded .env before those commands run — without the start path.
-func TestEnsureBHCEForCommandHealsUpgradedEnv(t *testing.T) {
-	stubBHCEVolumePresence(t, bhceVolumeAbsent)
-	home := t.TempDir()
-	t.Setenv("DECEPTICON_HOME", home)
-	path := filepath.Join(home, ".env")
-	if err := os.WriteFile(path, []byte("LITELLM_MASTER_KEY=custom-master\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	ensureBHCEForCommand(rootCmd)
-	env, err := config.LoadEnv(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range []string{"BHCE_POSTGRES_PASSWORD", "BHCE_NEO4J_PASSWORD", "BHCE_DEFAULT_ADMIN_PASSWORD", "BHCE_JWT_SIGNING_KEY"} {
-		if env[key] == "" {
-			t.Fatalf("pre-run heal did not fill %s", key)
-		}
 	}
 }

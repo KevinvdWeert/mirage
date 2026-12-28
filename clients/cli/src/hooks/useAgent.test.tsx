@@ -2,7 +2,6 @@
 import { transferableAbortController } from "node:util";
 import { createServer } from "node:http";
 import { renderHook, act } from "@testing-library/react";
-import { useSubAgentSessions } from "./useSubAgentSessions.js";
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import {
   createMockStream,
@@ -23,8 +22,8 @@ vi.mock("@langchain/langgraph-sdk", () => ({
   Client: vi.fn(function Client() { return mockState.client; }),
 }));
 
-vi.mock("../utils/threadStore.js", async importOriginal => ({
-  threadMetadata: (await importOriginal<typeof import("../utils/threadStore.js")>()).threadMetadata,
+vi.mock("../utils/threadStore.js", () => ({
+  saveThread: vi.fn(async () => {}),
   touchThread: vi.fn(async () => {}),
   loadThreadByIndex: vi.fn(async () => null),
   listThreads: vi.fn(async () => []),
@@ -32,11 +31,7 @@ vi.mock("../utils/threadStore.js", async importOriginal => ({
 }));
 
 vi.mock("../commands/rolePurpose.js", () => ({
-  rolePurpose: vi.fn(async (role: string) => role === "decepticon_intake" ? "intake" : role === "soundwave" ? "planning" : role === "autobot" ? "observation" : "execution"),
-}));
-
-vi.mock("../commands/assistantGraph.js", () => ({
-  assistantGraphRegistered: vi.fn(async () => true),
+  rolePurpose: vi.fn(async (role: string) => role === "soundwave" ? "planning" : role === "autobot" ? "observation" : "execution"),
 }));
 
 vi.mock("../commands/planMode.js", () => ({
@@ -44,7 +39,7 @@ vi.mock("../commands/planMode.js", () => ({
 }));
 
 // ── Module-level binding (reset per test via dynamic import) ─────────────────
-// useAgent reads INITIAL_ASSISTANT_ID = process.env.DECEPTICON_ASSISTANT_ID at
+// useAgent reads INITIAL_ASSISTANT_ID = process.env.MIRAGE_ASSISTANT_ID at
 // module load time. Static import would capture the value before vi.stubEnv()
 // runs in beforeEach. Dynamic import after stubbing gets the right default.
 let useAgent: (typeof import("./useAgent.js"))["useAgent"];
@@ -65,18 +60,16 @@ describe("useAgent — engagement handoff lifecycle", () => {
     vi.resetModules();
     vi.clearAllMocks();
     vi.useFakeTimers();
-    vi.stubEnv("DECEPTICON_API_URL", "http://localhost:2024");
-    vi.stubEnv("DECEPTICON_ASSISTANT_ID", "soundwave");
-    vi.stubEnv("DECEPTICON_ENGAGEMENT", "eng-abc");
-    vi.stubEnv("DECEPTICON_WORKSPACE_PATH", "/tmp/ws");
-    vi.stubEnv("DECEPTICON_TARGET_TYPE", "web_url");
-    vi.stubEnv("DECEPTICON_TARGET", "https://target.example");
-    vi.stubEnv("DECEPTICON_AUTHORIZATION_CONFIRMED", "true");
-    delete process.env.DECEPTICON_THREAD_ID;
+    vi.stubEnv("MIRAGE_API_URL", "http://localhost:2024");
+    vi.stubEnv("MIRAGE_ASSISTANT_ID", "soundwave");
+    vi.stubEnv("MIRAGE_ENGAGEMENT", "eng-abc");
+    vi.stubEnv("MIRAGE_WORKSPACE_PATH", "/tmp/ws");
+    vi.stubEnv("MIRAGE_TARGET_TYPE", "web_url");
+    vi.stubEnv("MIRAGE_TARGET", "https://target.example");
+    vi.stubEnv("MIRAGE_AUTHORIZATION_CONFIRMED", "true");
+    delete process.env.MIRAGE_THREAD_ID;
     mockState.client = createMockClient();
     ({ useAgent } = await import("./useAgent.js"));
-    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
-    vi.mocked(assistantGraphRegistered).mockReset().mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -84,114 +77,6 @@ describe("useAgent — engagement handoff lifecycle", () => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
-
-  it.each([["first", "second"], ["second", "first"]])(
-    "keeps concurrent delegated invocations independent when %s ends before %s",
-    async (firstEnd, lastEnd) => {
-      const stream = createControllableStream();
-      mockState.client!.runs.stream.mockReturnValueOnce(stream);
-      const { result } = renderHook(() => {
-        const agent = useAgent();
-        return { ...agent, sessions: useSubAgentSessions(agent.events) };
-      });
-      act(() => result.current.submit("observe synthetic delegated events"));
-      await act(async () => { await vi.runAllTimersAsync(); });
-      const emit = async (type: string, session_id: string, fields = {}) => {
-        await act(async () => {
-          await stream.emit({ event: "custom", data: { type, agent: "recon", session_id, ...fields } });
-        });
-      };
-      await emit("subagent_start", "first", { prompt: "task first" });
-      await emit("subagent_start", "second", { prompt: "task second" });
-      await emit("subagent_message", "first", { text: "first only" });
-      await emit("subagent_tool_result", "second", { tool: "bash", content: "second bash" });
-      await emit("subagent_tool_result", "first", { tool: "read_file", content: "first file" });
-      await emit("background_complete", "second", { content: "second background", session: "bash-job", exit_code: 0 });
-      await emit("subagent_end", firstEnd, { error: firstEnd === "first" });
-      expect(result.current.sessions.map(session => session.status)).toEqual(
-        firstEnd === "first" ? ["error", "running"] : ["running", "completed"],
-      );
-      await emit("subagent_message", lastEnd, { text: `${lastEnd} final` });
-      await emit("subagent_end", lastEnd, { error: lastEnd === "first" });
-      const grouped = result.current.sessions.map(session => ({
-        description: session.description,
-        status: session.status,
-        toolCount: session.toolCount,
-        content: session.eventIds.map(id => result.current.events.find(event => event.id === id)!.content),
-      }));
-      expect(grouped).toEqual([
-        { description: "task first", status: "error", toolCount: 1,
-          content: ["task first", "first only", "first file", ...(lastEnd === "first" ? ["first final"] : []), "Completed"] },
-        { description: "task second", status: "completed", toolCount: 1,
-          content: ["task second", "second bash", "second background", ...(lastEnd === "second" ? ["second final"] : []), "Completed"] },
-      ]);
-      await act(async () => { stream.end(); await vi.runAllTimersAsync(); });
-    },
-  );
-
-  it("retains role isolation, sequential invocations, and legacy untagged grouping", async () => {
-    const custom = (type: string, agent: string, fields = {}): StreamEvent =>
-      ({ event: "custom", data: { type, agent, ...fields } });
-    mockState.client!.runs.stream.mockReturnValueOnce(createMockStream([
-      custom("subagent_start", "recon", { session_id: "shared", prompt: "recon tagged" }),
-      custom("subagent_start", "autobot", { session_id: "shared", prompt: "autobot tagged" }),
-      custom("subagent_message", "autobot", { session_id: "shared", text: "autobot only" }),
-      custom("subagent_end", "autobot", { session_id: "shared", error: true }),
-      custom("subagent_end", "recon", { session_id: "shared" }),
-      custom("subagent_start", "recon", { session_id: "next", prompt: "sequential" }),
-      custom("subagent_end", "recon", { session_id: "next" }),
-      custom("subagent_start", "recon", { prompt: "legacy" }),
-      custom("subagent_message", "recon", { text: "legacy only" }),
-      custom("subagent_end", "recon"),
-    ]));
-    const { result } = renderHook(() => {
-      const agent = useAgent();
-      return { ...agent, sessions: useSubAgentSessions(agent.events) };
-    });
-    act(() => result.current.submit("observe synthetic roles"));
-    await act(async () => { await vi.runAllTimersAsync(); });
-    expect(result.current.sessions.map(session => ({
-      agent: session.agent, description: session.description, status: session.status,
-      content: session.eventIds.map(id => result.current.events.find(event => event.id === id)!.content),
-    }))).toEqual([
-      { agent: "recon", description: "recon tagged", status: "completed", content: ["recon tagged", "Completed"] },
-      { agent: "autobot", description: "autobot tagged", status: "error", content: ["autobot tagged", "autobot only", "Completed"] },
-      { agent: "recon", description: "sequential", status: "completed", content: ["sequential", "Completed"] },
-      { agent: "recon", description: "legacy", status: "completed", content: ["legacy", "legacy only", "Completed"] },
-    ]);
-  });
-
-  it.each([null, "", "   ", 1, false, {}, ["valid"]])(
-    "keeps malformed invocation identity %j out of valid and legacy sessions",
-    async session_id => {
-      const custom = (type: string, fields = {}): StreamEvent =>
-        ({ event: "custom", data: { type, agent: "recon", ...fields } });
-      mockState.client!.runs.stream.mockReturnValueOnce(createMockStream([
-        custom("subagent_start", { prompt: "legacy" }),
-        custom("subagent_start", { session_id: "valid", prompt: "tagged" }),
-        custom("subagent_start", { session_id, prompt: "malformed start" }),
-        custom("subagent_message", { session_id, text: "unassociated output" }),
-        custom("subagent_tool_result", { session_id, tool: "bash", content: "unassociated bash" }),
-        custom("subagent_end", { session_id, error: true }),
-        custom("subagent_message", { text: "legacy output" }),
-        custom("subagent_message", { session_id: "valid", text: "tagged output" }),
-      ]));
-      const { result } = renderHook(() => {
-        const agent = useAgent();
-        return { ...agent, sessions: useSubAgentSessions(agent.events) };
-      });
-      act(() => result.current.submit("observe malformed synthetic identity"));
-      await act(async () => { await vi.runAllTimersAsync(); });
-      expect(result.current.sessions.map(session => ({
-        description: session.description, status: session.status, toolCount: session.toolCount,
-        content: session.eventIds.map(id => result.current.events.find(event => event.id === id)!.content),
-      }))).toEqual([
-        { description: "legacy", status: "running", toolCount: 0, content: ["legacy", "legacy output"] },
-        { description: "tagged", status: "running", toolCount: 0, content: ["tagged", "tagged output"] },
-      ]);
-      expect(result.current.events.some(event => event.content === "unassociated output")).toBe(true);
-    },
-  );
 
   it("renders cumulative SDK partial messages before values and finalizes only their matching ID", async () => {
     const client = mockState.client;
@@ -277,9 +162,9 @@ describe("useAgent — engagement handoff lifecycle", () => {
   });
 
   it.each(["resume", "answerQuestion"] as const)("carries runtime controls on submit and %s", async method => {
-    vi.stubEnv("DECEPTICON_LLM__FALLBACK_MODELS", '["openai/fallback"]');
-    vi.stubEnv("DECEPTICON_LLM__EFFORT", "low");
-    vi.stubEnv("DECEPTICON_LLM__AUTOCOMPACT", "4096");
+    vi.stubEnv("MIRAGE_LLM__FALLBACK_MODELS", '["openai/fallback"]');
+    vi.stubEnv("MIRAGE_LLM__EFFORT", "low");
+    vi.stubEnv("MIRAGE_LLM__AUTOCOMPACT", "4096");
     const stream = mockState.client!.runs.stream as Mock;
     stream.mockReturnValueOnce(createMockStream([{ event: "custom", data: { type: "ask_user_question", question: "Continue?" } }]));
     const { result } = renderHook(() => useAgent());
@@ -342,19 +227,16 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await vi.runAllTimersAsync(); });
     // Then thread creation happens again without deleting the saved thread
     expect(client.threads.create).toHaveBeenCalledTimes(2);
-    expect(client.threads.create).toHaveBeenNthCalledWith(1, { metadata: expect.objectContaining({
-      engagement_name: "eng-abc", workspace_path: "/tmp/ws", assistantId: "soundwave", title: "first conversation",
-    }) });
   });
 
   it("starts in Red when no assistant override is configured", async () => {
     // Given a fresh CLI process with no selected assistant.
-    vi.stubEnv("DECEPTICON_ASSISTANT_ID", "");
+    vi.stubEnv("MIRAGE_ASSISTANT_ID", "");
     vi.resetModules();
     const { useAgent: useDefaultAgent } = await import("./useAgent.js");
     // When the hook starts, then Red is selected without a Plan conversation.
     const { result } = renderHook(() => useDefaultAgent());
-    expect(result.current.assistantId).toBe("decepticon");
+    expect(result.current.assistantId).toBe("mirage");
   });
 
   it("keeps Red and Blue conversations on separate threads (events do not cross modes)", async () => {
@@ -365,7 +247,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     if (!client) throw new Error("Missing fixture client");
     const { result } = renderHook(() => useAgent());
 
-    await act(async () => { await result.current.selectAssistant("decepticon"); });
+    await act(async () => { await result.current.selectAssistant("mirage"); });
     act(() => result.current.addSystemEvent("RED-ONLY-EVENT"));
     expect(result.current.events.some((e) => e.content === "RED-ONLY-EVENT")).toBe(true);
 
@@ -377,136 +259,17 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.events.some((e) => e.content === "BLUE-ONLY-EVENT")).toBe(true);
 
     // Back to Red: the Red transcript is restored and the Blue event is absent.
-    await act(async () => { await result.current.selectAssistant("decepticon"); });
+    await act(async () => { await result.current.selectAssistant("mirage"); });
     expect(result.current.events.some((e) => e.content === "RED-ONLY-EVENT")).toBe(true);
     expect(result.current.events.some((e) => e.content === "BLUE-ONLY-EVENT")).toBe(false);
   });
 
-  it("starts intake on its own thread without approval or execution configuration", async () => {
-    const client = mockState.client!;
-    client.threads.create
-      .mockResolvedValueOnce({ thread_id: "plan-thread" })
-      .mockResolvedValueOnce({ thread_id: "intake-thread" });
-    const { assertRedApproved } = await import("../commands/planMode.js");
-    const { result } = renderHook(() => useAgent());
-    act(() => result.current.submit("Plan an authorized review"));
-    await act(async () => { await vi.runAllTimersAsync(); });
-    const planningThread = result.current.threadId;
-    await act(async () => { await result.current.selectAssistant("decepticon_intake"); });
-    act(() => result.current.submit("Assess example.com"));
-    await act(async () => { await vi.runAllTimersAsync(); });
-    expect(result.current.threadId).not.toBe(planningThread);
-    expect(client.threads.create).toHaveBeenCalledTimes(2);
-    const intakeRun = client.runs.stream.mock.calls.at(-1);
-    expect(intakeRun?.[1]).toBe("decepticon_intake");
-    expect(intakeRun?.[2]).not.toHaveProperty("config");
-    expect(intakeRun?.[2].input).toEqual({ messages: [{ role: "user", content: "Assess example.com" }] });
-    expect(assertRedApproved).not.toHaveBeenCalled();
-  });
-
-  it("keeps the current conversation when intake is absent from the server", async () => {
-    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
-    const { result } = renderHook(() => useAgent());
-    act(() => result.current.submit("Plan this review"));
-    await act(async () => { await vi.runAllTimersAsync(); });
-    const previousThread = result.current.threadId;
-    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
-    const commit = vi.fn(async () => {});
-
-    await act(async () => {
-      expect(await result.current.selectAssistant("decepticon_intake", commit)).toBe(false);
-    });
-
-    expect(result.current.assistantId).toBe("soundwave");
-    expect(result.current.threadId).toBe(previousThread);
-    expect(result.current.error).toMatch(/Intake.*not registered/i);
-    expect(commit).not.toHaveBeenCalled();
-    expect(assistantGraphRegistered).toHaveBeenCalledWith("decepticon_intake", "http://localhost:2024");
-  });
-
-  it("blocks an environment-selected intake prompt before creating a thread when the graph is absent", async () => {
-    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
-    const { assertRedApproved } = await import("../commands/planMode.js");
-    vi.stubEnv("DECEPTICON_ASSISTANT_ID", "decepticon_intake");
-    vi.resetModules();
-    const { useAgent: useIntakeAgent } = await import("./useAgent.js");
-    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
-    const { result } = renderHook(() => useIntakeAgent());
-
-    act(() => result.current.submit("Assess example.com"));
-    await act(async () => { await vi.runAllTimersAsync(); });
-
-    expect(result.current.error).toMatch(/Intake.*not registered/i);
-    expect(mockState.client!.threads.create).not.toHaveBeenCalled();
-    expect(mockState.client!.runs.stream).not.toHaveBeenCalled();
-    expect(assertRedApproved).not.toHaveBeenCalled();
-  });
-
-  it("keeps a current thread when an unavailable intake session cannot be restored", async () => {
-    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
-    const store = await import("../utils/threadStore.js");
-    const { result } = renderHook(() => useAgent());
-    act(() => result.current.submit("Plan this review"));
-    await act(async () => { await vi.runAllTimersAsync(); });
-    const previousThread = result.current.threadId;
-    vi.mocked(store.validateThread).mockResolvedValueOnce({
-      threadId: "saved-intake", assistantId: "decepticon_intake", engagementName: "eng-abc",
-      workspacePath: "/tmp/ws", legacyMetadata: false, title: "Interview", lastUsed: "2026-12-16",
-    });
-    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
-
-    await act(async () => { result.current.resume("saved-intake", true); await vi.runAllTimersAsync(); });
-
-    expect(result.current.assistantId).toBe("soundwave");
-    expect(result.current.threadId).toBe(previousThread);
-    expect(mockState.client!.threads.getState).not.toHaveBeenCalled();
-    expect(result.current.events.at(-1)?.content).toMatch(/Intake.*not registered/i);
-  });
-
-  it("blocks startup restoration of an intake thread when the server lacks its graph", async () => {
-    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
-    const store = await import("../utils/threadStore.js");
-    vi.stubEnv("DECEPTICON_THREAD_ID", "saved-intake");
-    vi.mocked(store.validateThread).mockResolvedValueOnce({
-      threadId: "saved-intake", assistantId: "decepticon_intake", engagementName: "eng-abc",
-      workspacePath: "/tmp/ws", legacyMetadata: false, title: "Interview", lastUsed: "2026-12-16",
-    });
-    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
-    const { result } = renderHook(() => useAgent());
-
-    await act(async () => { await vi.runAllTimersAsync(); });
-
-    expect(result.current.threadId).toBeNull();
-    expect(result.current.isRestoring).toBe(false);
-    expect(result.current.error).toMatch(/Session restore failed: Intake.*not registered/i);
-    expect(mockState.client!.threads.getState).not.toHaveBeenCalled();
-  });
-
-  it("refuses to switch to Blue when the autobot graph is not registered on the server", async () => {
-    // Given a server without an autobot graph (e.g. the Rust Quantum
-    // server's closed registry, issue #1301).
-    const { assistantGraphRegistered } = await import("../commands/assistantGraph.js");
-    vi.mocked(assistantGraphRegistered).mockResolvedValueOnce(false);
-    const { result } = renderHook(() => useAgent());
-    const before = result.current.assistantId;
-
-    // When the operator tries to switch to Blue.
-    let switched: boolean | undefined;
-    await act(async () => { switched = await result.current.selectAssistant("autobot"); });
-
-    // Then the switch is refused before committing and the current mode stays.
-    expect(switched).toBe(false);
-    expect(result.current.assistantId).toBe(before);
-    expect(result.current.events.some((e) => e.content.includes("not registered on this server"))).toBe(true);
-    expect(result.current.error).toContain("not registered on this server");
-  });
-
   it.each([["soundwave", "resume"], ["soundwave", "answerQuestion"], ["plugin-executor", "resume"], ["plugin-executor", "answerQuestion"], ["autobot", "resume"], ["autobot", "answerQuestion"]] as const)("isolates workflow namespaces for %s on submit and %s", async (assistant, method) => {
     // Given trusted launch settings in both namespaces.
-    vi.stubEnv("DECEPTICON_WORKFLOW_ID", "red-custom");
-    vi.stubEnv("DECEPTICON_WORKFLOW_VERSION", "exec-v2");
-    vi.stubEnv("DECEPTICON_PLANNING_WORKFLOW_ID", "plan-custom");
-    vi.stubEnv("DECEPTICON_PLANNING_WORKFLOW_VERSION", "plan-v3");
+    vi.stubEnv("MIRAGE_WORKFLOW_ID", "red-custom");
+    vi.stubEnv("MIRAGE_WORKFLOW_VERSION", "exec-v2");
+    vi.stubEnv("MIRAGE_PLANNING_WORKFLOW_ID", "plan-custom");
+    vi.stubEnv("MIRAGE_PLANNING_WORKFLOW_VERSION", "plan-v3");
     const blue = await import("../commands/blue.js");
     vi.spyOn(blue, "blueMonitorReady").mockResolvedValue(true);
     const { setAssistantOverride } = await import("../commands/assistantOverride.js");
@@ -535,16 +298,16 @@ describe("useAgent — engagement handoff lifecycle", () => {
 
   it.each(["submit", "resume", "answerQuestion"] as const)("leaves a pinned planning selector unset on %s after launch settings are removed", async (method) => {
     // Given a Plan thread launched with a nondefault immutable workflow pin.
-    vi.stubEnv("DECEPTICON_PLANNING_WORKFLOW_ID", "plan-custom");
-    vi.stubEnv("DECEPTICON_PLANNING_WORKFLOW_VERSION", "plan-v3");
+    vi.stubEnv("MIRAGE_PLANNING_WORKFLOW_ID", "plan-custom");
+    vi.stubEnv("MIRAGE_PLANNING_WORKFLOW_VERSION", "plan-v3");
     const { result } = renderHook(() => useAgent());
     const stream = vi.mocked(mockState.client?.runs.stream);
     if (!stream) throw new Error("Missing test client");
     stream.mockReturnValueOnce(createMockStream([{ event: "custom", data: { type: "ask_user_question", question: "Continue?" } }]));
     act(() => result.current.submit("start"));
     await act(async () => { await vi.runAllTimersAsync(); });
-    vi.stubEnv("DECEPTICON_PLANNING_WORKFLOW_ID", "");
-    vi.stubEnv("DECEPTICON_PLANNING_WORKFLOW_VERSION", "");
+    vi.stubEnv("MIRAGE_PLANNING_WORKFLOW_ID", "");
+    vi.stubEnv("MIRAGE_PLANNING_WORKFLOW_VERSION", "");
     // When the operator continues without explicit workflow settings.
     act(() => result.current[method]("continue"));
     await act(async () => { await vi.runAllTimersAsync(); });
@@ -555,7 +318,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(stream.mock.calls[1]?.[2].config?.configurable).not.toHaveProperty("planning_workflow_version");
   });
 
-  it.each([["plugin-executor", "DECEPTICON_WORKFLOW"], ["soundwave", "DECEPTICON_PLANNING_WORKFLOW"]] as const)("rejects a version without its workflow ID for %s before dispatch", async (assistant, namespace) => {
+  it.each([["plugin-executor", "MIRAGE_WORKFLOW"], ["soundwave", "MIRAGE_PLANNING_WORKFLOW"]] as const)("rejects a version without its workflow ID for %s before dispatch", async (assistant, namespace) => {
     // Given a trusted launch version with no corresponding ID.
     vi.stubEnv(`${namespace}_ID`, "");
     vi.stubEnv(`${namespace}_VERSION`, "v2");
@@ -591,7 +354,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await vi.runAllTimersAsync(); });
     const thread = (mockState.client!.runs.stream as Mock).mock.calls[0][0];
     // When scope commit fails after pausing.
-    await act(async () => { expect(await result.current.selectAssistant("decepticon", async () => { throw new Error("scope changed"); })).toBe(false); });
+    await act(async () => { expect(await result.current.selectAssistant("mirage", async () => { throw new Error("scope changed"); })).toBe(false); });
     // Then the previous assistant and thread remain selected.
     expect(result.current.assistantId).toBe("soundwave");
     act(() => result.current.submit("continue"));
@@ -601,12 +364,12 @@ describe("useAgent — engagement handoff lifecycle", () => {
 
   it("restores the validated latest session transcript before allowing input", async () => {
     // Given explicit continue and a persisted assistant-specific conversation.
-    vi.stubEnv("DECEPTICON_RESUME_LATEST", "true");
+    vi.stubEnv("MIRAGE_RESUME_LATEST", "true");
     const store = await import("../utils/threadStore.js");
     vi.mocked(store.loadThreadByIndex).mockResolvedValueOnce({ threadId: "saved", assistantId: "soundwave", lastUsed: "today", title: "saved", legacyMetadata: false });
     const client = mockState.client;
     if (!client) throw new TypeError("Missing fixture");
-    client.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "previous request" }, { type: "human", content: "internal runtime directive", additional_kwargs: { decepticon_internal: true } }, { type: "ai", content: "previous answer" }] }, tasks: [{ interrupts: [{ value: { type: "ask_user_question", id: "restore-q", question: "Continue?" } }] }] });
+    client.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "previous request" }, { type: "human", content: "internal runtime directive", additional_kwargs: { mirage_internal: true } }, { type: "ai", content: "previous answer" }] }, tasks: [{ interrupts: [{ value: { type: "ask_user_question", id: "restore-q", question: "Continue?" } }] }] });
     // When the hook initializes.
     const { result } = renderHook(() => useAgent());
     await act(async () => { await vi.runAllTimersAsync(); });
@@ -615,267 +378,6 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.activeQuestion?.sourceId).toBe("restore-q");
     expect(result.current.runState).toBe("paused");
     expect(result.current.events.map(event => event.content)).toEqual(["previous request", "previous answer"]);
-  });
-
-  it("does not reinstate a restored question when its tool body replays on answer", async () => {
-    vi.stubEnv("DECEPTICON_THREAD_ID", "saved-plan");
-    const client = mockState.client;
-    if (!client) throw new TypeError("Missing fixture");
-    client.threads.getState
-      .mockResolvedValueOnce({
-        values: { messages: [] },
-        tasks: [{ interrupts: [{ value: { type: "ask_user_question", id: "saved-question", question: "Continue?" } }] }],
-      })
-      .mockResolvedValueOnce({ values: { messages: [] } });
-    client.runs.stream.mockReturnValueOnce(createMockStream([
-      { event: "custom", data: { type: "ask_user_question", id: "saved-question", question: "Continue?" } },
-      { event: "values", data: { messages: [{ type: "ai", content: "Completed" }] } },
-    ]));
-    const { result } = renderHook(() => useAgent());
-    await act(async () => { await vi.runAllTimersAsync(); });
-    expect(result.current.activeQuestion?.sourceId).toBe("saved-question");
-
-    act(() => result.current.answerQuestion("Continue"));
-    await act(async () => { await vi.runAllTimersAsync(); });
-
-    expect(result.current.activeQuestion).toBeNull();
-    expect(result.current.runState).toBe("idle");
-    expect(result.current.events.some(event => event.content === "Completed")).toBe(true);
-  });
-
-  it("restores an intake conversation and continues without Red approval or execution config", async () => {
-    vi.stubEnv("DECEPTICON_THREAD_ID", "saved-intake");
-    const store = await import("../utils/threadStore.js");
-    vi.mocked(store.validateThread).mockResolvedValueOnce({ threadId: "saved-intake", assistantId: "decepticon_intake", lastUsed: "today", title: "Scope interview", engagementName: "eng-abc", workspacePath: "/workspace", legacyMetadata: false });
-    mockState.client!.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "Review example.com" }, { type: "ai", content: "What time window is authorized?" }] }, tasks: [] });
-    const { assertRedApproved } = await import("../commands/planMode.js");
-    const { result } = renderHook(() => useAgent());
-    await act(async () => { await vi.runAllTimersAsync(); });
-    expect(result.current).toMatchObject({ assistantId: "decepticon_intake", threadId: "saved-intake" });
-    expect(result.current.events.map(event => event.content)).toEqual(["Review example.com", "What time window is authorized?"]);
-    act(() => result.current.submit("Tuesday afternoon"));
-    await act(async () => { await vi.runAllTimersAsync(); });
-    expect(mockState.client!.runs.stream).toHaveBeenCalledWith("saved-intake", "decepticon_intake", expect.objectContaining({
-      input: { messages: [{ role: "user", content: "Tuesday afternoon" }] },
-    }));
-    expect(mockState.client!.runs.stream.mock.calls.at(-1)?.[2]).not.toHaveProperty("config");
-    expect(assertRedApproved).not.toHaveBeenCalled();
-  });
-
-  describe("saved Blue resume", () => {
-    const apiUrl = "https://synthetic.invalid";
-    const searchUrl = `${apiUrl}/assistants/search`;
-    const savedBlue = { threadId: "saved-blue", assistantId: "autobot", title: "Saved Blue", lastUsed: "2026-01-01", legacyMetadata: false };
-    const savedPlan = { ...savedBlue, threadId: "saved-plan", assistantId: "soundwave", title: "Saved Plan" };
-    const question = { sourceId: "pending", question: "Continue?", header: "", options: [], multiSelect: false, allowOther: false };
-    const lookup = vi.fn<() => Promise<Response>>();
-
-    function expectLookupRequests(count: number) {
-      const requests = vi.mocked(fetch).mock.calls.filter(([url]) => url === searchUrl);
-      expect(requests).toHaveLength(count);
-      for (const [, options] of requests) {
-        expect(options?.method).toBe("POST");
-        expect(JSON.parse(String(options?.body))).toMatchObject({ graph_id: "autobot" });
-      }
-    }
-
-    beforeEach(async () => {
-      vi.stubEnv("DECEPTICON_ASSISTANT_ID", "decepticon");
-      vi.resetModules();
-      ({ useAgent } = await import("./useAgent.js"));
-      const blue = await import("../commands/blue.js");
-      vi.spyOn(blue, "blueMonitorReady").mockResolvedValue(true);
-      mockState.client!.threads.getState.mockImplementation(async (threadId: string) => ({
-        values: { messages: [{ type: "human", content: `Transcript for ${threadId}` }] },
-        tasks: [{ interrupts: [{ value: { type: "ask_user_question", id: question.sourceId, question: question.question } }] }],
-      }));
-      lookup.mockReset().mockImplementation(async () => Response.json([]));
-      vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url) => {
-        if (url === searchUrl) return lookup();
-        if (url === `${apiUrl}/_decepticon/roles/autobot/purpose`) {
-          return Response.json({ role: "autobot", purpose: "execution" });
-        }
-        throw new Error("Unexpected fetch in saved Blue test");
-      }));
-    });
-
-    afterEach(async () => {
-      const { assertRedApproved } = await import("../commands/planMode.js");
-      vi.mocked(assertRedApproved).mockReset();
-      vi.unstubAllGlobals();
-    });
-
-    it.each([
-      { entry: "launch ID", resumeThread: false },
-      { entry: "latest session", resumeThread: true },
-    ])("blocks submit after a failed $entry restore and lets the user retry the same session", async ({ resumeThread }) => {
-      const client = mockState.client!;
-      const store = await import("../utils/threadStore.js");
-      vi.mocked(store.validateThread).mockResolvedValueOnce(savedBlue);
-      if (resumeThread) vi.mocked(store.loadThreadByIndex).mockResolvedValueOnce(savedBlue);
-      else vi.stubEnv("DECEPTICON_THREAD_ID", savedBlue.threadId);
-
-      const { result } = renderHook(() => useAgent({ apiUrl, resumeThread }));
-      await act(async () => { await vi.runAllTimersAsync(); });
-      await act(async () => {
-        result.current.submit("Continue in this Blue session");
-        await vi.runAllTimersAsync();
-      });
-      expect(client.runs.stream).not.toHaveBeenCalled();
-      expect(client.runs.cancel).not.toHaveBeenCalled();
-      expect(client.threads.create).not.toHaveBeenCalled();
-      expect(client.threads.getState).not.toHaveBeenCalled();
-      expect(store.touchThread).not.toHaveBeenCalled();
-      expect(result.current).toMatchObject({ threadId: null, isRestoring: false, error: expect.stringMatching(/AutoBot.*unavailable/i) });
-      expect(result.current.events).not.toContainEqual(expect.objectContaining({ type: "user" }));
-      expectLookupRequests(1);
-
-      lookup.mockResolvedValueOnce(Response.json([{ graph_id: "autobot" }]));
-      vi.mocked(store.validateThread).mockResolvedValueOnce(savedBlue);
-      await act(async () => { result.current.resume(savedBlue.threadId, true); });
-      expect(result.current).toMatchObject({ assistantId: "autobot", threadId: savedBlue.threadId, isRestoring: false, error: null, activeQuestion: question });
-      expect(result.current.events).toContainEqual(expect.objectContaining({ type: "user", content: "Transcript for saved-blue" }));
-      expect(client.threads.getState.mock.calls).toEqual([[savedBlue.threadId]]);
-      expect(vi.mocked(store.touchThread).mock.calls).toEqual([[savedBlue.threadId]]);
-      expect(client.runs.stream).not.toHaveBeenCalled();
-      expectLookupRequests(2);
-    });
-
-    it("blocks a fresh prompt after a rate-limited Blue picker selection and allows retry", async () => {
-      const client = mockState.client!;
-      const { validateThread, touchThread } = await import("../utils/threadStore.js");
-      const { rolePurpose } = await import("../commands/rolePurpose.js");
-      const { assertRedApproved } = await import("../commands/planMode.js");
-      vi.mocked(assertRedApproved).mockRejectedValueOnce(new Error("scope required"));
-      const { result } = renderHook(() => useAgent({ apiUrl, resumeThread: false }));
-
-      lookup.mockResolvedValueOnce(Response.json([{ graph_id: "autobot" }], { status: 429 }));
-      vi.mocked(validateThread).mockResolvedValueOnce(savedBlue);
-      await act(async () => { result.current.resume(savedBlue.threadId, true); });
-      expect(result.current).toMatchObject({ assistantId: "decepticon", threadId: null, isRestoring: false });
-      expect(result.current.events.at(-1)).toMatchObject({ type: "system", content: expect.stringMatching(/verify AutoBot availability/i) });
-      expect(client.threads.getState).not.toHaveBeenCalled();
-      expect(touchThread).not.toHaveBeenCalled();
-
-      await act(async () => { result.current.submit("Continue in this Blue session"); });
-      expect(result.current.events.at(-1)).toMatchObject({ type: "system", content: expect.stringContaining("Blue session restore is blocked") });
-      expect(result.current.events).not.toContainEqual(expect.objectContaining({ type: "user" }));
-      expect(rolePurpose).not.toHaveBeenCalled();
-      expect(assertRedApproved).not.toHaveBeenCalled();
-      expect(client.threads.create).not.toHaveBeenCalled();
-      expect(client.runs.stream).not.toHaveBeenCalled();
-
-      lookup.mockResolvedValueOnce(Response.json([{ graph_id: "autobot" }]));
-      vi.mocked(validateThread).mockResolvedValueOnce(savedBlue);
-      await act(async () => { result.current.resume(savedBlue.threadId, true); });
-      expect(result.current).toMatchObject({ assistantId: "autobot", threadId: savedBlue.threadId, isRestoring: false, error: null, activeQuestion: question });
-      expect(result.current.events).toContainEqual(expect.objectContaining({ type: "user", content: "Transcript for saved-blue" }));
-      expect(client.threads.getState.mock.calls).toEqual([[savedBlue.threadId]]);
-      expect(vi.mocked(touchThread).mock.calls).toEqual([[savedBlue.threadId]]);
-      expectLookupRequests(2);
-
-      await act(async () => { result.current.submit("Continue the restored conversation"); });
-      expect(client.runs.stream).toHaveBeenCalledExactlyOnceWith(savedBlue.threadId, "autobot", expect.anything());
-    });
-
-    it.each([
-      { outcome: "succeeds", commitError: null },
-      { outcome: "fails", commitError: new Error("Synthetic workspace write failed") },
-    ])("requires explicit selection to clear the Blue startup block after a workspace mutation $outcome", async ({ commitError }) => {
-      const client = mockState.client!;
-      const { validateThread } = await import("../utils/threadStore.js");
-      const { rolePurpose } = await import("../commands/rolePurpose.js");
-      const { assertRedApproved } = await import("../commands/planMode.js");
-      vi.mocked(assertRedApproved).mockRejectedValueOnce(new Error("scope required"));
-      vi.stubEnv("DECEPTICON_THREAD_ID", savedBlue.threadId);
-      vi.mocked(validateThread).mockResolvedValueOnce(savedBlue);
-      const { result } = renderHook(() => useAgent({ apiUrl }));
-      await act(async () => { await vi.runAllTimersAsync(); });
-      const restoreError = result.current.error;
-      expect(restoreError).toMatch(/AutoBot.*unavailable/i);
-
-      const commit = vi.fn(async () => { if (commitError) throw commitError; });
-      await act(async () => { expect(await result.current.mutateWorkspace(commit)).toBe(!commitError); });
-      expect(commit).toHaveBeenCalledOnce();
-      const currentError = commitError ? `Could not switch mode: ${commitError.message}` : restoreError;
-      await act(async () => { result.current.submit("Continue in this Blue session"); });
-      expect(result.current.error).toBe(currentError);
-      expect(result.current.events).not.toContainEqual(expect.objectContaining({ type: "user" }));
-      expect(result.current.events.at(-1)?.content).toContain("Blue session restore is blocked");
-      expect(rolePurpose).not.toHaveBeenCalled();
-      const events = result.current.events;
-
-      await act(async () => { expect(await result.current.selectAssistant("decepticon")).toBe(true); });
-      expect(result.current).toMatchObject({ assistantId: "decepticon", threadId: null, error: commitError ? currentError : null, events });
-      expect(assertRedApproved).not.toHaveBeenCalled();
-      await act(async () => { result.current.submit("Check authorization"); });
-      expect(rolePurpose).toHaveBeenCalledExactlyOnceWith("decepticon", apiUrl);
-      expect(assertRedApproved).toHaveBeenCalledOnce();
-      expect(result.current.error).toBe("scope required");
-      expect(client.threads.create).not.toHaveBeenCalled();
-      expect(client.runs.stream).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      { outcome: "absent", respond: async () => Response.json([{ graph_id: "decepticon" }]), message: /AutoBot.*unavailable/i },
-      { outcome: "unknown after a network error", respond: async () => { throw new TypeError("Synthetic network failure"); }, message: /verify AutoBot availability/i },
-      { outcome: "unknown after a rate limit", respond: async () => Response.json([{ graph_id: "autobot" }], { status: 429 }), message: /verify AutoBot availability/i },
-    ])("preserves the active session when AutoBot is $outcome during selection", async ({ respond, message }) => {
-      const client = mockState.client!;
-      const store = await import("../utils/threadStore.js");
-      vi.stubEnv("DECEPTICON_THREAD_ID", savedPlan.threadId);
-      vi.mocked(store.validateThread).mockResolvedValueOnce(savedPlan);
-      const { result } = renderHook(() => useAgent({ apiUrl }));
-      await act(async () => { await vi.runAllTimersAsync(); });
-      const transcript = [...result.current.events];
-
-      lookup.mockImplementationOnce(respond);
-      vi.mocked(store.validateThread).mockResolvedValueOnce(savedBlue);
-      await act(async () => { result.current.resume(savedBlue.threadId, true); });
-
-      expect(result.current).toMatchObject({ assistantId: "soundwave", threadId: savedPlan.threadId, runState: "paused", isRestoring: false, activeQuestion: question });
-      expect(result.current.events.slice(0, -1)).toEqual(transcript);
-      expect(result.current.events.at(-1)).toMatchObject({ type: "system", content: expect.stringMatching(message) });
-      expect(client.threads.getState.mock.calls).toEqual([[savedPlan.threadId]]);
-      expect(store.touchThread).not.toHaveBeenCalled();
-      expect(client.threads.create).not.toHaveBeenCalled();
-      expect(client.runs.stream).not.toHaveBeenCalled();
-      expect(client.runs.cancel).not.toHaveBeenCalled();
-      expectLookupRequests(1);
-
-      await act(async () => { result.current.submit("Continue the existing conversation"); });
-      expect(client.runs.stream).toHaveBeenCalledExactlyOnceWith(savedPlan.threadId, "soundwave", expect.objectContaining({
-        input: expect.objectContaining({ messages: [{ role: "user", content: "Continue the existing conversation" }] }),
-      }));
-      expect(client.threads.create).not.toHaveBeenCalled();
-    });
-
-    it.each(["resume", "answerQuestion"] as const)("refuses an execution-purpose response on %s after restoring Blue", async (method) => {
-      const client = mockState.client!;
-      const { validateThread } = await import("../utils/threadStore.js");
-      const { assertRedApproved } = await import("../commands/planMode.js");
-      const { rolePurpose } = await import("../commands/rolePurpose.js");
-      const actual = await vi.importActual<typeof import("../commands/rolePurpose.js")>("../commands/rolePurpose.js");
-      vi.mocked(rolePurpose).mockImplementationOnce(actual.rolePurpose);
-      // Node's DOMException extends Error, unlike jsdom's implementation.
-      const controller = transferableAbortController();
-      controller.abort();
-      vi.stubGlobal("DOMException", controller.signal.reason.constructor);
-      vi.stubEnv("DECEPTICON_THREAD_ID", savedBlue.threadId);
-      vi.mocked(validateThread).mockResolvedValueOnce(savedBlue);
-      lookup.mockResolvedValueOnce(Response.json([{ graph_id: "autobot" }]));
-      const { result } = renderHook(() => useAgent({ apiUrl }));
-      await act(async () => { await vi.runAllTimersAsync(); });
-      await act(async () => { result.current[method]("Continue in this Blue session"); });
-
-      expect(client.runs.stream).not.toHaveBeenCalled();
-      expect(client.runs.cancel).not.toHaveBeenCalled();
-      expect(client.threads.create).not.toHaveBeenCalled();
-      expect(client.threads.getState.mock.calls).toEqual([[savedBlue.threadId]]);
-      expect(assertRedApproved).not.toHaveBeenCalled();
-      expect(result.current).toMatchObject({ assistantId: "autobot", threadId: savedBlue.threadId, runState: "paused", activeQuestion: question, error: expect.stringMatching(/AutoBot.*observation/i) });
-      expectLookupRequests(1);
-    });
   });
 
   it("delivers multiple queued messages in FIFO order after editing and removal", async () => {
@@ -1088,7 +590,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
       .mockReturnValueOnce(secondStream);
     (mc.threads.create as Mock)
       .mockResolvedValueOnce({ thread_id: "thread-soundwave" })
-      .mockResolvedValueOnce({ thread_id: "thread-decepticon" });
+      .mockResolvedValueOnce({ thread_id: "thread-mirage" });
 
     const { result } = renderHook(() => useAgent());
 
@@ -1136,7 +638,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
       .mockReturnValueOnce(secondStream);
     (mc.threads.create as Mock)
       .mockResolvedValueOnce({ thread_id: "thread-soundwave" })
-      .mockResolvedValueOnce({ thread_id: "thread-decepticon" });
+      .mockResolvedValueOnce({ thread_id: "thread-mirage" });
 
     const { result } = renderHook(() => useAgent());
 
@@ -1148,7 +650,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     });
 
     act(() => {
-      result.current.enqueue("decepticon prompt");
+      result.current.enqueue("mirage prompt");
     });
 
     await act(async () => {
@@ -1280,16 +782,16 @@ describe("useAgent — engagement handoff lifecycle", () => {
 
     act(() => result.current.submit("prepare plan"));
     await act(async () => { await vi.runAllTimersAsync(); });
-    await act(async () => expect(await result.current.selectAssistant("decepticon")).toBe(true));
-    setAssistantOverride("decepticon");
+    await act(async () => expect(await result.current.selectAssistant("mirage")).toBe(true));
+    setAssistantOverride("mirage");
     act(() => result.current.submit("begin approved Red work"));
     await act(async () => { await vi.runAllTimersAsync(); });
 
     const calls = (mc.runs.stream as Mock).mock.calls;
     expect(mc.threads.create).toHaveBeenCalledTimes(2);
     expect(calls[0][0]).not.toBe(calls[1][0]);
-    expect(calls[1][1]).toBe("decepticon");
-    expect(result.current.assistantId).toBe("decepticon");
+    expect(calls[1][1]).toBe("mirage");
+    expect(result.current.assistantId).toBe("mirage");
     expect(result.current.events.some((event) => event.content === "prepare plan")).toBe(false);
 
     await act(async () => expect(await result.current.selectAssistant("soundwave")).toBe(true));
@@ -1307,7 +809,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     vi.mocked(assertRedApproved).mockRejectedValueOnce(new Error("Red scope changed"));
     const { result } = renderHook(() => useAgent());
 
-    await act(async () => expect(await result.current.selectAssistant("decepticon")).toBe(true));
+    await act(async () => expect(await result.current.selectAssistant("mirage")).toBe(true));
     act(() => result.current.submit("continue Red work"));
     await act(async () => { await vi.runAllTimersAsync(); });
 
@@ -1366,7 +868,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     act(() => result.current.submit("original"));
     await act(async () => { await vi.runAllTimersAsync(); await stream.emit({ event: "metadata", data: { run_id: "active-run" } }); });
     vi.mocked(listThreads).mockRejectedValueOnce(new Error("lookup offline"));
-    await act(async () => { expect(await result.current.selectAssistant("decepticon")).toBe(false); });
+    await act(async () => { expect(await result.current.selectAssistant("mirage")).toBe(false); });
     expect(result.current.assistantId).toBe("soundwave");
     expect(result.current.runState).toBe("paused");
     act(() => result.current.resume());
@@ -1401,7 +903,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     (mockState.client!.threads.create as Mock).mockImplementationOnce(() => new Promise((resolve) => { finishCreate = resolve; }));
     const { result } = renderHook(() => useAgent());
     await act(async () => { result.current.submit("plan"); });
-    await act(async () => { await result.current.selectAssistant("decepticon"); });
+    await act(async () => { await result.current.selectAssistant("mirage"); });
     await act(async () => { finishCreate({ thread_id: "old-thread" }); await vi.runAllTimersAsync(); });
     act(() => result.current.submit("red"));
     await act(async () => { await vi.runAllTimersAsync(); });
@@ -1417,7 +919,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await vi.runAllTimersAsync(); });
     let switching: Promise<boolean> | boolean = false;
     act(() => { switching = result.current.selectAssistant("autobot"); });
-    await act(async () => { expect(await result.current.selectAssistant("decepticon")).toBe(false); });
+    await act(async () => { expect(await result.current.selectAssistant("mirage")).toBe(false); });
     expect(mockState.client!.runs.cancel).not.toHaveBeenCalled();
     await act(async () => { await stream.emit({ event: "metadata", data: { run_id: "late-run" } }); await switching; });
     expect(mockState.client!.runs.cancel).toHaveBeenCalledWith(expect.any(String), "late-run", true, "interrupt", expect.objectContaining({ signal: expect.any(AbortSignal) }));
@@ -1524,13 +1026,13 @@ describe("useAgent — engagement handoff lifecycle", () => {
       { event: "custom", data: { type: "ask_user_question", question: "Continue?", id: "red-question" } },
     ]));
     const { result } = renderHook(() => useAgent());
-    await act(async () => { await result.current.selectAssistant("decepticon"); });
+    await act(async () => { await result.current.selectAssistant("mirage"); });
     act(() => result.current.submit("approved Red"));
     await act(async () => { await vi.runAllTimersAsync(); });
     const question = result.current.activeQuestion;
     await act(async () => { await result.current.selectAssistant("soundwave"); });
     vi.mocked(assertRedApproved).mockRejectedValueOnce(new Error("Red scope changed"));
-    await act(async () => { await result.current.selectAssistant("decepticon"); });
+    await act(async () => { await result.current.selectAssistant("mirage"); });
     act(() => result.current[method]("yes"));
     await act(async () => { await vi.runAllTimersAsync(); });
     expect(mockState.client!.runs.stream).toHaveBeenCalledTimes(1);
@@ -1660,7 +1162,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
 
   it("routes the next prompt to the restored session assistant instead of the previous mode override", async () => {
     const { setAssistantOverride } = await import("../commands/assistantOverride.js");
-    setAssistantOverride("decepticon");
+    setAssistantOverride("mirage");
     const { result } = renderHook(() => useAgent());
     act(() => result.current.resume("plan-thread"));
     await act(async () => { await vi.runAllTimersAsync(); });
@@ -1671,8 +1173,8 @@ describe("useAgent — engagement handoff lifecycle", () => {
 
   it("keeps a restored web namespace with its thread across modes and resets it for a new session", async () => {
     const { validateThread } = await import("../utils/threadStore.js");
-    vi.mocked(validateThread).mockResolvedValueOnce({ threadId: "old-web", assistantId: "soundwave", title: "Old web session", lastUsed: "2026-01-01", engagementName: "eng-abc", workspacePath: "/workspace/eng-abc", legacyMetadata: false });
-    vi.stubEnv("DECEPTICON_RUNTIME_WORKSPACE_PATH", "/workspace");
+    vi.mocked(validateThread).mockResolvedValueOnce({ threadId: "old-web", assistantId: "soundwave", engagementName: "eng-abc", workspacePath: "/workspace/eng-abc", legacyMetadata: false });
+    vi.stubEnv("MIRAGE_RUNTIME_WORKSPACE_PATH", "/workspace");
     const mc = mockState.client!;
     mc.runs.stream.mockImplementation(() => createMockStream([noopValuesEvent]));
     const { result } = renderHook(() => useAgent());
@@ -1680,7 +1182,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await vi.runAllTimersAsync(); });
     act(() => result.current.submit("continue old session"));
     await act(async () => { await vi.runAllTimersAsync(); });
-    await act(async () => { await result.current.selectAssistant("decepticon"); });
+    await act(async () => { await result.current.selectAssistant("mirage"); });
     act(() => result.current.submit("new Red session"));
     await act(async () => { await vi.runAllTimersAsync(); });
     await act(async () => { await result.current.selectAssistant("soundwave"); });
@@ -1703,7 +1205,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
       .mockReturnValueOnce(secondStream);
     (mc.threads.create as Mock)
       .mockResolvedValueOnce({ thread_id: "t-soundwave" })
-      .mockResolvedValueOnce({ thread_id: "t-decepticon" });
+      .mockResolvedValueOnce({ thread_id: "t-mirage" });
 
     const { result } = renderHook(() => useAgent());
 

@@ -23,7 +23,7 @@ export interface ToolResult {
   content: string;
 }
 
-/** Custom event types emitted by Decepticon agents. */
+/** Custom event types emitted by Mirage agents. */
 export enum EventType {
   SubagentStart = "subagent_start",
   SubagentEnd = "subagent_end",
@@ -63,8 +63,6 @@ export interface AgentEvent {
   status?: "success" | "error";
   /** Sub-agent name if event originated from a sub-agent. */
   subagent?: string;
-  /** Runtime invocation identity; absent for legacy untagged streams. */
-  sessionId?: string;
   timestamp: number;
   // ask_user_question payload (for type === "ask_user_question").
   // `sourceId` is the deduplication key from the backend tool_call_id.
@@ -96,5 +94,5 @@ export interface ActiveQuestion {
   allowOther: boolean;
 }
 
-// SubAgentSession is exported from @decepticon/streaming
-export type { SubAgentSession } from "@decepticon/streaming";
+// SubAgentSession is exported from @mirage/streaming
+export type { SubAgentSession } from "@mirage/streaming";

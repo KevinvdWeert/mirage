@@ -5,7 +5,6 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import type { Command, CommandContext } from "./types.js";
 import { setAssistantOverride } from "./assistantOverride.js";
-import { blueDisplayText } from "../utils/blueText.js";
 
 interface SensorMetrics {
   latest_seq: number;
@@ -101,8 +100,8 @@ function composeArgs(logsOverlay = false, engagementOverlay = engagementProjectS
   const file = process.env.BLUE_SENSOR_COMPOSE_FILE ?? "/app/blue-sensor/compose.runtime.yaml";
   const logsFile = process.env.BLUE_SENSOR_LOGS_COMPOSE_FILE ?? "/app/blue-sensor/compose.logs.yaml";
   const engagementFile = process.env.BLUE_SENSOR_ENGAGEMENT_COMPOSE_FILE ?? "/app/blue-sensor/compose.engagement.yaml";
-  const project = process.env.DECEPTICON_COMPOSE_PROJECT ?? "decepticon";
-  const envFile = process.env.DECEPTICON_COMPOSE_ENV_FILE;
+  const project = process.env.MIRAGE_COMPOSE_PROJECT ?? "mirage";
+  const envFile = process.env.MIRAGE_COMPOSE_ENV_FILE;
   return ["compose", "-f", file, ...(logsOverlay ? ["-f", logsFile] : []),
     ...(engagementOverlay ? ["-f", engagementFile] : []),
     "-p", `${project}-blue${engagementProjectSuffix()}`, ...(envFile ? ["--env-file", envFile] : [])];
@@ -112,13 +111,13 @@ function composeArgs(logsOverlay = false, engagementOverlay = engagementProjectS
 // engagement workspace, so Red's workspace-scoped file tools never enumerate
 // the defensive configuration (observation scope, rules, sensor layout).
 export function engagementLabel(): string {
-  return (process.env.DECEPTICON_ENGAGEMENT ?? "").trim();
+  return (process.env.MIRAGE_ENGAGEMENT ?? "").trim();
 }
 
 export function blueConfigPath(label: string = engagementLabel()): string {
-  if (!label) throw new Error("No active engagement: DECEPTICON_ENGAGEMENT is not set.");
-  const override = process.env.DECEPTICON_BLUE_WORKSPACE?.trim();
-  const root = override || join(homedir(), ".decepticon", "blue", label);
+  if (!label) throw new Error("No active engagement: MIRAGE_ENGAGEMENT is not set.");
+  const override = process.env.MIRAGE_BLUE_WORKSPACE?.trim();
+  const root = override || join(homedir(), ".mirage", "blue", label);
   return join(root, "blue.json");
 }
 
@@ -131,7 +130,7 @@ export function engagementProjectSuffix(): string {
 }
 
 function cliBin(): string {
-  return process.env.DECEPTICON_CLI_BIN ?? "decepticon-cli";
+  return process.env.MIRAGE_CLI_BIN ?? "mirage-cli";
 }
 
 function runPythonCli(args: string[]): Promise<string> {
@@ -185,37 +184,15 @@ export async function blueMonitorReady(): Promise<boolean> {
 
 async function query<T>(path: string): Promise<T> {
   const response = await fetch(`${sensorUrl()}${path}`, {
-    signal: AbortSignal.timeout(5000), redirect: "error",
+    signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error(`Blue receiver HTTP ${response.status}`);
   return (await response.json()) as T;
 }
 
-export interface BlueSensorState {
-  readonly sensor: "connected" | "unavailable";
-  readonly collector: "ready" | "unavailable" | "unknown";
-}
-
-export async function readBlueSensorState(): Promise<BlueSensorState> {
-  try {
-    const metrics = await query<SensorMetrics>("/metrics");
-    if (!Number.isSafeInteger(metrics?.latest_seq) || metrics.latest_seq < 0) {
-      return { sensor: "unavailable", collector: "unknown" };
-    }
-    return { sensor: "connected", collector: metrics.collector_available === true ? "ready"
-      : metrics.collector_available === false ? "unavailable" : "unknown" };
-  } catch {
-    return { sensor: "unavailable", collector: "unknown" };
-  }
-}
-
-export function formatBlueSensorState({ sensor, collector }: BlueSensorState): string {
-  return `Sensor: ${sensor} · Collector: ${collector}`;
-}
-
 async function queryMonitor<T>(path: string): Promise<T> {
   const response = await fetch(`${monitorUrl()}${path}`, {
-    signal: AbortSignal.timeout(5000), redirect: "error",
+    signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error(`Blue monitor HTTP ${response.status}`);
   return (await response.json()) as T;
@@ -244,9 +221,9 @@ function runDocker(args: string[], environment: NodeJS.ProcessEnv): Promise<stri
 // engagement-scoped invocation — not only on `up` (which gets it from the
 // python env mapping).
 function blueWorkspaceDir(): string {
-  const override = process.env.DECEPTICON_BLUE_WORKSPACE?.trim();
+  const override = process.env.MIRAGE_BLUE_WORKSPACE?.trim();
   if (override) return override;
-  return join(homedir(), ".decepticon", "blue", engagementLabel());
+  return join(homedir(), ".mirage", "blue", engagementLabel());
 }
 
 function runCompose(args: string[], environment: NodeJS.ProcessEnv, logsOverlay = false, engagementOverlay?: boolean): Promise<string> {
@@ -342,7 +319,7 @@ export async function blueUp(args: string, context: CommandContext): Promise<voi
   const logDir = explicit?.logDir ?? engagementEnv.BLUE_TARGET_LOG_DIR;
   if (!upstream) throw new Error("No target upstream resolved from the engagement Blue config.");
   const gateway = await hostGatewayIp();
-  const project = process.env.DECEPTICON_COMPOSE_PROJECT ?? "decepticon";
+  const project = process.env.MIRAGE_COMPOSE_PROJECT ?? "mirage";
   context.addSystemEvent(`Starting Blue sensor for ${upstream}${label && hasConfig ? ` (engagement ${label})` : ""}…`);
   await runCompose(["up", "-d", "--build", "--wait", "--wait-timeout", "600"], {
     ...process.env,
@@ -350,7 +327,7 @@ export async function blueUp(args: string, context: CommandContext): Promise<voi
     ...(explicit?.upstream ? { BLUE_TARGET_UPSTREAM: explicit.upstream } : {}),
     ...(logDir ? { BLUE_TARGET_LOG_DIR: logDir } : {}),
     BLUE_HOST_GATEWAY_IP: gateway,
-    DECEPTICON_CORE_NETWORK: `${project}_decepticon-net`,
+    MIRAGE_CORE_NETWORK: `${project}_mirage-net`,
   }, Boolean(logDir));
   const targetName = engagementEnv.BLUE_TARGET_ID ? `${engagementEnv.BLUE_TARGET_ID} (${upstream})` : upstream;
   context.addSystemEvent(`Blue Cell is monitoring ${targetName}${logDir ? ` and logs in ${logDir}` : ""}. Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage.`);
@@ -358,23 +335,22 @@ export async function blueUp(args: string, context: CommandContext): Promise<voi
 
 const blue: Command = {
   name: "blue",
-  description: "Review Blue incidents and manage the local sensor",
-  argumentHint: "<inbox|bookmarks|bookmark|unbookmark|status|verify|sources|events|incidents|metrics|up|engagement|analyze|stop>",
+  description: "Run the always-on local Blue Cell sensor and incident monitor",
+  argumentHint: "<up|engagement|status|verify|sources|events|incidents|metrics|analyze|stop> [local port] [--logs /host/path]",
   complete: (args) =>
     args.includes(" ")
       ? []
-      : ["inbox", "bookmarks", "bookmark", "unbookmark", "status", "verify", "sources", "events", "incidents", "metrics", "up", "engagement", "analyze", "stop"].filter(
+      : ["up", "engagement", "status", "verify", "sources", "events", "incidents", "metrics", "analyze", "stop"].filter(
           (choice) => choice.startsWith(args),
         ),
   async execute(args, context: CommandContext) {
     const [action = "status", value = ""] = args.trim().split(/\s+/);
     try {
-      if (action === "inbox" || action === "bookmarks" || action === "bookmark" || action === "unbookmark") {
-        if (!context.runLocalCommand) throw new Error("The Blue incident inbox is available in the interactive TUI.");
-        await context.runLocalCommand("blue-inbox", args.trim());
-        return;
-      }
       if (action === "up") {
+        if (process.env.MIRAGE_WEB_TERMINAL === "true") {
+          context.addSystemEvent("Start the local Blue sensor from the host CLI with /blue up, then select Blue in the web dashboard.");
+          return;
+        }
         await blueUp(args, context);
         return;
       }
@@ -393,11 +369,23 @@ const blue: Command = {
         return;
       }
       if (action === "stop" || action === "down") {
+        if (process.env.MIRAGE_WEB_TERMINAL === "true") {
+          context.addSystemEvent("Stop the Blue sensor from the host CLI with /blue stop.");
+          return;
+        }
         await runCompose(["down"], process.env);
         context.addSystemEvent("Blue sensor stopped. Stored events and bodies remain in Docker volumes.");
         return;
       }
       if (action === "status") {
+        if (process.env.MIRAGE_WEB_TERMINAL === "true") {
+          const [monitor, sensor] = await Promise.all([
+            queryMonitor<{ watch_enabled: boolean; watch_backlog: number }>("/metrics"),
+            query<SensorMetrics>("/metrics"),
+          ]);
+          context.addSystemEvent(`Blue sensor: connected; events=${sensor.events_total}; AI watch=${monitor.watch_enabled ? "running" : "disabled"}; backlog=${monitor.watch_backlog}. Use /blue metrics for collection health.`);
+          return;
+        }
         const output = await runCompose(["ps"], process.env);
         let watch = "";
         let coverage: string;
@@ -458,16 +446,10 @@ const blue: Command = {
         if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {
           throw new Error("Incident count must be between 1 and 100");
         }
-        const [page, sensor] = await Promise.all([
-          queryMonitor<{ incidents: BlueIncident[] }>(`/incidents?limit=${parsed}`),
-          readBlueSensorState(),
-        ]);
-        context.addSystemEvent([
-          `Blue monitor: connected · ${formatBlueSensorState(sensor)}`,
-          page.incidents.length
-            ? page.incidents.slice(0, parsed).map((incident) => `${blueDisplayText(incident.id, 128)} ${blueDisplayText(incident.severity, 24)} ${blueDisplayText(incident.rule_id, 80)} event=${incident.event_seq} analysis=${blueDisplayText(incident.analysis_state, 48)}`).join("\n")
-            : "No stored Blue incidents returned. This does not establish observation coverage.",
-        ].join("\n"));
+        const page = await queryMonitor<{ incidents: BlueIncident[] }>(`/incidents?limit=${parsed}`);
+        context.addSystemEvent(page.incidents.length
+          ? page.incidents.map((incident) => `${incident.id} ${incident.severity} ${incident.rule_id} event=${incident.event_seq} analysis=${incident.analysis_state}`).join("\n")
+          : "No Blue incidents yet. The monitor is watching the target continuously.");
         return;
       }
       if (action === "events") {
@@ -491,7 +473,7 @@ const blue: Command = {
         context.submit("Inspect the latest local target telemetry with blue_sensor_scan, investigate noteworthy events with blue_sensor_body when useful, and report evidence, uncertainty, and immediate defensive actions.");
         return;
       }
-      throw new Error("Usage: /blue inbox [incident-id] | bookmarks | bookmark <incident-id> | unbookmark <incident-id> | up 127.0.0.1:3000 [--logs /absolute/host/logs] | status | verify | sources [1-100] | events [1-100] | incidents [1-100] | metrics | analyze | stop");
+      throw new Error("Usage: /blue up 127.0.0.1:3000 [--logs /absolute/host/logs] | status | verify | sources [1-100] | events [1-100] | incidents [1-100] | metrics | analyze | stop");
     } catch (error) {
       context.addSystemEvent(`Blue sensor: ${error instanceof Error ? error.message : String(error)}`);
     }

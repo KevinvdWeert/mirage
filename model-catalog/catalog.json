@@ -603,9 +603,6 @@
         "model": "zai/glm-5.3",
         "allowed_openai_params": [
           "reasoning_effort"
-        ],
-        "additional_drop_params": [
-          "max_completion_tokens"
         ]
       },
       "info": {
@@ -630,9 +627,6 @@
         "model": "zai/glm-5.3-flash",
         "allowed_openai_params": [
           "reasoning_effort"
-        ],
-        "additional_drop_params": [
-          "max_completion_tokens"
         ]
       },
       "info": {
@@ -657,9 +651,6 @@
         "model": "zai/glm-5.3-flashx",
         "allowed_openai_params": [
           "reasoning_effort"
-        ],
-        "additional_drop_params": [
-          "max_completion_tokens"
         ]
       },
       "info": {
@@ -681,10 +672,7 @@
     {
       "id": "zai/glm-5.2",
       "params": {
-        "model": "zai/glm-5.2",
-        "additional_drop_params": [
-          "max_completion_tokens"
-        ]
+        "model": "zai/glm-5.2"
       },
       "info": {
         "input_cost_per_token": 1.4e-06,
@@ -700,10 +688,7 @@
     {
       "id": "zai/glm-5-turbo",
       "params": {
-        "model": "zai/glm-5-turbo",
-        "additional_drop_params": [
-          "max_completion_tokens"
-        ]
+        "model": "zai/glm-5-turbo"
       },
       "info": {
         "input_cost_per_token": 1.2e-06,
@@ -719,10 +704,7 @@
     {
       "id": "zai/glm-4.7-flashx",
       "params": {
-        "model": "zai/glm-4.7-flashx",
-        "additional_drop_params": [
-          "max_completion_tokens"
-        ]
+        "model": "zai/glm-4.7-flashx"
       },
       "info": {
         "input_cost_per_token": 7e-08,
@@ -1294,7 +1276,7 @@
         "model": "openai/anthropic/claude-opus-5",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1319,7 +1301,7 @@
         "model": "openai/openai/gpt-5.4",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1346,7 +1328,7 @@
         "model": "openai/google/gemini-3.7-flash",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1370,7 +1352,7 @@
         "model": "openai/moonshotai/kimi-k3",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1394,7 +1376,7 @@
         "model": "openai/anthropic/claude-sonnet-5",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1419,7 +1401,7 @@
         "model": "openai/anthropic/claude-opus-5",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1444,7 +1426,7 @@
         "model": "openai/anthropic/claude-haiku-4.5",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1469,7 +1451,7 @@
         "model": "openai/openai/gpt-5.4",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1493,7 +1475,7 @@
         "model": "openai/google/gemini-3.7-flash",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1518,7 +1500,7 @@
         "model": "openai/moonshotai/kimi-k3",
         "api_base": "https://api.kilo.ai/api/gateway",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1543,7 +1525,7 @@
         "model": "openai/kimi-k3",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1567,7 +1549,7 @@
         "model": "openai/minimax-m3",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1591,7 +1573,7 @@
         "model": "openai/glm-5.3",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1615,7 +1597,7 @@
         "model": "openai/glm-5.3-flash",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1639,7 +1621,7 @@
         "model": "openai/deepseek-v4-pro",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1663,7 +1645,7 @@
         "model": "openai/deepseek-v4-flash",
         "api_base": "https://opencode.ai/zen/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1682,112 +1664,6 @@
       }
     },
     {
-      "id": "opencode_go/kimi-k3",
-      "params": {
-        "model": "openai/kimi-k3",
-        "api_base": "https://opencode.ai/inference/go/openai/v1",
-        "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
-        }
-      },
-      "info": {
-        "input_cost_per_token": 3e-06,
-        "output_cost_per_token": 1.5e-05,
-        "cache_read_input_token_cost": 3e-07,
-        "max_input_tokens": 1048576,
-        "max_output_tokens": 1048576,
-        "pricing_source": "https://opencode.ai/inference/go/v1/models",
-        "pricing_checked_at": "2026-11-30",
-        "mode": "chat",
-        "supports_function_calling": true
-      },
-      "ui": {
-        "id": "opencode_go/kimi-k3",
-        "label": "Kimi K3 via OpenCode Go",
-        "provider": "opencode_go"
-      }
-    },
-    {
-      "id": "opencode_go/glm-5.3",
-      "params": {
-        "model": "openai/glm-5.3",
-        "api_base": "https://opencode.ai/inference/go/openai/v1",
-        "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
-        }
-      },
-      "info": {
-        "input_cost_per_token": 1.4e-06,
-        "output_cost_per_token": 4.4e-06,
-        "cache_read_input_token_cost": 2.6e-07,
-        "max_input_tokens": 1000000,
-        "max_output_tokens": 131072,
-        "pricing_source": "https://opencode.ai/inference/go/v1/models",
-        "pricing_checked_at": "2026-11-30",
-        "mode": "chat",
-        "supports_function_calling": true
-      },
-      "ui": {
-        "id": "opencode_go/glm-5.3",
-        "label": "GLM 5.3 via OpenCode Go",
-        "provider": "opencode_go"
-      }
-    },
-    {
-      "id": "opencode_go/deepseek-v4.1-flash",
-      "params": {
-        "model": "openai/deepseek-v4.1-flash",
-        "api_base": "https://opencode.ai/inference/go/openai/v1",
-        "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
-        }
-      },
-      "info": {
-        "input_cost_per_token": 3e-07,
-        "output_cost_per_token": 1.2e-06,
-        "cache_read_input_token_cost": 6e-09,
-        "max_input_tokens": 1000000,
-        "max_output_tokens": 384000,
-        "pricing_source": "https://opencode.ai/inference/go/v1/models",
-        "pricing_checked_at": "2026-12-05",
-        "pricing_note": "Peak rate with OpenCode Go's 2x weekday UTC multiplier; off-peak usage is overestimated",
-        "mode": "chat",
-        "supports_function_calling": true
-      },
-      "ui": {
-        "id": "opencode_go/deepseek-v4.1-flash",
-        "label": "DeepSeek V4.1 Flash via OpenCode Go",
-        "provider": "opencode_go"
-      }
-    },
-    {
-      "id": "opencode_go/minimax-m3",
-      "params": {
-        "model": "openai/minimax-m3",
-        "api_base": "https://opencode.ai/inference/go/openai/v1",
-        "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
-        }
-      },
-      "info": {
-        "input_cost_per_token": 6e-07,
-        "output_cost_per_token": 2.4e-06,
-        "cache_read_input_token_cost": 1.2e-07,
-        "max_input_tokens": 1000000,
-        "max_output_tokens": 131072,
-        "pricing_source": "https://opencode.ai/inference/go/v1/models",
-        "pricing_checked_at": "2026-12-05",
-        "pricing_note": "Peak rate above 512K context tokens on OpenCode Go; shorter requests are overestimated",
-        "mode": "chat",
-        "supports_function_calling": true
-      },
-      "ui": {
-        "id": "opencode_go/minimax-m3",
-        "label": "MiniMax M3 via OpenCode Go",
-        "provider": "opencode_go"
-      }
-    },
-    {
       "id": "kimi_code/k3",
       "params": {
         "model": "openai/k3",
@@ -1796,7 +1672,7 @@
         ],
         "api_base": "https://api.kimi.ai/coding/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1830,7 +1706,7 @@
         ],
         "api_base": "https://api.kimi.ai/coding/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1864,7 +1740,7 @@
         ],
         "api_base": "https://api.kimi.ai/coding/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1895,7 +1771,7 @@
         "model": "openai/kimi-for-coding-highspeed",
         "api_base": "https://api.kimi.ai/coding/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1920,7 +1796,7 @@
         "model": "openai/MiniMax-M3",
         "api_base": "https://api.minimax.io/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1945,7 +1821,7 @@
         "model": "openai/MiniMax-M2.7",
         "api_base": "https://api.minimax.io/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1970,7 +1846,7 @@
         "model": "openai/anthropic/claude-sonnet-5.5",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -1995,7 +1871,7 @@
         "model": "openai/openai/gpt-6.1-sol",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2045,7 +1921,7 @@
         "model": "openai/moonshotai/Kimi-K3-TEE",
         "api_base": "https://llm.chutes.ai/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2069,7 +1945,7 @@
         "model": "openai/zai-org/GLM-5.2-TEE",
         "api_base": "https://llm.chutes.ai/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2093,7 +1969,7 @@
         "model": "openai/deepseek-ai/DeepSeek-V4-Flash-0731-TEE",
         "api_base": "https://llm.chutes.ai/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2117,7 +1993,7 @@
         "model": "openai/hf:moonshotai/Kimi-K3",
         "api_base": "https://api.synthetic.new/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2141,7 +2017,7 @@
         "model": "openai/hf:deepseek-ai/DeepSeek-V4.1-Flash",
         "api_base": "https://api.synthetic.new/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2165,7 +2041,7 @@
         "model": "openai/hf:zai-org/GLM-5.3-Flash",
         "api_base": "https://api.synthetic.new/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2189,7 +2065,7 @@
         "model": "openai/kimi-k3",
         "api_base": "https://ollama.com/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2214,7 +2090,7 @@
         "model": "openai/glm-5.3",
         "api_base": "https://ollama.com/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2239,7 +2115,7 @@
         "model": "openai/deepseek-v4.1-flash",
         "api_base": "https://ollama.com/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2264,7 +2140,7 @@
         "model": "openai/minimax-m3",
         "api_base": "https://ollama.com/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {
@@ -2518,48 +2394,6 @@
         "label": "GPT-6.1 Sol",
         "provider": "openai",
         "reasoningEfforts": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      }
-    },
-    {
-      "id": "openai/gpt-6.1-terra",
-      "params": {
-        "model": "openai/gpt-6.1-terra",
-        "allowed_openai_params": [
-          "reasoning_effort",
-          "tool_choice"
-        ],
-        "additional_drop_params": [
-          "temperature",
-          "top_p",
-          "top_logprobs",
-          "logprobs"
-        ]
-      },
-      "info": {
-        "mode": "responses",
-        "input_cost_per_token": 1e-06,
-        "output_cost_per_token": 5e-06,
-        "cache_read_input_token_cost": 5e-08,
-        "cache_creation_input_token_cost": 1.25e-06,
-        "input_cost_per_token_above_272k_tokens": 2e-06,
-        "output_cost_per_token_above_272k_tokens": 7.5e-06,
-        "cache_read_input_token_cost_above_272k_tokens": 1e-07,
-        "cache_creation_input_token_cost_above_272k_tokens": 2.5e-06,
-        "max_input_tokens": 1050000,
-        "max_output_tokens": 128000
-      },
-      "ui": {
-        "id": "openai/gpt-6.1-terra",
-        "label": "GPT-6.1 Terra",
-        "provider": "openai",
-        "reasoningEfforts": [
-          "none",
           "low",
           "medium",
           "high",
@@ -3186,7 +3020,7 @@
         "model": "openai/anthropic/claude-haiku-4.5",
         "api_base": "https://ai-gateway.vercel.sh/v1",
         "extra_headers": {
-          "User-Agent": "Decepticon/1.0"
+          "User-Agent": "Mirage/1.0"
         }
       },
       "info": {

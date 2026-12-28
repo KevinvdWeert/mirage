@@ -16,12 +16,11 @@ it.each(["scoped", "foreign", "unavailable"])("reads %s session diagnostics over
     requests.push(`${request.method} ${request.url}`);
     response.setHeader("Content-Type", "application/json");
     if (scenario === "unavailable") { response.writeHead(403).end('{}'); return; }
-    if (request.url === "/_decepticon/bundles") {
-      response.end(JSON.stringify({ bundles: [{ name: "standard", enabled: true }, { name: "plugins", enabled: false }],
-        resolution: { source: "env", value: "standard", enabled: ["standard"] } })); return;
+    if (request.url === "/_mirage/bundles") {
+      response.end(JSON.stringify({ bundles: [{ name: "standard", enabled: true }, { name: "plugins", enabled: false }] })); return;
     }
     if (request.url === "/threads/t") {
-      response.end(JSON.stringify({ thread_id: "t", updated_at: "2026-10-24", metadata: { assistantId: "decepticon", engagement_name: scenario === "foreign" ? "other" : "test", workspace_path: root } })); return;
+      response.end(JSON.stringify({ thread_id: "t", updated_at: "2026-10-24", metadata: { assistantId: "mirage", engagement_name: scenario === "foreign" ? "other" : "test", workspace_path: root } })); return;
     }
     if (request.url === "/threads/t/state") {
       response.end(JSON.stringify({ values: { engagement_name: "test", workspace_path: root, plan_revision: 7,
@@ -35,15 +34,15 @@ it.each(["scoped", "foreign", "unavailable"])("reads %s session diagnostics over
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing server port");
   vi.resetModules();
-  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
-  vi.stubEnv("DECEPTICON_ENGAGEMENT", "test");
-  vi.stubEnv("DECEPTICON_WORKSPACE_PATH", root);
+  vi.stubEnv("MIRAGE_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("MIRAGE_ENGAGEMENT", "test");
+  vi.stubEnv("MIRAGE_WORKSPACE_PATH", root);
   try {
     const { readSessionDoctor } = await import("./sessionDoctor.js");
     const result = await readSessionDoctor("t");
     expect(result.scope).toContain("machine scope ready");
     if (scenario === "scoped") {
-      expect(result).toMatchObject({ checkpoint: "checkpoint-1", opplanRevision: "7", workflowPins: [`pentest@1.0 sha256:${hash}`], pending: "1 task(s); next tools", bundles: "standard: enabled, plugins: disabled", pluginResolution: { source: "env", value: "standard", enabled: ["standard"] } });
+      expect(result).toMatchObject({ checkpoint: "checkpoint-1", opplanRevision: "7", workflowPins: [`pentest@1.0 sha256:${hash}`], pending: "1 task(s); next tools", bundles: "standard: enabled, plugins: disabled" });
     } else {
       expect(result.checkpoint).toContain("unavailable");
       expect(requests).not.toContain("GET /threads/t/state");

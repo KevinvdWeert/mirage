@@ -16,19 +16,19 @@ from pydantic import TypeAdapter
 
 from benchmark.terminal_bench.sandbox import HarborSandboxAdapter
 from benchmark.terminal_bench.trajectory import AGENT_NAME, RunMetrics, write_atif_trajectory
-from decepticon import __version__
-from decepticon.llm.factory import LLMFactory
-from decepticon.middleware.notifications import SandboxNotificationMiddleware
-from decepticon.runtime.recording import RecordingMiddleware
-from decepticon.tools.bash import BASH_PROMPT, BASH_TOOLS
-from decepticon.tools.bash.bash import set_sandbox
-from decepticon_core.types.llm import LLMModelMapping, ModelAssignment
+from mirage import __version__
+from mirage.llm.factory import LLMFactory
+from mirage.middleware.notifications import SandboxNotificationMiddleware
+from mirage.runtime.recording import RecordingMiddleware
+from mirage.tools.bash import BASH_PROMPT, BASH_TOOLS
+from mirage.tools.bash.bash import set_sandbox
+from mirage_core.types.llm import LLMModelMapping, ModelAssignment
 
 ReasoningEffort = Literal["none", "low", "medium", "high", "xhigh", "max", "ultra"]
 _REASONING_EFFORT: Final = TypeAdapter(ReasoningEffort)
 
 SYSTEM_PROMPT = f"""\
-You are Decepticon's dedicated terminal operator running Terminal-Bench 2.1.
+You are Mirage's dedicated terminal operator running Terminal-Bench 2.1.
 Complete the user's task inside the provided isolated environment. Use the bash
 tool as your execution surface. You may create Python or other programs through
 bash when useful, but do not merely explain the solution: execute it and verify
@@ -43,11 +43,8 @@ tool. Create, inspect, and modify files with bounded shell commands through bash
 """
 
 
-class DecepticonTerminalBenchAgent(BaseAgent):
+class MirageTerminalBenchAgent(BaseAgent):
     SUPPORTS_ATIF = True
-    AGENT_NAME = AGENT_NAME
-    SYSTEM_PROMPT = SYSTEM_PROMPT
-    BENCHMARK = "terminal-bench-2.1"
 
     def __init__(
         self,
@@ -121,19 +118,19 @@ class DecepticonTerminalBenchAgent(BaseAgent):
         environment: BaseEnvironment,
         context: AgentContext,
     ) -> None:
-        record_path = self.logs_dir / "decepticon-runtime.jsonl"
+        record_path = self.logs_dir / "mirage-runtime.jsonl"
         messages: list[BaseMessage] = []
-        sandbox = HarborSandboxAdapter(environment, benchmark=self.BENCHMARK)
+        sandbox = HarborSandboxAdapter(environment)
         set_sandbox(sandbox)
         graph = create_agent(
             self._model(),
             tools=self.tools,
-            system_prompt=self.SYSTEM_PROMPT,
+            system_prompt=SYSTEM_PROMPT,
             middleware=[
                 SandboxNotificationMiddleware(sandbox=sandbox),
                 RecordingMiddleware(path=record_path),
             ],
-            name=self.AGENT_NAME,
+            name=AGENT_NAME,
         ).with_config({"recursion_limit": 1000})
         result = await graph.ainvoke({"messages": [{"role": "user", "content": instruction}]})
         messages = list(result["messages"])
@@ -152,8 +149,7 @@ class DecepticonTerminalBenchAgent(BaseAgent):
             model_name=self.model_name,
             session_id=session_id,
             metrics=metrics,
-            system_prompt=self.SYSTEM_PROMPT,
-            agent_name=self.AGENT_NAME,
+            system_prompt=SYSTEM_PROMPT,
         )
         context.n_input_tokens = input_tokens or None
         context.n_cache_tokens = cache_tokens or None
@@ -161,8 +157,8 @@ class DecepticonTerminalBenchAgent(BaseAgent):
         context.metadata = {
             "reasoning_effort": self.reasoning_effort,
             "runtime_record": record_path.name,
-            "tool_surface": "decepticon.tools.bash.BASH_TOOLS",
+            "tool_surface": "mirage.tools.bash.BASH_TOOLS",
         }
 
 
-__all__ = ["AGENT_NAME", "DecepticonTerminalBenchAgent"]
+__all__ = ["AGENT_NAME", "MirageTerminalBenchAgent"]

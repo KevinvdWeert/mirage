@@ -37,18 +37,9 @@ ARG NAABU_VERSION
 ARG GOBUSTER_VERSION
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=sandbox-apt-cache \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked,id=sandbox-apt-lists \
-    find /etc/apt -maxdepth 2 -type f \( -name '*.list' -o -name '*.sources' \) \
-        -exec sed -i -e 's|http.kali.org/kali|kali.download/kali|g' \
-        -e 's|https://|http://|g' {} + && \
-    rm -f /etc/apt/apt.conf.d/docker-clean && \
-    echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/10sandbox && \
     apt-get update && \
-    apt-get install -y --no-install-recommends --no-install-suggests ca-certificates && \
-    update-ca-certificates && \
-    find /etc/apt -maxdepth 2 -type f \( -name '*.list' -o -name '*.sources' \) \
-        -exec sed -i 's|http://|https://|g' {} + && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends --no-install-suggests curl unzip
+    apt-get install -y --no-install-recommends --no-install-suggests \
+        ca-certificates curl unzip
 RUN set -eu; \
     case "$TARGETARCH" in \
         amd64) PD_ARCH=amd64; GOB_ARCH=x86_64 ;; \
@@ -90,49 +81,6 @@ RUN set -eu; \
         "gobuster_Linux_${GOB_ARCH}.tar.gz" \
         "gobuster_${GOBUSTER_VERSION#v}_checksums.txt" gobuster; \
     ls -la /out
-
-# ── Obscura browser provider build stage (docs/design/browser-providers.md) ──
-# Obscura (Apache-2.0, https://github.com/h4ckf0r0day/obscura) is the default
-# provider behind the agent browser tools. Upstream release archives carry no
-# checksums or signatures, so the binary is built here from an exact commit:
-# the fetched HEAD must equal OBSCURA_COMMIT and Cargo.lock is enforced
-# (--locked). The `render` feature provides screenshots/PDF. The `stealth`
-# feature is intentionally off: it adds tracker blocking that silently
-# rewrites target responses. Disable with --build-arg INSTALL_OBSCURA=false
-# (the stage then emits an empty /out and the provider reports
-# "obscura binary not installed").
-FROM rust:1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e383065db5e9f822cd AS obscura-build
-ARG INSTALL_OBSCURA=true
-ARG OBSCURA_REPO=https://github.com/h4ckf0r0day/obscura.git
-ARG OBSCURA_COMMIT=3bae60909615ed5a2ca263a12c300a4a545ed3ce
-RUN --mount=type=cache,target=/usr/local/cargo/registry,id=obscura-cargo-registry \
-    --mount=type=cache,target=/build/target,id=obscura-target \
-    set -eu; \
-    mkdir -p /out; \
-    if [ "$INSTALL_OBSCURA" != "true" ]; then \
-        echo "INSTALL_OBSCURA=false — skipping Obscura build"; exit 0; \
-    fi; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends git ca-certificates curl perl make pkg-config; \
-    git init -q /build/src; \
-    cd /build/src; \
-    git remote add origin "$OBSCURA_REPO"; \
-    git fetch -q --depth 1 origin "$OBSCURA_COMMIT"; \
-    git checkout -q FETCH_HEAD; \
-    test "$(git rev-parse HEAD)" = "$OBSCURA_COMMIT"; \
-    CARGO_TARGET_DIR=/build/target cargo build --release --locked \
-        --features render --bin obscura; \
-    install -m 0755 /build/target/release/obscura /out/obscura; \
-    /out/obscura --version
-
-FROM rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS sandbox-scanner-build
-WORKDIR /build/scanner
-COPY runtime/sandbox-scanner/Cargo.toml runtime/sandbox-scanner/Cargo.lock ./
-COPY runtime/sandbox-scanner/src/ ./src/
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=sandbox-scanner-cargo-registry \
-    --mount=type=cache,target=/build/target,sharing=locked,id=sandbox-scanner-target \
-    CARGO_TARGET_DIR=/build/target cargo build --release --locked --bin decepticon-sandbox-scanner && \
-    install -Dm0755 /build/target/release/decepticon-sandbox-scanner /out/decepticon-sandbox-scanner
 
 FROM kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7
 
@@ -177,6 +125,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=sandbox-apt-cache
         dnsutils \
         whois \
         netcat-openbsd \
+        # nft enforces the RoE egress allowlist; without it the rules are skipped.
+        nftables \
         iputils-ping \
         whatweb \
         masscan \
@@ -243,13 +193,6 @@ COPY --from=go-tools --chmod=0755 /out/nuclei /usr/local/bin/nuclei
 COPY --from=go-tools --chmod=0755 /out/naabu /usr/local/bin/naabu
 COPY --from=go-tools --chmod=0755 /out/gobuster /usr/local/bin/gobuster
 
-# Obscura browser provider (empty when INSTALL_OBSCURA=false).
-COPY --from=obscura-build /out/ /usr/local/bin/
-
-COPY --from=sandbox-scanner-build --chmod=0755 /out/decepticon-sandbox-scanner /usr/local/bin/decepticon-sandbox-scanner
-RUN test -x /usr/local/bin/decepticon-sandbox-scanner \
-    && /usr/local/bin/decepticon-sandbox-scanner --help >/dev/null
-
 # ── Tools NOT yet wired into apt-install ──
 # Deliberately deferred to follow-up PRs because they need either a
 # GitHub-release pull (no apt package) or a pip install:
@@ -272,7 +215,7 @@ RUN test -x /usr/local/bin/decepticon-sandbox-scanner \
 # per-session RSS by ~60% vs the previous 50K.
 RUN echo "set-option -g history-limit 20000" > /root/.tmux.conf
 
-# Optional HTTP sandbox daemon — see decepticon_sandbox/server/.
+# Optional HTTP sandbox daemon — see mirage/sandbox_server/.
 #
 # The daemon is OFF by default. The existing dev / local-docker / GCE
 # Spot deployments use this image as before (host docker daemon
@@ -283,43 +226,44 @@ RUN echo "set-option -g history-limit 20000" > /root/.tmux.conf
 # instead of `docker exec`.
 #
 # Only `fastapi` + `uvicorn` + `deepagents` are pulled in here; the
-# heavier decepticon agent / LLM / langgraph SDKs are deliberately
+# heavier mirage agent / LLM / langgraph SDKs are deliberately
 # left out so the sandbox image doesn't bloat for the >95% of users
 # who never enable the daemon.
-# Preserve apt-owned packages without RECORD metadata, as in the web-engine layer below.
-RUN pip3 install --break-system-packages --no-cache-dir --ignore-installed \
+RUN pip3 install --break-system-packages --no-cache-dir \
     "fastapi>=0.115.0" \
     "uvicorn>=0.30.0" \
     "deepagents>=0.5.0"
 
 # ── Open-web acquisition engine (insane-search port, ADR-0010) ───────
-# decepticon_sandbox/web runs here, inside the dedicated OpenShell web
-# sandbox when called by the agent tools. Its public-address policy enforces
-# network egress. Python deps:
-#   * curl_cffi==0.15.0 — verified TLS-impersonation fetch tier with
-#                    CurlOpt.RESOLVE and CurlOpt.PROXY for the public-web guard.
-#                    Redirects are checked by our transport, not by curl.
+# mirage/sandbox_web runs HERE, inside the sandbox, so all open-web
+# egress stays in sandbox-net behind the nftables allowlist. Python deps:
+#   * curl_cffi>=0.15 — TLS-impersonation fetch tier. 0.15 is REQUIRED by the
+#                    engine: it ships the current Chrome (146+) JA3/JA4
+#                    fingerprint, HTTP/3, and SSRF-safe redirect defaults; older
+#                    pins are fingerprinted as stale and blocked.
 #   * beautifulsoup4 — success-selector proof + DDG result parsing
-#   * publicsuffixlist — reject cookies scoped to public suffixes
 #   * pyyaml       — WAF profile loading
-#   * yt-dlp       — standalone Phase 0 media route (disabled in public web)
+#   * yt-dlp       — Phase 0 media route (YouTube/Vimeo/… --dump-json)
+#   * pydantic*    — mirage-core dep so the per-hop RoE scope_check
+#                    (evaluate_target on <workspace>/plan/roe.json) is live.
 # --ignore-installed: the Kali rolling base began shipping apt-managed Python
 # packages (certifi, no RECORD file) — plain pip upgrade dies with
 # uninstall-no-record-file. Image builds install everything fresh anyway, so
 # ignoring the distro-installed copies is safe and keeps the layer
 # base-image-drift-proof (the v2.1.0 release build failed on this).
 RUN pip3 install --break-system-packages --no-cache-dir --ignore-installed \
-    "curl_cffi==0.15.0" \
+    "curl_cffi>=0.15.0" \
     "beautifulsoup4>=4.12.0" \
-    "publicsuffixlist==1.1.2.20261204" \
     "pyyaml>=6.0.0" \
     "yt-dlp>=2025.1.1" \
+    "pydantic>=2.0.0" \
+    "pydantic-settings>=2.0.0" \
     "typing-extensions>=4.0.0" \
     "playwright>=1.48.0"
 
 # Playwright browser tier — the engine's last escalation rung for JS/WAF
 # challenges (Cloudflare Turnstile, Akamai, DataDome) that the curl_cffi grid
-# can't clear. The node templates in `decepticon_sandbox/web/templates/` launch
+# can't clear. The node templates in `mirage/sandbox_web/templates/` launch
 # Chromium with the puppeteer-extra stealth stack; their npm deps are installed
 # LOCALLY in that dir AFTER the package is COPYed in (see below) — a global
 # install does not resolve the stealth plugin's nested evasion deps. node/npm
@@ -389,44 +333,69 @@ ENV GHIDRA_INSTALL_DIR=/opt/ghidra \
     GHIDRA_MCP_URL=http://127.0.0.1:8089 \
     JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 
-# Sandbox runtime: decepticon_sandbox (kernel / server / web / browser).
-# Agent-side code (backends, agents, middleware, tools) stays in the langgraph
-# image. The runtime never imports the management-side ``decepticon`` package.
-#
-# It is installed root-owned under /usr/local/lib/decepticon-sandbox — inside the
-# read-only /usr baseline of an admitted OpenShell runtime — and registered on
-# sys.path with a .pth file. ``python3 -I -m decepticon_sandbox.<module>`` then
-# resolves in every session (managed OpenShell sessions inherit no PYTHONPATH)
-# while workspace files cannot shadow it.
-COPY packages/decepticon/decepticon_sandbox /usr/local/lib/decepticon-sandbox/decepticon_sandbox
-RUN python3 -c "import pathlib, sysconfig; pathlib.Path(sysconfig.get_paths()['purelib'], 'decepticon-sandbox.pth').write_text('/usr/local/lib/decepticon-sandbox\n')" \
-    && python3 -I -c "import decepticon_sandbox.server, decepticon_sandbox.web, decepticon_sandbox.browser"
+# Ship only the modules the daemon actually imports:
+#   - mirage/__init__.py     — package marker (light-weight, just reads __version__)
+#   - mirage/sandbox_kernel/ — shared sandbox primitives: TmuxSessionManager,
+#                                  BackgroundJobTracker, SandboxBase, and DaemonSandbox.
+#                                  The daemon instantiates `DaemonSandbox` (exec_prefix=[],
+#                                  pathlib upload/download) — no `docker exec`, no
+#                                  agent-side transport, so the sandbox image stays
+#                                  free of the `backends/` package on purpose.
+#   - mirage/sandbox_server/ — the FastAPI app + uvicorn entry point.
+# `backends/` (DockerSandbox + HTTPSandbox + factory) is deliberately
+# absent — that's agent-side code, lives in the langgraph image. Other
+# subtrees (agents / llm / middleware / tools / core) are left out too
+# so the sandbox image doesn't bloat for the >95% of users who never
+# enable the daemon and so the dependency surface stays minimal.
+# Phase 0 of the core/framework/sdk split relocated the framework
+# source tree to packages/mirage/mirage/. The sandbox
+# image stays an exec-only daemon — it only needs ``sandbox_kernel``
+# + ``sandbox_server`` + the bare ``__init__.py`` so they can be
+# imported as a Python package under PYTHONPATH=/opt.
+COPY packages/mirage/mirage/__init__.py /opt/mirage/__init__.py
+COPY packages/mirage/mirage/sandbox_kernel /opt/mirage/sandbox_kernel
+COPY packages/mirage/mirage/sandbox_server /opt/mirage/sandbox_server
+# Open-web engine (ADR-0010) + the pure contract layer it uses for the
+# per-hop RoE scope_check. mirage-core imports only pydantic + stdlib
+# (never langchain/langgraph), so it is safe to ship to the lean sandbox.
+COPY packages/mirage/mirage/sandbox_web /opt/mirage/sandbox_web
+COPY packages/mirage-core/mirage_core /opt/mirage_core
+ENV PYTHONPATH=/opt
 
 # Install the Playwright templates' node deps LOCALLY (in their own dir) so the
 # stealth plugin's full nested evasion tree (incl. user-preferences) resolves —
 # a global install + NODE_PATH does not. The executor shells `node` here, so node
-# resolves require() from templates/node_modules.
-RUN cd /usr/local/lib/decepticon-sandbox/decepticon_sandbox/web/templates \
+# resolves require() from templates/node_modules. Done after the COPY because the
+# templates' package.json ships inside sandbox_web.
+RUN cd /opt/mirage/sandbox_web/templates \
     && npm install --no-fund --no-audit --omit=optional \
     && npm cache clean --force
 
-RUN mkdir -p /workspace \
-    && chmod 1777 /workspace
+# Skip the framework boot path on this image — the sandbox container
+# ships only sandbox_kernel + sandbox_server, NOT mirage-core or
+# the rest of the framework. ``mirage/__init__.py`` checks this
+# env var and short-circuits the RoleRegistry + PluginRegistry setup
+# so the sandbox process can ``python -m mirage.sandbox_server``
+# without importing mirage-core (which isn't installed here).
+ENV MIRAGE_SKIP_BOOT=1
 
-# Working directory for the agent's virtual filesystem. The legacy Compose
-# service uses the image's root default; the Rust OpenShell policy selects
-# UID:GID 1000:1000 for its workload.
+# Working directory for the agent's virtual filesystem.
+# Runs as root — security boundary is the container, not the user.
+# Root access is required for raw sockets (nmap SYN scans), packet capture,
+# and unrestricted filesystem access during red team operations.
 WORKDIR /workspace
 
 # Skills are NO LONGER baked into the sandbox image. They live in the
 # langgraph container (see ``containers/langgraph.Dockerfile``), where
 # they are read in-process by ``FilesystemBackend`` via the
 # ``CompositeBackend`` route declared in
-# ``decepticon/backends/__init__.py:make_agent_backend``. Skills are
+# ``mirage/backends/__init__.py:make_agent_backend``. Skills are
 # read-only knowledge — they don't need the sandbox's isolated
 # execution environment, and avoiding the HTTP round-trip per skill
 # read saves agent-init latency.
 
+# Entrypoint: chmod 777 /workspace so host user can access files without sudo.
+# Security boundary is the container, not file permissions.
 COPY containers/sandbox-entrypoint.sh /entrypoint.sh
 # Strip any CR so the image builds correctly even from a Windows host
 # whose checkout introduced CRLF line endings.

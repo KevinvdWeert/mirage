@@ -1,12 +1,12 @@
 /**
  * /plugins — runtime plugin bundle enable/disable.
  *
- * OSS default loads the ``standard`` bundle only (21 official graphs).
+ * OSS default loads the ``standard`` bundle only (10 official agents).
  * The ``plugins`` bundle ships extras (vulnresearch orchestrator + its
  * 5 specialists) but is off by default. /plugins lets the operator
- * toggle bundles without restarting the Python LangGraph container.
- * The Rust Quantum API exposes the inventory but currently cannot toggle
- * bundles, and marks that capability in its response.
+ * toggle bundles without restarting the langgraph container — the
+ * langgraph platform exposes a custom HTTP surface under
+ * ``/_mirage/bundles`` that calls ``register_graph()`` at runtime.
  *
  * Usage:
  *   /plugins                  Show every bundle + enabled state
@@ -17,12 +17,11 @@
  * For ``plugins`` that means ``vulnresearch`` becomes selectable.
  *
  * Persistence: runtime-only. Bundles activated here do NOT survive a
- * ``decepticon restart``. To make a selection permanent, set
- * ``DECEPTICON_PLUGINS=standard,plugins`` in ``~/.decepticon/.env``.
+ * ``mirage restart``. To make a selection permanent, set
+ * ``MIRAGE_PLUGINS=standard,plugins`` in ``~/.mirage/.env``.
  */
 
 import type { Command } from "./types.js";
-import { apiAuthHeaders } from "../utils/apiAuth.js";
 
 interface BundleStatus {
   name: string;
@@ -32,7 +31,6 @@ interface BundleStatus {
 
 interface ListResponse {
   bundles: BundleStatus[];
-  toggle_supported?: boolean;
 }
 
 interface ToggleResponse {
@@ -43,7 +41,7 @@ interface ToggleResponse {
 }
 
 function apiBase(): string {
-  return process.env.DECEPTICON_API_URL || "http://localhost:2024";
+  return process.env.MIRAGE_API_URL || "http://localhost:2024";
 }
 
 function formatList(data: ListResponse): string {
@@ -56,26 +54,20 @@ function formatList(data: ListResponse): string {
     }
   }
   lines.push("");
-  if (data.toggle_supported === false) {
-    lines.push("Bundle changes are unavailable in this Rust runtime.");
-    lines.push("Plugin graphs and runtime activation are not implemented yet.");
-    return lines.join("\n");
-  }
   lines.push("Usage:");
   lines.push("  /plugins enable <name>    Activate the bundle (runtime, no restart)");
   lines.push("  /plugins disable <name>   Drop the bundle");
   lines.push("  /agent <orchestrator>     Switch active orchestrator after enabling");
   lines.push("");
   lines.push(
-    "Activations are runtime-only. To persist across `decepticon restart`,",
+    "Activations are runtime-only. To persist across `mirage restart`,",
   );
-  lines.push("set DECEPTICON_PLUGINS in ~/.decepticon/.env (e.g. standard,plugins).");
+  lines.push("set MIRAGE_PLUGINS in ~/.mirage/.env (e.g. standard,plugins).");
   return lines.join("\n");
 }
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const headers = { ...((init?.headers as Record<string, string> | undefined) ?? {}), ...apiAuthHeaders(url) };
-  const res = await fetch(url, { ...init, headers, redirect: "manual" });
+  const res = await fetch(url, init);
   const text = await res.text();
   if (!res.ok) {
     let detail = text;
@@ -103,12 +95,12 @@ const plugins: Command = {
     if (!sub) {
       void (async () => {
         try {
-          const data = await getJson<ListResponse>(`${apiBase()}/_decepticon/bundles`);
+          const data = await getJson<ListResponse>(`${apiBase()}/_mirage/bundles`);
           ctx.addSystemEvent(formatList(data));
         } catch (err) {
           ctx.addSystemEvent(
             `Could not reach plugin bundles API at ${apiBase()}: ${err instanceof Error ? err.message : String(err)}\n` +
-              "Is the decepticon stack running?",
+              "Is the mirage stack running?",
           );
         }
       })();
@@ -130,12 +122,7 @@ const plugins: Command = {
 
     void (async () => {
       try {
-        const inventory = await getJson<ListResponse>(`${apiBase()}/_decepticon/bundles`);
-        if (inventory.toggle_supported === false) {
-          ctx.addSystemEvent("Bundle changes are unavailable in this Rust runtime. Plugin graphs and runtime activation are not implemented yet.");
-          return;
-        }
-        const url = `${apiBase()}/_decepticon/bundles/${encodeURIComponent(bundle)}/${sub}`;
+        const url = `${apiBase()}/_mirage/bundles/${encodeURIComponent(bundle)}/${sub}`;
         const data = await getJson<ToggleResponse>(url, { method: "POST" });
 
         const verb = sub === "enable" ? "enabled" : "disabled";

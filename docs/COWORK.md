@@ -1,6 +1,6 @@
-# Working Together on Decepticon
+# Working Together on Mirage
 
-This document describes how we collaborate day-to-day on the Decepticon OSS
+This document describes how we collaborate day-to-day on the Mirage OSS
 repository — branch strategy, code-review flow, what triggers maintainer
 review, how releases are gated, and the anti-patterns we have learned to
 avoid. It complements:
@@ -18,13 +18,16 @@ onward are reference for when something specific comes up.
 
 ## 1. Operating Model in One Paragraph
 
-Decepticon is developed on a **single trunk (`main`)** using **GitHub
+Mirage is developed on a **single trunk (`main`)** using **GitHub
 Flow** — short-lived feature branches, pull requests into `main`, no
 permanent `dev` / `staging` / `release-x` branches. Contributors with
 write access can self-merge their PRs once the required CI status check
-passes. Tag pushes build release candidates. Publishing to PyPI, advancing an
-update channel, and publishing the GitHub release require a separate maintainer
-dispatch after artifact qualification.
+passes. **External publishing (PyPI, GHCR, GitHub Releases) is the only
+step that always requires explicit maintainer approval**, gated by the
+`pypi-release` GitHub Environment.
+
+This keeps day-to-day velocity high while preserving a hard human gate
+between code landing on `main` and code reaching downstream users.
 
 ---
 
@@ -32,11 +35,13 @@ dispatch after artifact qualification.
 
 We do not maintain a separate roles file. The effective roles are:
 
-- **Maintainers** — authorize candidate tags and dispatch publication after
-  qualifying the exact candidate artifacts.
+- **Maintainers** — the reviewers configured on the `pypi-release`
+  GitHub Environment (`@PurpleCHOIms` today). Responsible for approving
+  release deployments; that environment's reviewer list is the canonical
+  definition of the role.
 - **Write contributors** — collaborators with write access on the repo.
-  May open branches directly on the repo, open PRs, and self-merge PRs into
-  `main` once CI is green.
+  May open branches directly on the repo, open PRs, self-merge PRs into
+  `main` once CI is green, and trigger releases by pushing `v*` tags.
 - **External contributors** — anyone with a GitHub account. Contribute via
   forked-repo PRs. Same review path as write contributors, but cannot push
   branches directly to `BitterSecurity/Decepticon`.
@@ -76,12 +81,12 @@ the same way regardless.
    [Makefile](../Makefile) before you push — at minimum the lane that
    matches what you changed:
    ```bash
-   make quality        # PR-gate mirror: Python + CLI + telemetry lint/typecheck/test
+   make quality        # PR-gate mirror: Python + CLI + Web lint/typecheck/test
    make ci-lint        # just lint + typecheck
    make ci-test        # just tests
    ```
-   These are the local PR gates. Hosted CI also runs Rust, sandbox-scanner,
-   telemetry, and the qualification jobs listed in `.github/workflows/ci.yml`.
+   These mirror the GitHub Actions CI lane exactly; the Makefile is the
+   single source of truth.
 3. Open the PR against `main`. Use a Conventional-Commit-style title
    (`type(scope): description`) — this is what CONTRIBUTING.md and the
    commit log already follow.
@@ -98,13 +103,12 @@ of the lanes it needs failed or was cancelled:
 - **Python (lint + typecheck + test)** — `make ci-lint` + `make ci-test`
 - **CLI (ubuntu-latest)** / **CLI (macos-latest)** — typecheck + build +
   test for the Ink CLI
+- **Web (lint + build)** — Prisma generate, ESLint, Next.js build
 - **Launcher** — `go vet` + `go test`
-- **Rust**, **sandbox-scanner**, **telemetry**
 - **Compose validate**, **Docker build** (amd64 + arm64)
-- **Security (pip-audit)** — dependency CVE scan
+- **Security (pip-audit + gitleaks)** — dependency CVE scan + leaked
+  secret detection
 - **actionlint** — workflow syntax
-- **desktop-qualification**, **security-qualification**,
-  **work-store-qualification**, **work-attach-qualification**
 
 Adding a new CI job means adding it to `ci-ok`'s `needs:` list; the
 ruleset itself does not need to change. If a lane fails, the PR cannot
@@ -122,14 +126,14 @@ enforcing it is self-blocking while there is a single code owner).
 Review is therefore a convention, not a branch rule. Ask for one when
 the change is one you would want a second pair of eyes on — and
 supply-chain surfaces are still where that pays off most:
-`.github/workflows/**`, `scripts/install.sh`, `docker-compose.yml` and
+`.github/workflows/**`, `scripts/install-backend.sh`, `docker-compose.yml` and
 `containers/*.Dockerfile`, package manifests and lockfiles, and the
-plugin contracts under `packages/decepticon-core/decepticon_core/`. The
+plugin contracts under `packages/mirage-core/mirage_core/`. The
 *Blast radius* section of the PR template exists to make you name which
 of those you are touching.
 
-Merging does not publish a release. Maintainers qualify the built candidate
-before dispatching publication (§5).
+The hard human gate has not moved: nothing you merge reaches a user
+until a maintainer approves the `pypi-release` deployment (§5).
 
 ### 4.4 Merging
 
@@ -176,23 +180,46 @@ gate** — who approves what, and where the human-in-the-loop step lives.
 
 ### 5.1 The gate
 
-Pushing a release tag stages a GitHub draft, version-tagged GHCR images and
-Python distributions. The `pypi-release` environment keeps its deployment
-policy and PyPI Trusted Publisher binding. The maintainer approval step is the
-manual dispatch on the exact tag, using the successful build run ID and
-the qualified candidate manifest's SHA-256.
+`.github/workflows/release.yml` triggers on `push: tags: ["v*"]`. Every
+job in that workflow that produces an externally-visible artifact
+declares `environment: pypi-release`:
+
+- `publish-pypi` — three workspace wheels to PyPI via Trusted Publishing
+- `launcher` — GoReleaser binaries + config-checksums manifest attached
+  to the GitHub Release
+- `docker`, `docker-heavy`, `docker-heavy-merge`, `docker-web`,
+  `docker-web-merge` — multi-arch image builds, GHCR pushes, cosign
+  keyless signing, CycloneDX SBOM generation and attestation
+- `publish-release` — promotes `:<version>` → `:latest` and undrafts the
+  GitHub Release
+
+The `pypi-release` environment requires approval from one of its
+configured reviewers (`PurpleCHOIms` today — the environment's reviewer
+list is the canonical definition, see §2) before any of these jobs can
+start their `runs-on` block. The deployment branch
+policy on this environment is restricted to `refs/tags/v*`, so the
+environment cannot be invoked from `workflow_dispatch` on `main` or any
+non-tag ref.
+
+`.github/workflows/release-recover.yml` (the `workflow_dispatch` recovery
+path used to re-promote `:latest` after a partial-failure rerun) is
+gated by the same environment for the same reason.
 
 ### 5.2 What a contributor sees
 
-1. Land fixes on `main` via normal PRs.
-2. A maintainer authorizes a candidate build for an exact source commit.
-3. Qualify the downloaded artifacts and record the evidence in
-   [RELEASE.md](../RELEASE.md#3-required-gates-before-publication).
-4. A maintainer dispatches publication for the qualified candidate. If it
-   fails, retry the failed jobs on that same publication run. Recovery does
-   not independently advance channels or undraft a release.
-5. If candidate qualification fails, leave it unpublished. Never move or
-   reuse a release tag to pick up a source fix.
+1. You land your fixes on `main` via normal PRs.
+2. You (or a maintainer) push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The Release workflow starts and **immediately pauses** on every gated
+   job, showing pending deployments in the "Review deployments" widget
+   on the workflow-run page.
+4. A maintainer reviews the pending deployments and approves them. Builds
+   then proceed and publish externally.
+5. If anything looks wrong at step 3 — wrong tag, wrong commit, wrong
+   moment — a maintainer rejects the deployment. Nothing leaves the repo.
+   Delete the tag and start over once the issue is fixed. (Note: the
+   `tag-immutability-v` ruleset blocks deletion of a tag once
+   created — only organization admins can bypass this, and only for
+   recovery from a botched tag.)
 
 ### 5.3 Supply chain
 

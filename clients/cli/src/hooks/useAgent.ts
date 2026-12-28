@@ -17,20 +17,18 @@ import { runtimeWorkspace } from "../utils/runtimeWorkspace.js";
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Client } from "@langchain/langgraph-sdk";
-import { threadMetadata, touchThread, loadThreadByIndex, validateThread, listThreads } from "../utils/threadStore.js";
+import { saveThread, touchThread, loadThreadByIndex, validateThread, listThreads } from "../utils/threadStore.js";
 import type { ActiveQuestion, AgentEvent, AskUserOption } from "../types.js";
 import {
   type SubagentCustomEvent,
   STREAM_OPTIONS,
   extractText,
   stripResultTags,
-} from "@decepticon/streaming";
+} from "@mirage/streaming";
 import { getModelOverride } from "../commands/modelOverride.js";
 import { getAssistantOverride, setAssistantOverride } from "../commands/assistantOverride.js";
 import { restoredQuestion } from "../utils/sessionQuestion.js";
 import { blueMonitorReady } from "../commands/blue.js";
-import { assistantGraphRegistered } from "../commands/assistantGraph.js";
-import { apiAuthHeaders, quantumClientConfig } from "../utils/apiAuth.js";
 import { rolePurpose, type RolePurpose } from "../commands/rolePurpose.js";
 import { assertRedApproved } from "../commands/planMode.js";
 import { readRunControls, runControlInput, runtimeEvent, type RuntimeStatus } from "../utils/runControls.js";
@@ -48,33 +46,32 @@ function workflowSetting(name: string, version = false): string | undefined {
 // Engagement/workspace/target configuration, read fresh on every submit,
 // structured-answer and resume request so all three agree on the same
 // runtime workspace defaults — a stale copy on any one path can resume a
-// planning interview against the wrong workspace (#973). Non-intake model
-// selection uses the declared `model_override` graph input channel so it
-// survives checkpointing.
+// planning interview against the wrong workspace (#973). Model selection
+// goes through the declared `model_override` graph input channel instead,
+// since it must survive checkpointing rather than reset per request.
 function buildConfigurable(purpose: RolePurpose, workspacePath: string): Record<string, unknown> | undefined {
-  if (purpose === "intake") return undefined;
   readRunControls();
   const configurable: Record<string, unknown> = {};
   if (purpose === "planning") {
-    if (process.env.DECEPTICON_PLANNING_WORKFLOW_VERSION && !process.env.DECEPTICON_PLANNING_WORKFLOW_ID) throw new Error("DECEPTICON_PLANNING_WORKFLOW_VERSION requires DECEPTICON_PLANNING_WORKFLOW_ID.");
-    if (process.env.DECEPTICON_PLANNING_WORKFLOW_ID) configurable.planning_workflow_id = workflowSetting("DECEPTICON_PLANNING_WORKFLOW_ID");
-    if (process.env.DECEPTICON_PLANNING_WORKFLOW_VERSION) configurable.planning_workflow_version = workflowSetting("DECEPTICON_PLANNING_WORKFLOW_VERSION", true);
+    if (process.env.MIRAGE_PLANNING_WORKFLOW_VERSION && !process.env.MIRAGE_PLANNING_WORKFLOW_ID) throw new Error("MIRAGE_PLANNING_WORKFLOW_VERSION requires MIRAGE_PLANNING_WORKFLOW_ID.");
+    if (process.env.MIRAGE_PLANNING_WORKFLOW_ID) configurable.planning_workflow_id = workflowSetting("MIRAGE_PLANNING_WORKFLOW_ID");
+    if (process.env.MIRAGE_PLANNING_WORKFLOW_VERSION) configurable.planning_workflow_version = workflowSetting("MIRAGE_PLANNING_WORKFLOW_VERSION", true);
   } else if (purpose === "execution") {
-    if (process.env.DECEPTICON_WORKFLOW_VERSION && !process.env.DECEPTICON_WORKFLOW_ID) throw new Error("DECEPTICON_WORKFLOW_VERSION requires DECEPTICON_WORKFLOW_ID.");
-    if (process.env.DECEPTICON_WORKFLOW_ID) configurable.workflow_id = workflowSetting("DECEPTICON_WORKFLOW_ID");
-    if (process.env.DECEPTICON_WORKFLOW_VERSION) configurable.workflow_version = workflowSetting("DECEPTICON_WORKFLOW_VERSION", true);
+    if (process.env.MIRAGE_WORKFLOW_VERSION && !process.env.MIRAGE_WORKFLOW_ID) throw new Error("MIRAGE_WORKFLOW_VERSION requires MIRAGE_WORKFLOW_ID.");
+    if (process.env.MIRAGE_WORKFLOW_ID) configurable.workflow_id = workflowSetting("MIRAGE_WORKFLOW_ID");
+    if (process.env.MIRAGE_WORKFLOW_VERSION) configurable.workflow_version = workflowSetting("MIRAGE_WORKFLOW_VERSION", true);
   }
-  const slug = process.env.DECEPTICON_ENGAGEMENT;
+  const slug = process.env.MIRAGE_ENGAGEMENT;
   if (slug) {
     configurable.engagement_name = slug;
     configurable.workspace_path = workspacePath;
   }
-  const targetValue = process.env.DECEPTICON_TARGET;
+  const targetValue = process.env.MIRAGE_TARGET;
   if (targetValue) {
     configurable.target_value = targetValue;
-    configurable.target_type = process.env.DECEPTICON_TARGET_TYPE ?? "";
+    configurable.target_type = process.env.MIRAGE_TARGET_TYPE ?? "";
     configurable.authorization_confirmed =
-      process.env.DECEPTICON_AUTHORIZATION_CONFIRMED === "true";
+      process.env.MIRAGE_AUTHORIZATION_CONFIRMED === "true";
   }
   return Object.keys(configurable).length > 0 ? configurable : undefined;
 }
@@ -152,9 +149,9 @@ interface UseAgentReturn {
   budgetUsage: { spent: number; cap: number; pct: number } | null;
   runtimeStatus: RuntimeStatus | null;
   streamStats: StreamStats | null;
-  /** Currently active agent name (e.g. "decepticon", "recon"). */
+  /** Currently active agent name (e.g. "mirage", "recon"). */
   activeAgent: string | null;
-  /** Persistent assistant id ("soundwave" | "decepticon") — shown when no subagent is streaming. */
+  /** Persistent assistant id ("soundwave" | "mirage") — shown when no subagent is streaming. */
   assistantId: string;
   /** Queued message to auto-submit on completion. */
   queuedMessage: string | null;
@@ -176,115 +173,35 @@ interface UseAgentReturn {
 }
 
 const INITIAL_ASSISTANT_ID =
-  process.env.DECEPTICON_ASSISTANT_ID || "decepticon";
-const SESSION_RESTORE_ERROR_PREFIX = "Session restore failed: ";
+  process.env.MIRAGE_ASSISTANT_ID || "mirage";
 let _nextEventId = 0;
 
-/** Bound metadata and server acknowledgments, including SDK retries. */
-async function runControlRequest<T>(
-  request: (signal: AbortSignal) => Promise<T>,
-  deadline: number,
-  timeoutMessage: string,
-  signal?: AbortSignal,
-): Promise<T> {
-  signal?.throwIfAborted();
-  const controller = new AbortController();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  let onAbort: (() => void) | undefined;
-  try {
-    const stopped = new Promise<never>((_resolve, reject) => {
-      const stop = (reason: unknown) => { reject(reason); controller.abort(reason); };
-      onAbort = () => stop(signal?.reason);
-      signal?.addEventListener("abort", onAbort, { once: true });
-      timeout = setTimeout(() => stop(new DOMException(timeoutMessage, "TimeoutError")), Math.max(0, deadline - performance.now()));
-    });
-    return await Promise.race([request(controller.signal), stopped]);
-  } finally {
-    clearTimeout(timeout);
-    if (onAbort) signal?.removeEventListener("abort", onAbort);
-  }
-}
-
-async function assertIntakeGraphRegistered(apiUrl: string): Promise<void> {
-  let registered: boolean;
-  try {
-    registered = await assistantGraphRegistered("decepticon_intake", apiUrl);
-  } catch (cause) {
-    throw new Error("Could not verify Intake graph registration. Check the server and retry.", { cause });
-  }
-  if (!registered) {
-    throw new Error("Intake graph (decepticon_intake) is not registered on this server. Connect to a Rust Quantum server with Intake support.");
-  }
-}
-
-async function assertSavedAssistantAvailable(assistant: string, apiUrl: string): Promise<void> {
-  if (assistant === "decepticon_intake") {
-    await assertIntakeGraphRegistered(apiUrl);
-    return;
-  }
-  if (assistant !== "autobot") return;
-
-  let catalog: unknown;
-  try {
-    const response = await fetch(`${apiUrl}/assistants/search`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...apiAuthHeaders(apiUrl) },
-      redirect: "manual",
-      body: JSON.stringify({ graph_id: assistant, limit: 1 }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) throw new Error(`Assistant lookup failed (${response.status}).`);
-    catalog = await response.json();
-    if (!Array.isArray(catalog)) throw new Error("Invalid assistant catalog response.");
-  } catch (cause) {
-    throw new Error("Could not verify AutoBot availability. Check the server and retry /resume.", { cause });
-  }
-  if (!catalog.some((row: unknown) => typeof row === "object" && row !== null && "graph_id" in row && row.graph_id === assistant)) {
-    throw new Error("AutoBot is unavailable. Connect to a server with AutoBot and retry /resume.");
-  }
-}
 
 async function assertAssistantReady(assistant: string, apiUrl: string): Promise<RolePurpose> {
-  if (assistant === "decepticon_intake") await assertIntakeGraphRegistered(apiUrl);
   const purpose = await rolePurpose(assistant, apiUrl);
-  if (assistant === "decepticon_intake" && purpose !== "intake") {
-    throw new Error("This server does not identify Decepticon Intake as an intake graph.");
-  }
-  if (assistant === "autobot") {
-    if (purpose !== "observation") {
-      throw new DOMException("AutoBot is unavailable as an observation assistant. Check the server and retry.", "NotAllowedError");
-    }
-    if (!(await blueMonitorReady())) {
-      throw new DOMException("Blue sensor is unavailable. Use /blue up 127.0.0.1:3000 before sending in Blue mode.", "NotAllowedError");
-    }
-  }
-  if (assistant === "autobot" && !(await assistantGraphRegistered(assistant, apiUrl))) {
-    throw new DOMException("Blue graph (autobot) is not registered on this server. Install the optional AutoBot package or connect to a server with Blue support before sending in Blue mode.", "NotAllowedError");
+  if (assistant === "autobot" && !(await blueMonitorReady())) {
+    throw new DOMException("Blue sensor is unavailable. Use /blue up 127.0.0.1:3000 before sending in Blue mode.", "NotAllowedError");
   }
   if (purpose === "execution") await assertRedApproved();
   return purpose;
 }
 
 export function useAgent({
-  apiUrl = process.env.DECEPTICON_API_URL || "http://localhost:2024",
-  resumeThread = process.env.DECEPTICON_RESUME_LATEST === "true",
+  apiUrl = process.env.MIRAGE_API_URL || "http://localhost:2024",
+  resumeThread = process.env.MIRAGE_RESUME_LATEST === "true",
 }: UseAgentOptions = {}): UseAgentReturn {
-  const clientRef = useRef(new Client(quantumClientConfig(apiUrl)));
+  const clientRef = useRef(new Client({ apiUrl }));
   // Thread ID priority: env var (from web terminal) > --resume flag > new thread
-  const envThreadId = process.env.DECEPTICON_THREAD_ID || null;
-  const threadIdRef = useRef<string | null>(null);
+  const envThreadId = process.env.MIRAGE_THREAD_ID || null;
+  const threadIdRef = useRef<string | null>(envThreadId ?? null);
   const resumeInitialized = useRef(false);
   const eventsRef = useRef<AgentEvent[]>([]);
   const lastCountRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef<string | null>(null);
   const switchingRef = useRef(false);
-  const interruptRef = useRef<AbortController | null>(null);
-  const cancellingRef = useRef<{ stream: AbortController | null } | null>(null);
-  const queueGenerationRef = useRef(0);
   const streamReadyRef = useRef<Promise<void> | null>(null);
   const streamReadyResolveRef = useRef<(() => void) | null>(null);
-  const deferredCompletionRef = useRef<AbortController | null>(null);
   const queuedMessageRef = useRef<string[]>([]);
 
   useEffect(() => () => {
@@ -337,7 +254,6 @@ export function useAgent({
   // Startup restoration is explicit and validated before a thread can be reused.
   const [restoring, setRestoring] = useState(Boolean(envThreadId || resumeThread));
   const restoringRef = useRef(restoring);
-  const blueRestoreBlockedRef = useRef(false);
   useEffect(() => {
     if (resumeInitialized.current) return;
     resumeInitialized.current = true;
@@ -347,15 +263,12 @@ export function useAgent({
         const candidate = envThreadId ?? (resumeThread ? (await loadThreadByIndex(0))?.threadId : undefined);
         if (!candidate) return;
         const saved = await validateThread(candidate);
-        if (stopped) return;
-        blueRestoreBlockedRef.current = saved.assistantId === "autobot";
-        await assertSavedAssistantAvailable(saved.assistantId, apiUrl);
         const state = await clientRef.current.threads.getState(candidate);
         if (stopped) return;
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
         lastCountRef.current = messages.length;
         eventsRef.current = messages.flatMap((message): AgentEvent[] => {
-          if (message.additional_kwargs?.decepticon_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
+          if (message.additional_kwargs?.mirage_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
           const content = stripResultTags(extractText(message.content));
           return content ? [{ id: `evt-${++_nextEventId}`, timestamp: Date.now(), type: message.type === "human" ? "user" : "ai_message", content }] : [];
         });
@@ -369,11 +282,9 @@ export function useAgent({
         threadAssistantRef.current = saved.assistantId;
         setAssistantId(saved.assistantId);
         setAssistantOverride(saved.assistantId);
-        blueRestoreBlockedRef.current = false;
       } catch (error) {
-        if (stopped) return;
         threadIdRef.current = null;
-        setError(`${SESSION_RESTORE_ERROR_PREFIX}${error instanceof Error ? error.message : String(error)}`);
+        setError(`Session restore failed: ${error instanceof Error ? error.message : String(error)}`);
       } finally { if (!stopped) { restoringRef.current = false; setRestoring(false); } }
     };
     void restore();
@@ -421,7 +332,6 @@ export function useAgent({
   );
 
   const clearQueuedMessage = useCallback(() => {
-    queueGenerationRef.current++;
     queuedMessageRef.current = [];
     setQueuedMessages([]);
   }, []);
@@ -476,22 +386,13 @@ export function useAgent({
           return;
         }
         if (runtimeType === "budget_spend_untracked") { serverErrorReceived = true; addSystemEvent("The selected route cannot verify spend for the configured cap; model execution is blocked."); return; }
-        // Keep malformed tagged events visible, but never let them fall back
-        // into an untagged legacy session. Do not coerce invocation identities.
-        const sessionId = raw.session_id;
-        const validIdentity = sessionId === undefined ||
-          (typeof sessionId === "string" && sessionId.trim().length > 0);
-        const delegatedIdentity = {
-          subagent: validIdentity ? data.agent : undefined,
-          sessionId: typeof sessionId === "string" && validIdentity ? sessionId : undefined,
-        };
         switch (data.type) {
           case "subagent_start":
             setActiveAgent(data.agent);
             addEvent({
               type: "subagent_start",
               content: data.prompt ?? `Starting ${data.agent}`,
-              ...delegatedIdentity,
+              subagent: data.agent,
             });
             break;
 
@@ -514,7 +415,7 @@ export function useAgent({
                 toolName: "bash",
                 toolArgs: data.args ?? {},
                 status,
-                ...delegatedIdentity,
+                subagent: data.agent,
               });
             } else {
               addEvent({
@@ -523,7 +424,7 @@ export function useAgent({
                 toolName: data.tool ?? "",
                 toolArgs: data.args ?? {},
                 status,
-                ...delegatedIdentity,
+                subagent: data.agent,
               });
             }
             break;
@@ -533,7 +434,7 @@ export function useAgent({
             addEvent({
               type: "ai_message",
               content: data.text ?? "",
-              ...delegatedIdentity,
+              subagent: data.agent,
             });
             break;
 
@@ -543,7 +444,7 @@ export function useAgent({
               content: data.elapsed
                 ? `Completed (${Math.floor(data.elapsed / 1000)}s)`
                 : "Completed",
-              ...delegatedIdentity,
+              subagent: data.agent,
               status: data.error ? "error" : "success",
             });
             setActiveAgent(threadAssistantRef.current);
@@ -570,7 +471,7 @@ export function useAgent({
               exitCode: exit ?? null,
               elapsed: data.elapsed,
               status,
-              ...delegatedIdentity,
+              subagent: data.agent,
             });
             break;
           }
@@ -580,7 +481,6 @@ export function useAgent({
               type: "system",
               content:
                 "Planning draft ready for review. Plan remains active; use /mode red after reviewing the documents.",
-              ...delegatedIdentity,
             });
             break;
           }
@@ -590,7 +490,6 @@ export function useAgent({
               type: "system",
               content:
                 "Planning complete. Review the scope, then use /mode red to start Red explicitly.",
-              ...delegatedIdentity,
             });
             break;
           }
@@ -613,7 +512,7 @@ export function useAgent({
             addEvent({
               type: "ask_user_question",
               content: question,
-              ...delegatedIdentity,
+              subagent: data.agent,
               sourceId,
               question,
               header,
@@ -642,25 +541,16 @@ export function useAgent({
       };
 
       let ready = (): void => {};
-      runIdRef.current = null;
       streamReadyRef.current = new Promise<void>((resolve) => { ready = resolve; });
       streamReadyResolveRef.current = ready;
       const recoveredStream = recoverStream(stream, {
-        canReconnect: () => !abortController.signal.aborted && cancellingRef.current?.stream !== abortController && !completionReceived && !serverErrorReceived &&
+        canReconnect: () => !abortController.signal.aborted && !completionReceived && !serverErrorReceived &&
           activeQuestionRef.current === null && threadIdRef.current !== null && runIdRef.current !== null,
         reconnect: lastEventId => clientRef.current.runs.joinStream(threadIdRef.current!, runIdRef.current!, {
           lastEventId, signal: abortController.signal, cancelOnDisconnect: false,
         }),
-        onReconnect: () => {
-          if (abortController.signal.aborted || cancellingRef.current?.stream === abortController) return;
-          setRunState("connecting");
-          addSystemEvent("Reconnecting to the existing run…");
-        },
-        onRecovered: () => {
-          if (abortController.signal.aborted || cancellingRef.current?.stream === abortController) return;
-          setRunState("streaming");
-          addSystemEvent("Reconnected to the existing run.");
-        },
+        onReconnect: () => { setRunState("connecting"); addSystemEvent("Reconnecting to the existing run…"); },
+        onRecovered: () => { setRunState("streaming"); addSystemEvent("Reconnected to the existing run."); },
       });
       for await (const event of recoveredStream) {
         if (abortController.signal.aborted) break;
@@ -674,10 +564,6 @@ export function useAgent({
           }
           continue;
         }
-
-        // Keep reading only until metadata arrives for a pending hard cancel.
-        // Aborting earlier would lose the identity of server-side work.
-        if (cancellingRef.current?.stream === abortController) continue;
 
         // Handle server-side errors (LLM connection failures, etc.)
         if (event.event === "error") {
@@ -853,7 +739,7 @@ export function useAgent({
         }
       }
 
-      if (abortController.signal.aborted || cancellingRef.current?.stream === abortController) return;
+      if (abortController.signal.aborted) return;
 
       // Detect unexpected disconnection: stream ended but no completion event.
       //
@@ -865,7 +751,7 @@ export function useAgent({
       // even though the run was sitting in a clean interrupt waiting for the
       // operator's pick.
       const interrupted = activeQuestionRef.current !== null;
-      if (!completionReceived && !serverErrorReceived && !abortController.signal.aborted && !interrupted && !interruptRef.current && !switchingRef.current) {
+      if (!completionReceived && !serverErrorReceived && !abortController.signal.aborted && !interrupted) {
         addSystemEvent(
           "\u26a0\ufe0f Connection to server lost. The run continues server-side. "
           + "Use /resume and select this saved session to reconnect.",
@@ -884,14 +770,7 @@ export function useAgent({
       if (abortController.signal.aborted) return;
       streamReadyResolveRef.current?.();
       streamReadyResolveRef.current = null;
-      if (cancellingRef.current?.stream === abortController) return;
       setStreamingText("");
-      // The server can end SSE before acknowledging its pause. Keep the run
-      // identity and active keyboard state until that control request settles.
-      if (interruptRef.current || switchingRef.current) {
-        deferredCompletionRef.current = abortController;
-        return;
-      }
 
       // The stream ended because the backend tool called langgraph.interrupt
       // and is waiting for the operator's pick. Keep runState=paused so the
@@ -908,14 +787,12 @@ export function useAgent({
 
       // Auto-submit queued message
       const pending = queuedMessageRef.current[0];
-      if (pending && drainQueue && !switchingRef.current && !interruptRef.current && !cancellingRef.current) {
+      if (pending && drainQueue && !switchingRef.current) {
         queuedMessageRef.current = queuedMessageRef.current.slice(1);
         setQueuedMessages(queuedMessageRef.current);
         const assistant = assistantIdRef.current;
-        const generation = queueGenerationRef.current;
         setTimeout(() => {
-          if (queueGenerationRef.current !== generation) return;
-          if (assistantIdRef.current === assistant && !switchingRef.current && !interruptRef.current && !cancellingRef.current) submitRef.current(pending);
+          if (assistantIdRef.current === assistant && !switchingRef.current) submitRef.current(pending);
           else {
             const saved = modeSessionsRef.current.get(assistant);
             if (saved) saved.queued = [pending, ...saved.queued];
@@ -927,34 +804,43 @@ export function useAgent({
     [resetStreamState],
   );
 
-  const flushDeferredCompletion = useCallback(() => {
-    const stream = deferredCompletionRef.current;
-    deferredCompletionRef.current = null;
-    if (stream) handleStreamComplete(stream, false);
-  }, [handleStreamComplete]);
-
-  const pauseRun = useCallback(async (signal?: AbortSignal): Promise<RunState> => {
+  const pauseRun = useCallback(async (): Promise<RunState> => {
     const deadline = performance.now() + 10_000;
-    const stream = abortRef.current;
-    const ready = streamReadyRef.current;
-    if (stream && ready) {
-      await runControlRequest(() => ready, deadline, "Timed out waiting for the run ID; retry pausing or switching mode.", signal);
+    if (abortRef.current && streamReadyRef.current) {
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          streamReadyRef.current,
+          new Promise<never>((_resolve, reject) => {
+            timeout = setTimeout(() => reject(new DOMException("Timed out waiting for the run ID; retry the mode switch.", "TimeoutError")), Math.max(0, deadline - performance.now()));
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+      }
     }
-    signal?.throwIfAborted();
     const threadId = threadIdRef.current;
     const runId = runIdRef.current;
     const active = abortRef.current !== null;
-    if (active && ready) {
-      if (!threadId || !runId) throw new Error("No run ID was received; server pause could not be confirmed.");
-      await runControlRequest(
-        requestSignal => clientRef.current.runs.cancel(threadId, runId, true, "interrupt", { signal: requestSignal }),
-        deadline,
-        "Server pause did not acknowledge within 10 seconds.",
-        signal,
-      );
+    if (active && streamReadyRef.current && threadId && runId) {
+      const controller = new AbortController();
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          clientRef.current.runs.cancel(threadId, runId, true, "interrupt", { signal: controller.signal }),
+          new Promise<never>((_resolve, reject) => {
+            timeout = setTimeout(() => {
+              const error = new DOMException("TimeoutError: server pause did not acknowledge within 10 seconds.", "TimeoutError");
+              controller.abort(error);
+              reject(error);
+            }, Math.max(0, deadline - performance.now()));
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+      }
     }
-    signal?.throwIfAborted();
-    stream?.abort();
+    abortRef.current?.abort();
     abortRef.current = null;
     streamReadyRef.current = null;
     return active && (runId || runStateRef.current === "paused") ? "paused" : active ? "idle" : runStateRef.current;
@@ -963,90 +849,50 @@ export function useAgent({
   // ── Interrupt (pause at checkpoint) ────────────────────────────
 
   const interrupt = useCallback(async (): Promise<void> => {
-    if (switchingRef.current || interruptRef.current || cancellingRef.current) return;
-    const operation = new AbortController();
-    interruptRef.current = operation;
+    if (switchingRef.current) return;
+    switchingRef.current = true;
     try {
-      const pausedState = await pauseRun(operation.signal);
-      operation.signal.throwIfAborted();
+      const pausedState = await pauseRun();
       resetStreamState();
       runStateRef.current = pausedState;
       setRunState(pausedState);
-      addSystemEvent(pausedState === "paused"
-        ? "Paused. Type /resume to continue, or send a new message."
-        : "No active run to pause.");
+      addSystemEvent("Paused. Type /resume to continue, or send a new message.");
     } catch (error) {
-      if (operation.signal.aborted) return;
       const message = `Could not pause: ${error instanceof Error ? error.message : String(error)}`;
       setError(message);
       addSystemEvent(message);
     } finally {
-      if (interruptRef.current === operation) interruptRef.current = null;
-      flushDeferredCompletion();
+      switchingRef.current = false;
     }
-  }, [addSystemEvent, pauseRun, resetStreamState, flushDeferredCompletion]);
+  }, [addSystemEvent, pauseRun, resetStreamState]);
 
   // ── Cancel (hard abort, no resume) ─────────────────────────────
 
   const cancel = useCallback(() => {
-    // A hard cancel may supersede an operator pause, never a mode switch.
-    if (switchingRef.current || cancellingRef.current) return;
-    const stream = abortRef.current;
-    const ready = stream ? streamReadyRef.current : null;
+    if (switchingRef.current) return;
+    // Abort local stream
+    abortRef.current?.abort();
+    abortRef.current = null;
+
+    // Hard cancel on server — destroys run state
     const threadId = threadIdRef.current;
-    const knownRunId = runIdRef.current;
-    const operation = { stream };
-    cancellingRef.current = operation;
-    interruptRef.current?.abort();
-    queueGenerationRef.current++;
+    const runId = runIdRef.current;
+    if (threadId && runId) {
+      clientRef.current.runs
+        .cancel(threadId, runId, false, "rollback")
+        .catch(() => {
+          addEvent({ type: "system", content: "Warning: server cancel failed." });
+        });
+    }
+
+    runIdRef.current = null;
+    // Clear queued message and any pending picker on hard cancel
     queuedMessageRef.current = [];
     setQueuedMessages([]);
-    activeQuestionRef.current = null;
     setActiveQuestion(null);
     resetStreamState();
-    setError(null);
-
-    // Before dispatch, stopping the local preparation is sufficient. After
-    // dispatch, retain the stream just long enough to identify the SAME run.
-    if (knownRunId || !ready) stream?.abort();
-    if (!knownRunId && !ready) {
-      abortRef.current = null;
-      cancellingRef.current = null;
-      addSystemEvent("Stopped before a run was dispatched.");
-      return;
-    }
-    addSystemEvent("Cancelling run…");
-    const cancelRun = async () => {
-      const deadline = performance.now() + 10_000;
-      try {
-        if (!knownRunId && ready) {
-          await runControlRequest(() => ready, deadline, "Timed out waiting for the run ID.");
-        }
-        const runId = knownRunId ?? runIdRef.current;
-        stream?.abort();
-        if (!threadId || !runId) throw new Error("No run ID was received.");
-        await runControlRequest(
-          signal => clientRef.current.runs.cancel(threadId, runId, true, "rollback", { signal }),
-          deadline,
-          "Server cancellation did not acknowledge within 10 seconds.",
-        );
-        addSystemEvent("Cancelled.");
-      } catch (error) {
-        stream?.abort();
-        const message = `Local stream stopped, but server cancellation could not be confirmed: ${error instanceof Error ? error.message : String(error)} The run may still be active.`;
-        setError(message);
-        addSystemEvent(message);
-      } finally {
-        abortRef.current = null;
-        runIdRef.current = null;
-        streamReadyRef.current = null;
-        streamReadyResolveRef.current = null;
-        deferredCompletionRef.current = null;
-        if (cancellingRef.current === operation) cancellingRef.current = null;
-      }
-    };
-    void cancelRun();
-  }, [addSystemEvent, resetStreamState]);
+    addEvent({ type: "system", content: "Cancelled." });
+  }, [addEvent, resetStreamState]);
 
   // ── Clear ──────────────────────────────────────────────────────
 
@@ -1055,14 +901,8 @@ export function useAgent({
     setError(null);
   }, []);
 
-  const clearBlueRestoreBlock = useCallback(() => {
-    if (!blueRestoreBlockedRef.current) return;
-    blueRestoreBlockedRef.current = false;
-    setError((current) => current?.startsWith(SESSION_RESTORE_ERROR_PREFIX) ? null : current);
-  }, []);
-
   const clearEvents = useCallback(() => {
-    if (switchingRef.current || interruptRef.current || cancellingRef.current || restoringRef.current) return;
+    if (switchingRef.current || restoringRef.current) return;
     if (abortRef.current || runStateRef.current !== "idle" || activeQuestionRef.current || queuedMessageRef.current.length > 0) {
       addSystemEvent("Finish or cancel the current run and handle /queue before starting a fresh conversation.");
       return;
@@ -1070,7 +910,6 @@ export function useAgent({
     eventsRef.current = [];
     setEvents([]);
     threadIdRef.current = null;
-    blueRestoreBlockedRef.current = false;
     workspaceRef.current = runtimeWorkspace();
     lastCountRef.current = 0;
     runIdRef.current = null;
@@ -1086,28 +925,14 @@ export function useAgent({
       addSystemEvent("Wait for session restoration before switching mode.");
       return false;
     }
-    if (switchingRef.current || interruptRef.current || cancellingRef.current) {
-      addSystemEvent("A mode switch or run control operation is already in progress. Retry after it finishes.");
+    if (switchingRef.current) {
+      addSystemEvent("A mode switch is already in progress. Retry after it finishes.");
       return false;
     }
     const current = assistantIdRef.current;
-    if (next === current && !commit && next !== "decepticon_intake") {
-      clearBlueRestoreBlock();
-      return true;
-    }
+    if (next === current && !commit) return true;
     switchingRef.current = true;
     try {
-      if (next === "decepticon_intake") await assertIntakeGraphRegistered(apiUrl);
-      if (next === current && !commit) {
-        clearBlueRestoreBlock();
-        return true;
-      }
-      // Fail closed before committing a Blue switch the server cannot
-      // serve: the Rust Quantum server registers a closed graph set, so
-      // `autobot` may be absent even with a running sensor (#1301).
-      if (next === "autobot" && next !== current && !(await assistantGraphRegistered(next, apiUrl))) {
-        throw new DOMException("Blue graph (autobot) is not registered on this server. Install the optional AutoBot package or connect to a server with Blue support.", "NotAllowedError");
-      }
       const pausedState = await pauseRun();
       resetStreamState();
       runStateRef.current = pausedState;
@@ -1137,7 +962,7 @@ export function useAgent({
         previousCount = messages.length;
         previousQuestion = restoredQuestion(state);
         previousEvents = messages.flatMap((message): AgentEvent[] => {
-          if (message.additional_kwargs?.decepticon_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
+          if (message.additional_kwargs?.mirage_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
           const content = stripResultTags(extractText(message.content));
           return content ? [{ id: `evt-${++_nextEventId}`, timestamp: Date.now(), type: message.type === "human" ? "user" : "ai_message", content }] : [];
         });
@@ -1160,7 +985,6 @@ export function useAgent({
       assistantIdRef.current = next;
       threadAssistantRef.current = next;
       setAssistantId(next);
-      blueRestoreBlockedRef.current = false;
       return true;
     } catch (error) {
       const message = `Could not switch mode: ${error instanceof Error ? error.message : String(error)}`;
@@ -1169,22 +993,17 @@ export function useAgent({
       return false;
     } finally {
       switchingRef.current = false;
-      flushDeferredCompletion();
     }
-  }, [addSystemEvent, clearBlueRestoreBlock, resetStreamState, pauseRun, flushDeferredCompletion]);
+  }, [addSystemEvent, resetStreamState, pauseRun]);
 
   // ── Submit (only when idle or paused) ──────────────────────────
 
   const submit = useCallback(
     (message: string): void => {
       if (restoringRef.current) { addSystemEvent("Session restoration is in progress; retry shortly."); return; }
-      if (blueRestoreBlockedRef.current) {
-        addSystemEvent("Blue session restore is blocked. Use /resume to retry or /new to start a fresh conversation.");
-        return;
-      }
       // If streaming/connecting, callers should use enqueue() instead
-      if (switchingRef.current || interruptRef.current || cancellingRef.current) {
-        addSystemEvent("Mode switch or run control operation in progress. Send this message again after it finishes.");
+      if (switchingRef.current) {
+        addSystemEvent("Mode switch in progress. Send this message again after it finishes.");
         return;
       }
       if (abortRef.current) return;
@@ -1226,11 +1045,9 @@ export function useAgent({
         const client = clientRef.current;
         setError(null);
 
-        let purpose: RolePurpose;
         let configurable: Record<string, unknown> | undefined;
         try {
-          purpose = await assertAssistantReady(selectedAssistant, apiUrl);
-          configurable = buildConfigurable(purpose, workspaceRef.current);
+          configurable = buildConfigurable(await assertAssistantReady(selectedAssistant, apiUrl), workspaceRef.current);
         } catch (error) {
           if (abortController.signal.aborted) return;
           const denied = error instanceof Error ? error.message : "Mode prerequisite failed.";
@@ -1246,11 +1063,12 @@ export function useAgent({
           for (let attempt = 1; attempt <= maxRetries; attempt++) {
             if (abortController.signal.aborted) return;
             try {
-              const thread = await client.threads.create({
-                metadata: threadMetadata(selectedAssistant, message, workspaceRef.current),
-              });
+              const thread = await client.threads.create();
               if (abortController.signal.aborted) return;
               threadIdRef.current = thread.thread_id;
+              await saveThread(thread.thread_id, selectedAssistant, message, workspaceRef.current).catch((error: unknown) => {
+                addSystemEvent(`Session metadata could not be saved: ${error instanceof Error ? error.message : String(error)}`);
+              });
               break;
             } catch (err) {
               if (abortController.signal.aborted) return;
@@ -1278,13 +1096,13 @@ export function useAgent({
         setActiveAgent(selectedAssistant);
         setStreamStats({ startTime: Date.now(), totalTokens: 0, promptTokens: 0, completionTokens: 0 });
 
+        // Engagement metadata is hydrated from configurable; model selection
+        // uses a declared graph input channel so it survives checkpointing.
         const input: Record<string, unknown> = {
           messages: [{ role: "user", content: message }],
+          model_override: getModelOverride(),
+          ...runControlInput(),
         };
-        if (purpose !== "intake") {
-          input.model_override = getModelOverride();
-          Object.assign(input, runControlInput());
-        }
 
         const streamConfig = configurable ? { configurable } : undefined;
 
@@ -1306,11 +1124,9 @@ export function useAgent({
         } catch (err) {
           // Ignore abort errors — triggered by interrupt() or cancel()
           if (abortController.signal.aborted) return;
-          if (cancellingRef.current?.stream !== abortController) {
-            const msg =
-              err instanceof Error ? err.message : "Unknown streaming error";
-            setError(msg);
-          }
+          const msg =
+            err instanceof Error ? err.message : "Unknown streaming error";
+          setError(msg);
         }
 
         handleStreamComplete(abortController, completed);
@@ -1331,11 +1147,10 @@ export function useAgent({
   const submitRef = useRef(submit);
   submitRef.current = submit;
 
-  const prepareResume = useCallback(async (controller: AbortController): Promise<{ readonly purpose: RolePurpose; readonly configurable: Record<string, unknown> | undefined } | null> => {
+  const prepareResume = useCallback(async (controller: AbortController): Promise<{ readonly configurable: Record<string, unknown> | undefined } | null> => {
     try {
-      const purpose = await assertAssistantReady(threadAssistantRef.current, apiUrl);
-      const configurable = buildConfigurable(purpose, workspaceRef.current);
-      return controller.signal.aborted ? null : { purpose, configurable };
+      const configurable = buildConfigurable(await assertAssistantReady(threadAssistantRef.current, apiUrl), workspaceRef.current);
+      return controller.signal.aborted ? null : { configurable };
     } catch (error) {
       if (controller.signal.aborted) return null;
       const denied = error instanceof Error ? error.message : "Mode prerequisite failed.";
@@ -1350,7 +1165,7 @@ export function useAgent({
 
   const answerQuestion = useCallback(
     (value: string | string[]): void => {
-      if (switchingRef.current || interruptRef.current || cancellingRef.current || abortRef.current) return;
+      if (switchingRef.current || abortRef.current) return;
       streamReadyRef.current = null;
       const current = activeQuestionRef.current;
       if (!current) return;
@@ -1385,7 +1200,6 @@ export function useAgent({
           subagent: threadAssistantRef.current,
           sourceId: current.sourceId,
         });
-        if (current.sourceId) askedQuestionIds.current.add(current.sourceId);
         activeQuestionRef.current = null;
         setActiveQuestion(null);
 
@@ -1405,12 +1219,7 @@ export function useAgent({
             threadIdRef.current!,
             threadAssistantRef.current,
             {
-              command: {
-                resume: value,
-                ...(prepared.purpose === "intake"
-                  ? {}
-                  : { update: { model_override: getModelOverride(), ...runControlInput() } }),
-              },
+              command: { resume: value, update: { model_override: getModelOverride(), ...runControlInput() } },
               ...(configurable ? { config: { configurable } } : {}),
               ...STREAM_OPTIONS,
               onDisconnect: "continue",
@@ -1420,7 +1229,7 @@ export function useAgent({
           completed = (await processStream(stream, abortController)) === true;
         } catch (err) {
           if (abortController.signal.aborted) return;
-          if (cancellingRef.current?.stream !== abortController) setError(err instanceof Error ? err.message : "Answer submit failed");
+          setError(err instanceof Error ? err.message : "Answer submit failed");
         }
         handleStreamComplete(abortController, completed);
       };
@@ -1440,7 +1249,7 @@ export function useAgent({
 
   const resume = useCallback(
     (value?: string, restoreSession = false): void => {
-      if (switchingRef.current || interruptRef.current || cancellingRef.current || abortRef.current || restoringRef.current) return;
+      if (switchingRef.current || abortRef.current || restoringRef.current) return;
       streamReadyRef.current = null;
       const isPaused = runStateRef.current === "paused";
       const hasThread = !!threadIdRef.current;
@@ -1478,12 +1287,7 @@ export function useAgent({
               threadIdRef.current!,
               threadAssistantRef.current,
               {
-                command: {
-                  resume: value ?? true,
-                  ...(prepared.purpose === "intake"
-                    ? {}
-                    : { update: { model_override: getModelOverride(), ...runControlInput() } }),
-                },
+                command: { resume: value ?? true, update: { model_override: getModelOverride(), ...runControlInput() } },
                 ...(configurable ? { config: { configurable } } : {}),
                 ...STREAM_OPTIONS,
                 onDisconnect: "continue",
@@ -1493,7 +1297,7 @@ export function useAgent({
             completed = (await processStream(stream, abortController)) === true;
           } catch (err) {
             if (abortController.signal.aborted) return;
-            if (cancellingRef.current?.stream !== abortController) setError(err instanceof Error ? err.message : "Resume failed");
+            setError(err instanceof Error ? err.message : "Resume failed");
           }
           handleStreamComplete(abortController, completed);
         };
@@ -1518,8 +1322,6 @@ export function useAgent({
         setRestoring(true);
         const client = clientRef.current;
         void validateThread(value).then(async (saved) => {
-          if (!hasThread && saved.assistantId === "autobot") blueRestoreBlockedRef.current = true;
-          await assertSavedAssistantAvailable(saved.assistantId, apiUrl);
           const state = await client.threads.getState(value);
           eventsRef.current = [];
           setEvents([]);
@@ -1535,7 +1337,6 @@ export function useAgent({
           threadAssistantRef.current = saved.assistantId;
           setAssistantId(saved.assistantId);
           setAssistantOverride(saved.assistantId);
-          clearBlueRestoreBlock();
           await touchThread(value).catch((error: unknown) => addSystemEvent(`Session timestamp could not be saved: ${error instanceof Error ? error.message : String(error)}`));
           const msgs = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
           lastCountRef.current = msgs.length;
@@ -1553,6 +1354,7 @@ export function useAgent({
           addEvent({ type: "system", content: "Session restored. Send a message to continue." });
         }).catch((error: unknown) => {
           addEvent({ type: "system", content: `Could not restore this session: ${error instanceof Error ? error.message : String(error)}` });
+          lastCountRef.current = 0;
         }).finally(() => {
           restoringRef.current = false;
           setRestoring(false);
@@ -1563,7 +1365,7 @@ export function useAgent({
       // Case 3: Nothing to resume
       addEvent({ type: "system", content: "Nothing to resume." });
     },
-    [addEvent, processStream, handleStreamComplete, resetStreamState, prepareResume, apiUrl, clearBlueRestoreBlock],
+    [addEvent, processStream, handleStreamComplete, resetStreamState, prepareResume],
   );
 
   return {

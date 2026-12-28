@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { browserConfig } from "@/lib/browser-config";
+import { BrowserConfigProvider } from "@/lib/browser-config-context";
+import { Geist, Geist_Mono } from "next/font/google";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@/components/theme-provider";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "Mirage",
+  description: "Agent workspace for authorized security testing.",
+};
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>): Promise<React.ReactNode> {
+  await connection();
+  const config = browserConfig(process.env);
+
+  return (
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-full bg-background text-foreground">
+        <ThemeProvider
+          attribute="class"
+          forcedTheme="dark"
+          disableTransitionOnChange
+        >
+          <BrowserConfigProvider config={config}>
+            <TooltipProvider>{children}</TooltipProvider>
+          </BrowserConfigProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

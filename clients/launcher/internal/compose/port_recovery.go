@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/ui"
 )
 
 // Only retry daemon-confirmed loopback TCP bind failures. Never stop the owner.
@@ -22,12 +22,13 @@ var publishedPortKeys = map[string]map[int]string{
 	"postgres":  {5432: "POSTGRES_PORT"},
 	"neo4j":     {7474: "NEO4J_HTTP_PORT", 7687: "NEO4J_BOLT_PORT"},
 	"langgraph": {2024: "LANGGRAPH_PORT"},
+	"web":       {3000: "WEB_PORT", 3003: "TERMINAL_PORT"},
 	"skillogy":  {9100: "SKILLOGY_REST_PORT"},
 }
 
 // Recover from the effective Compose configuration, including overrides and
 // shell interpolation. Internal service DNS/ports never change; re-running up
-// rewires host URLs interpolated into consumers (the CLI) from the saved keys.
+// rewires host URLs interpolated into consumers (web, CLI) from the saved keys.
 func (c *Compose) recoverAllocatedPort(args []string, port string) error {
 	var rendered struct {
 		Services map[string]struct {
@@ -40,7 +41,7 @@ func (c *Compose) recoverAllocatedPort(args []string, port string) error {
 		} `json:"services"`
 	}
 	configArgs := append(c.baseArgs(), args[:slices.Index(args, "up")]...)
-	output, _, err := c.networkRecoveryOutput(c.Runtime.Bin, append(configArgs, "config", "--format", "json"))
+	output, _, err := c.networkRecoveryOutput(append(configArgs, "config", "--format", "json"))
 	if err != nil {
 		return fmt.Errorf("read published ports: %w", err)
 	}
@@ -83,7 +84,7 @@ func (c *Compose) recoverAllocatedPort(args []string, port string) error {
 		// changing the installation or reporting a successful remap.
 		previousEnv := c.ExtraEnv
 		c.ExtraEnv = append(slices.Clone(previousEnv), key+"="+value)
-		changed, _, renderErr := c.networkRecoveryOutput(c.Runtime.Bin, append(configArgs, "config", "--format", "json"))
+		changed, _, renderErr := c.networkRecoveryOutput(append(configArgs, "config", "--format", "json"))
 		c.ExtraEnv = previousEnv
 		if renderErr != nil {
 			listener.Close()

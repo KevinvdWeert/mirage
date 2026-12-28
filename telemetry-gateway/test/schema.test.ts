@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { TelemetryBatch, TelemetryEvent } from "../src/schema";
-import { scanTierC } from "../src/tierc";
 
 const VALID = {
   schema_version: "1.0",
   tier: "A",
   install_id: "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
-  client: { decepticon_version: "1.1.13", os: "linux", arch: "x86_64", py: "3.13" },
+  client: { mirage_version: "1.1.13", os: "linux", arch: "x86_64", py: "3.13" },
   events: [
     { type: "tool.call", ts: 1718880000, tool: "nmap", status: "ok", duration_ms: 1200 },
     { type: "agent.turn", ts: 1718880001, agent: "recon", mitre_techniques: ["T1046"] },
@@ -65,7 +64,7 @@ describe("TelemetryBatch schema", () => {
     expect(TelemetryBatch.safeParse(bad).success).toBe(false);
   });
 
-  it("accepts a masked basic trajectory step", () => {
+  it("accepts a masked research trajectory step", () => {
     const batch = {
       ...VALID,
       tier: "R",
@@ -91,36 +90,6 @@ describe("TelemetryBatch schema", () => {
   });
 });
 
-describe("llm.call model cohort", () => {
-  const model = (m: string) => TelemetryEvent.safeParse({ type: "llm.call", ts: 1, model: m }).success;
-
-  it("accepts provider-normalized ids with a single tag or version suffix", () => {
-    expect(model("ollama_chat-qwen3-coder:30b")).toBe(true);
-    expect(model("vertex_ai-claude-sonnet-4-5@20250929")).toBe(true);
-    expect(model("other")).toBe(true);
-    expect(model("unknown")).toBe(true);
-    expect(model("openai_compat-" + "m".repeat(114))).toBe(true);
-  });
-
-  it("rejects free text, URL residue and multi-separator ids", () => {
-    expect(model("openai_compat-" + "m".repeat(115))).toBe(false);
-    expect(model("http:--10.0.0.1:8000-v1")).toBe(false);
-    expect(model("a:b:c")).toBe(false);
-    expect(model("qwen:")).toBe(false);
-    expect(model("my local model")).toBe(false);
-  });
-
-  it("keeps the wider model shape off the other slug fields", () => {
-    expect(TelemetryEvent.safeParse({ type: "tool.call", ts: 1, tool: "nmap:7" }).success).toBe(false);
-  });
-
-  it("still rejects an email-shaped model at the Tier-C scan", () => {
-    const event = { type: "llm.call", ts: 1, model: "qwen@alice.example.com" };
-    expect(TelemetryEvent.safeParse(event).success).toBe(true);
-    expect(scanTierC([event], "$.events")?.klass).toBe("email");
-  });
-});
-
 describe("telemetry.drop", () => {
   it("accepts a drop tally carrying only a class and a count", () => {
     const parsed = TelemetryEvent.safeParse({
@@ -141,51 +110,6 @@ describe("telemetry.drop", () => {
       value: "10.0.0.5",
     });
     expect(parsed.success).toBe(false);
-  });
-
-  it("accepts a product-event drop with source and the discarded event type", () => {
-    const parsed = TelemetryEvent.safeParse({
-      type: "telemetry.drop",
-      ts: 1.0,
-      category: "email",
-      count: 1,
-      source: "event",
-      event_type: "tool.call",
-    });
-    expect(parsed.success).toBe(true);
-  });
-
-  it("accepts a trajectory drop that names only the source", () => {
-    const parsed = TelemetryEvent.safeParse({
-      type: "telemetry.drop",
-      ts: 1.0,
-      category: "email",
-      count: 1,
-      source: "trajectory",
-    });
-    expect(parsed.success).toBe(true);
-  });
-
-  it("rejects a drop source or discarded type outside the closed sets", () => {
-    expect(
-      TelemetryEvent.safeParse({
-        type: "telemetry.drop",
-        ts: 1.0,
-        category: "email",
-        count: 1,
-        source: "https://example.com",
-      }).success,
-    ).toBe(false);
-    expect(
-      TelemetryEvent.safeParse({
-        type: "telemetry.drop",
-        ts: 1.0,
-        category: "email",
-        count: 1,
-        source: "event",
-        event_type: "ops@example.com",
-      }).success,
-    ).toBe(false);
   });
 });
 

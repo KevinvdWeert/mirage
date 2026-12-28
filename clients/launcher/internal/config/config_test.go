@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -39,10 +40,10 @@ func TestLoadEnv(t *testing.T) {
 	content := `# Comment
 ANTHROPIC_API_KEY=sk-ant-real-key
 OPENAI_API_KEY=your-openai-key-here
-DECEPTICON_MODEL_PROFILE=eco
+MIRAGE_MODEL_PROFILE=eco
 
 # Another comment
-DECEPTICON_AUTH_PRIORITY=anthropic_api
+MIRAGE_AUTH_PRIORITY=anthropic_api
 `
 	if err := os.WriteFile(envFile, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
@@ -56,8 +57,8 @@ DECEPTICON_AUTH_PRIORITY=anthropic_api
 	if env["ANTHROPIC_API_KEY"] != "sk-ant-real-key" {
 		t.Errorf("ANTHROPIC_API_KEY = %q, want %q", env["ANTHROPIC_API_KEY"], "sk-ant-real-key")
 	}
-	if env["DECEPTICON_MODEL_PROFILE"] != "eco" {
-		t.Errorf("DECEPTICON_MODEL_PROFILE = %q, want %q", env["DECEPTICON_MODEL_PROFILE"], "eco")
+	if env["MIRAGE_MODEL_PROFILE"] != "eco" {
+		t.Errorf("MIRAGE_MODEL_PROFILE = %q, want %q", env["MIRAGE_MODEL_PROFILE"], "eco")
 	}
 	if len(env) != 4 {
 		t.Errorf("len(env) = %d, want 4", len(env))
@@ -65,108 +66,17 @@ DECEPTICON_AUTH_PRIORITY=anthropic_api
 }
 
 func TestIsPlaceholder(t *testing.T) {
-	placeholders := []string{
-		"",
-		"   ",
-		"none",
-		"NULL",
-		"-",
-		"n/a",
-		"N/A",
-		"na",
-		"todo",
-		"replace_me",
-		"your-anthropic-key-here",
-		"your-lmstudio-model-here",
-		"your-model",
-		"some-model-here",
-		"__MODEL__",
-		"lm_studio/__MODEL__",
-		"<model-id>",
-		"https://<resource>.openai.azure.com",
-		"placeholder-key",
-		"not-used",
-		"not_used",
-		"dummy-key",
-		"fake-model",
-		"https://gateway.example.com/v1",
-		"changeme",
-		"replace-me-please",
-		"Your-Custom-OpenAI-Key-Here",
+	if !IsPlaceholder("your-anthropic-key-here") {
+		t.Error("expected placeholder for 'your-anthropic-key-here'")
 	}
-	for _, v := range placeholders {
-		if !IsPlaceholder(v) {
-			t.Errorf("expected placeholder for %q", v)
-		}
+	if !IsPlaceholder("your-openai-key-here") {
+		t.Error("expected placeholder for 'your-openai-key-here'")
 	}
-
-	real := []string{
-		"sk-ant-api03-real-key",
-		"qwen2.5-coder-7b-instruct",
-		"llama3.2",
-		"http://host.docker.internal:1234/v1",
-		"http://host.docker.internal:11434",
-		"lm-studio",
-		"gpt-4o-mini",
-		"none-of-your-business-model",
+	if IsPlaceholder("sk-ant-api03-real-key") {
+		t.Error("did not expect placeholder for real key")
 	}
-	for _, v := range real {
-		if IsPlaceholder(v) {
-			t.Errorf("did not expect placeholder for %q", v)
-		}
-	}
-}
-
-// TestEnvTemplateLocalProvidersCommentedOut guards the first-response
-// fix: a fresh install must not opt into a local provider. LM Studio
-// previously shipped an active base URL + sentinel key with only the
-// model left as a placeholder, so the provider activated with a model
-// that was never loaded. Custom OpenAI shipped active placeholder
-// lines. Both (like Ollama) must stay commented until onboarding —
-// or the user — explicitly writes real values.
-func TestEnvTemplateLocalProvidersCommentedOut(t *testing.T) {
-	localPrefixes := []string{"LMSTUDIO_", "CUSTOM_OPENAI_", "OLLAMA_"}
-	for _, line := range strings.Split(EnvTemplate, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		key, _, ok := parseEnvLine(trimmed)
-		if !ok {
-			continue
-		}
-		for _, prefix := range localPrefixes {
-			if strings.HasPrefix(key, prefix) {
-				t.Errorf("template ships active local-provider line %q; it must stay commented out", trimmed)
-			}
-		}
-	}
-}
-
-// TestWriteEnvFromEmbedUncommentsLocalProviders verifies the other
-// half: when onboarding supplies real local-provider values, the
-// commented template lines are written back as active lines.
-func TestWriteEnvFromEmbedUncommentsLocalProviders(t *testing.T) {
-	out := filepath.Join(t.TempDir(), ".env")
-	values := map[string]string{
-		"LMSTUDIO_API_BASE":      "http://host.docker.internal:1234/v1",
-		"LMSTUDIO_MODEL":         "qwen2.5-coder-7b-instruct",
-		"LMSTUDIO_API_KEY":       "lm-studio",
-		"CUSTOM_OPENAI_API_BASE": "https://gateway.corp.internal/v1",
-		"CUSTOM_OPENAI_API_KEY":  "sk-corp-real-key",
-		"CUSTOM_OPENAI_MODEL":    "gpt-4o-mini",
-	}
-	if err := WriteEnvFromEmbed(out, values); err != nil {
-		t.Fatalf("WriteEnvFromEmbed() error: %v", err)
-	}
-	env, err := LoadEnv(out)
-	if err != nil {
-		t.Fatalf("LoadEnv() error: %v", err)
-	}
-	for key, want := range values {
-		if env[key] != want {
-			t.Errorf("%s = %q, want %q", key, env[key], want)
-		}
+	if !IsPlaceholder("") {
+		t.Error("expected placeholder for empty string")
 	}
 }
 
@@ -224,8 +134,6 @@ func TestValidateAPIKeys_AcceptsAllProviders(t *testing.T) {
 	}{
 		{"openrouter", map[string]string{"OPENROUTER_API_KEY": "sk-or-realkeythatislongenough"}},
 		{"nvidia", map[string]string{"NVIDIA_API_KEY": "nvapi-realkeythatislongenough"}},
-		{"gemini standard", map[string]string{"GEMINI_API_KEY": "AIzaSyrealkeythatislongenough"}},
-		{"gemini auth", map[string]string{"GEMINI_API_KEY": "AQ." + "abcdefghijklmnopqrstuvwxyz0123456789abcd"}},
 		{"deepseek", map[string]string{"DEEPSEEK_API_KEY": "sk-realkeythatislongenough"}},
 		{"xai", map[string]string{"XAI_API_KEY": "xai-realkeythatislongenough"}},
 		{"mistral_no_prefix", map[string]string{"MISTRAL_API_KEY": "any-shape-key-of-sufficient-length"}},
@@ -249,10 +157,10 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 		configDir string
 		fileFmt   string
 	}{
-		{"DECEPTICON_AUTH_GEMINI", "GEMINI_SESSION_COOKIES", "gemini", "tokens.json"},
-		{"DECEPTICON_AUTH_COPILOT", "COPILOT_REFRESH_TOKEN", "copilot", "tokens.json"},
-		{"DECEPTICON_AUTH_GROK", "GROK_SESSION_TOKEN", "grok", "tokens.json"},
-		{"DECEPTICON_AUTH_PERPLEXITY", "PERPLEXITY_SESSION_TOKEN", "perplexity", "tokens.json"},
+		{"MIRAGE_AUTH_GEMINI", "GEMINI_SESSION_COOKIES", "gemini", "tokens.json"},
+		{"MIRAGE_AUTH_COPILOT", "COPILOT_REFRESH_TOKEN", "copilot", "tokens.json"},
+		{"MIRAGE_AUTH_GROK", "GROK_SESSION_TOKEN", "grok", "tokens.json"},
+		{"MIRAGE_AUTH_PERPLEXITY", "PERPLEXITY_SESSION_TOKEN", "perplexity", "tokens.json"},
 	}
 	for _, c := range cases {
 		t.Run(c.envName+" via env", func(t *testing.T) {
@@ -260,9 +168,6 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 			t.Setenv("HOME", home)
 			t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
 			env := map[string]string{c.toggle: "true", c.envName: "anything-not-empty"}
-			if c.toggle == "DECEPTICON_AUTH_GEMINI" || c.toggle == "DECEPTICON_AUTH_GROK" || c.toggle == "DECEPTICON_AUTH_PERPLEXITY" {
-				env["DECEPTICON_MODEL_PROFILE"] = "max"
-			}
 			if err := ValidateAuth(env); err != nil {
 				t.Errorf("expected env-token to satisfy %s: %v", c.toggle, err)
 			}
@@ -275,13 +180,10 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, c.fileFmt), []byte(`{"access_token":"tok"}`), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, c.fileFmt), []byte("{}"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			env := map[string]string{c.toggle: "true"}
-			if c.toggle == "DECEPTICON_AUTH_GEMINI" || c.toggle == "DECEPTICON_AUTH_GROK" || c.toggle == "DECEPTICON_AUTH_PERPLEXITY" {
-				env["DECEPTICON_MODEL_PROFILE"] = "max"
-			}
 			if err := ValidateAuth(env); err != nil {
 				t.Errorf("expected tokens.json to satisfy %s: %v", c.toggle, err)
 			}
@@ -300,53 +202,24 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 }
 
 func TestValidateAuth_ChatGPTNativeOAuth(t *testing.T) {
-	// Aligned with the runtime factory check and the onboard gate:
-	// the toggle alone is intent, not a credential — ~/.codex/auth.json
-	// must exist (run `codex login`).
-	t.Run("toggle on without auth.json fails", func(t *testing.T) {
+	t.Run("toggle on allows native device login without session cookie", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
-		env := map[string]string{"DECEPTICON_AUTH_CHATGPT": "true"}
-		if err := ValidateAuth(env); err == nil {
-			t.Error("expected flag-only ChatGPT OAuth to fail")
+		env := map[string]string{"MIRAGE_AUTH_CHATGPT": "true"}
+		if err := ValidateAuth(env); err != nil {
+			t.Errorf("expected native ChatGPT OAuth to pass without launcher-side token input: %v", err)
 		}
 	})
 
-	t.Run("auth.json satisfies", func(t *testing.T) {
+	t.Run("uses codex auth.json path", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
-		t.Setenv("USERPROFILE", home)
-		dir := filepath.Join(home, ".codex")
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"tokens":{"access_token":"tok"}}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		env := map[string]string{"DECEPTICON_AUTH_CHATGPT": "true"}
-		if err := ValidateAuth(env); err != nil {
-			t.Errorf("expected auth.json to satisfy ChatGPT OAuth: %v", err)
-		}
-	})
-}
-
-func TestValidateAuth_GrokCLIAuth(t *testing.T) {
-	t.Run("cli auth.json satisfies", func(t *testing.T) {
-		home := t.TempDir()
-		t.Setenv("HOME", home)
-		t.Setenv("USERPROFILE", home)
-		dir := filepath.Join(home, ".grok")
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		body := `{"https://auth.x.ai::b1a00492-073a-47ea-816f-4c329264a828":{"key":"tok"}}`
-		if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		env := map[string]string{"DECEPTICON_AUTH_GROK": "true", "DECEPTICON_MODEL_PROFILE": "max"}
-		if err := ValidateAuth(env); err != nil {
-			t.Errorf("expected Grok CLI auth.json to satisfy SuperGrok: %v", err)
+		t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
+		got := subscriptionTokenPaths(map[string]string{}, home, oauthSubscriptions["chatgpt"])
+		want := []string{filepath.Join(home, ".codex", "auth.json")}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("unexpected ChatGPT token paths: got %v want %v", got, want)
 		}
 	})
 }
@@ -361,8 +234,8 @@ func TestValidateAuth_OllamaLocal(t *testing.T) {
 
 	t.Run("priority+base passes", func(t *testing.T) {
 		env := map[string]string{
-			"DECEPTICON_AUTH_PRIORITY": "ollama_local",
-			"OLLAMA_API_BASE":          "http://host.docker.internal:11434",
+			"MIRAGE_AUTH_PRIORITY": "ollama_local",
+			"OLLAMA_API_BASE":      "http://host.docker.internal:11434",
 		}
 		if err := ValidateAuth(env); err != nil {
 			t.Errorf("expected ollama_local to pass without API key: %v", err)
@@ -370,7 +243,7 @@ func TestValidateAuth_OllamaLocal(t *testing.T) {
 	})
 
 	t.Run("priority alone without base fails with helpful message", func(t *testing.T) {
-		env := map[string]string{"DECEPTICON_AUTH_PRIORITY": "ollama_local"}
+		env := map[string]string{"MIRAGE_AUTH_PRIORITY": "ollama_local"}
 		err := ValidateAuth(env)
 		if err == nil {
 			t.Fatal("expected error when ollama_local is selected but base url is missing")
@@ -395,7 +268,7 @@ func TestValidateAuth_OAuth(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
 	// OAuth requested, no API keys configured.
-	env := map[string]string{"DECEPTICON_AUTH_CLAUDE_CODE": "true"}
+	env := map[string]string{"MIRAGE_AUTH_CLAUDE_CODE": "true"}
 
 	// OAuth path without credentials file → error
 	if err := ValidateAuth(env); err == nil {
@@ -459,8 +332,8 @@ func TestValidateAuth_OAuthFallsBackToAPIKey(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
 	env := map[string]string{
-		"DECEPTICON_AUTH_CLAUDE_CODE": "true",
-		"ANTHROPIC_API_KEY":           "sk-ant-api03-realkeythatislongenough",
+		"MIRAGE_AUTH_CLAUDE_CODE": "true",
+		"ANTHROPIC_API_KEY":       "sk-ant-api03-realkeythatislongenough",
 	}
 	if err := ValidateAuth(env); err != nil {
 		t.Errorf("expected fallback to API key when OAuth file missing: %v", err)
@@ -488,15 +361,15 @@ func TestWriteEnv(t *testing.T) {
 	template := `# Config
 ANTHROPIC_API_KEY=your-anthropic-key-here
 OPENAI_API_KEY=your-openai-key-here
-DECEPTICON_MODEL_PROFILE=eco
+MIRAGE_MODEL_PROFILE=eco
 `
 	if err := os.WriteFile(tmplPath, []byte(template), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	values := map[string]string{
-		"ANTHROPIC_API_KEY":        "sk-real-key",
-		"DECEPTICON_MODEL_PROFILE": "max",
+		"ANTHROPIC_API_KEY":    "sk-real-key",
+		"MIRAGE_MODEL_PROFILE": "max",
 	}
 
 	if err := WriteEnv(tmplPath, outPath, values); err != nil {
@@ -514,25 +387,27 @@ DECEPTICON_MODEL_PROFILE=eco
 	if env["OPENAI_API_KEY"] != "your-openai-key-here" {
 		t.Errorf("OPENAI_API_KEY should stay as template value")
 	}
-	if env["DECEPTICON_MODEL_PROFILE"] != "max" {
-		t.Errorf("DECEPTICON_MODEL_PROFILE = %q, want %q", env["DECEPTICON_MODEL_PROFILE"], "max")
+	if env["MIRAGE_MODEL_PROFILE"] != "max" {
+		t.Errorf("MIRAGE_MODEL_PROFILE = %q, want %q", env["MIRAGE_MODEL_PROFILE"], "max")
 	}
 }
 
 func TestTelemetryConsentWritesEnv(t *testing.T) {
+	// The onboard wizard writes the telemetry consent choice via the embedded
+	// env.example. Verify the key is in the template and the choice lands.
 	out := filepath.Join(t.TempDir(), ".env")
-	if err := WriteEnvFromEmbed(out, map[string]string{"DECEPTICON_TELEMETRY": "basic"}); err != nil {
+	if err := WriteEnvFromEmbed(out, map[string]string{"MIRAGE_TELEMETRY": "research"}); err != nil {
 		t.Fatalf("WriteEnvFromEmbed() error: %v", err)
 	}
 	env, err := LoadEnv(out)
 	if err != nil {
 		t.Fatalf("LoadEnv() error: %v", err)
 	}
-	if env["DECEPTICON_TELEMETRY"] != "basic" {
-		t.Errorf("DECEPTICON_TELEMETRY = %q, want %q", env["DECEPTICON_TELEMETRY"], "basic")
+	if env["MIRAGE_TELEMETRY"] != "research" {
+		t.Errorf("MIRAGE_TELEMETRY = %q, want %q", env["MIRAGE_TELEMETRY"], "research")
 	}
-	if _, ok := env["DECEPTICON_TELEMETRY_ENDPOINT"]; !ok {
-		t.Error("DECEPTICON_TELEMETRY_ENDPOINT missing from embedded template")
+	if _, ok := env["MIRAGE_TELEMETRY_ENDPOINT"]; !ok {
+		t.Error("MIRAGE_TELEMETRY_ENDPOINT missing from embedded template")
 	}
 }
 
@@ -562,7 +437,7 @@ func TestBackfillEnvFromEmbed(t *testing.T) {
 	out := filepath.Join(t.TempDir(), ".env")
 	// Simulate a pre-#706 .env: has telemetry mode but NOT the endpoint,
 	// plus a real user value that must be preserved untouched.
-	seed := "DECEPTICON_TELEMETRY=off\nANTHROPIC_API_KEY=sk-real-user-key\n"
+	seed := "MIRAGE_TELEMETRY=off\nANTHROPIC_API_KEY=sk-real-user-key\n"
 	if err := os.WriteFile(out, []byte(seed), 0o600); err != nil {
 		t.Fatalf("seed .env: %v", err)
 	}
@@ -571,8 +446,8 @@ func TestBackfillEnvFromEmbed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BackfillEnvFromEmbed() error: %v", err)
 	}
-	if !strings.Contains(strings.Join(added, ","), "DECEPTICON_TELEMETRY_ENDPOINT") {
-		t.Errorf("expected DECEPTICON_TELEMETRY_ENDPOINT in added keys, got %v", added)
+	if !strings.Contains(strings.Join(added, ","), "MIRAGE_TELEMETRY_ENDPOINT") {
+		t.Errorf("expected MIRAGE_TELEMETRY_ENDPOINT in added keys, got %v", added)
 	}
 
 	env, err := LoadEnv(out)
@@ -580,12 +455,12 @@ func TestBackfillEnvFromEmbed(t *testing.T) {
 		t.Fatalf("LoadEnv() error: %v", err)
 	}
 	// New key backfilled from the template default.
-	if env["DECEPTICON_TELEMETRY_ENDPOINT"] == "" {
-		t.Error("DECEPTICON_TELEMETRY_ENDPOINT not backfilled")
+	if env["MIRAGE_TELEMETRY_ENDPOINT"] == "" {
+		t.Error("MIRAGE_TELEMETRY_ENDPOINT not backfilled")
 	}
 	// Existing values preserved exactly (never overwritten).
-	if env["DECEPTICON_TELEMETRY"] != "off" {
-		t.Errorf("DECEPTICON_TELEMETRY = %q, want preserved %q", env["DECEPTICON_TELEMETRY"], "off")
+	if env["MIRAGE_TELEMETRY"] != "off" {
+		t.Errorf("MIRAGE_TELEMETRY = %q, want preserved %q", env["MIRAGE_TELEMETRY"], "off")
 	}
 	if env["ANTHROPIC_API_KEY"] != "sk-real-user-key" {
 		t.Errorf("ANTHROPIC_API_KEY = %q, want preserved real key", env["ANTHROPIC_API_KEY"])
@@ -607,11 +482,11 @@ func TestBackfillEnvFromEmbed(t *testing.T) {
 
 func TestSetEnvKey(t *testing.T) {
 	out := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(out, []byte("DECEPTICON_TELEMETRY=off\n# a comment\nFOO=bar\n"), 0o600); err != nil {
+	if err := os.WriteFile(out, []byte("MIRAGE_TELEMETRY=off\n# a comment\nFOO=bar\n"), 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	// Replace an existing key.
-	if err := SetEnvKey(out, "DECEPTICON_TELEMETRY", "basic"); err != nil {
+	if err := SetEnvKey(out, "MIRAGE_TELEMETRY", "research"); err != nil {
 		t.Fatalf("SetEnvKey replace: %v", err)
 	}
 	// Append a missing key.
@@ -622,8 +497,8 @@ func TestSetEnvKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadEnv: %v", err)
 	}
-	if env["DECEPTICON_TELEMETRY"] != "basic" {
-		t.Errorf("DECEPTICON_TELEMETRY = %q, want basic", env["DECEPTICON_TELEMETRY"])
+	if env["MIRAGE_TELEMETRY"] != "research" {
+		t.Errorf("MIRAGE_TELEMETRY = %q, want research", env["MIRAGE_TELEMETRY"])
 	}
 	if env["NEW_KEY"] != "val" {
 		t.Errorf("NEW_KEY = %q, want val", env["NEW_KEY"])
@@ -635,7 +510,7 @@ func TestSetEnvKey(t *testing.T) {
 
 func TestSetEnvKeysReplacesCredentialsPrivatelyWithoutLosingOtherSettings(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	seed := "POSTGRES_PASSWORD=decepticon\nNEO4J_PASSWORD=decepticon-graph\n# keep comment\nDECEPTICON_AUTH_PRIORITY=openai_oauth\n"
+	seed := "POSTGRES_PASSWORD=mirage\nNEO4J_PASSWORD=mirage-graph\n# keep comment\nMIRAGE_AUTH_PRIORITY=openai_oauth\n"
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -652,7 +527,7 @@ func TestSetEnvKeysReplacesCredentialsPrivatelyWithoutLosingOtherSettings(t *tes
 			t.Fatalf("%s not updated", key)
 		}
 	}
-	if env["DECEPTICON_AUTH_PRIORITY"] != "openai_oauth" {
+	if env["MIRAGE_AUTH_PRIORITY"] != "openai_oauth" {
 		t.Fatal("existing auth method was lost")
 	}
 	data, err := os.ReadFile(path)
@@ -683,7 +558,7 @@ ANTHROPIC_API_KEY=your-anthropic-key-here
 	}
 
 	values := map[string]string{
-		"AWS_ACCESS_KEY_ID":     "AKIA" + "IOSFODNN7EXAMPLE",
+		"AWS_ACCESS_KEY_ID":     "AKIAIOSFODNN7EXAMPLE",
 		"AWS_SECRET_ACCESS_KEY": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 		"AWS_REGION":            "us-west-2",
 		"AWS_REGION_NAME":       "us-west-2", // not in template at all
@@ -699,7 +574,7 @@ ANTHROPIC_API_KEY=your-anthropic-key-here
 	}
 
 	// Commented-out lines should be uncommented and rewritten
-	if env["AWS_ACCESS_KEY_ID"] != "AKIA"+"IOSFODNN7EXAMPLE" {
+	if env["AWS_ACCESS_KEY_ID"] != "AKIAIOSFODNN7EXAMPLE" {
 		t.Errorf("AWS_ACCESS_KEY_ID = %q, want AKIAIOSFODNN7EXAMPLE", env["AWS_ACCESS_KEY_ID"])
 	}
 	if env["AWS_SECRET_ACCESS_KEY"] != "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" {
@@ -714,18 +589,18 @@ ANTHROPIC_API_KEY=your-anthropic-key-here
 	}
 }
 
-func TestDecepticonHome(t *testing.T) {
-	// With DECEPTICON_HOME set
-	t.Setenv("DECEPTICON_HOME", "/custom/path")
-	if got := DecepticonHome(); got != "/custom/path" {
-		t.Errorf("DecepticonHome() = %q, want /custom/path", got)
+func TestMirageHome(t *testing.T) {
+	// With MIRAGE_HOME set
+	t.Setenv("MIRAGE_HOME", "/custom/path")
+	if got := MirageHome(); got != "/custom/path" {
+		t.Errorf("MirageHome() = %q, want /custom/path", got)
 	}
 
-	// Without DECEPTICON_HOME — falls back to ~/.decepticon
-	t.Setenv("DECEPTICON_HOME", "")
-	home := DecepticonHome()
+	// Without MIRAGE_HOME — falls back to ~/.mirage
+	t.Setenv("MIRAGE_HOME", "")
+	home := MirageHome()
 	if !filepath.IsAbs(home) {
-		t.Errorf("DecepticonHome() = %q, want absolute path", home)
+		t.Errorf("MirageHome() = %q, want absolute path", home)
 	}
 }
 

@@ -1,66 +1,36 @@
 # Getting Started
 
-The installer selects a [published OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest),
-not the source on `main`. Use the guide at your installed version's tag for the
-matching commands. See [version history](../CHAGELOG.md) for unreleased changes.
-
 ## Prerequisites
 
-- [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2
+- Linux with [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2
+- Node.js 22 or newer and Go 1.25 or newer
 - An LLM provider credential — one of:
   - **Tier-mapped API keys** (works out of the box): Anthropic, OpenAI, Google Gemini, MiniMax, DeepSeek, xAI, Mistral, OpenRouter, Nvidia NIM
   - **Local LLM**: Ollama (`OLLAMA_API_BASE` + `OLLAMA_MODEL`)
   - **Subscription OAuth** (no per-token billing): Claude Max/Pro/Team, ChatGPT Pro/Plus/Team, Gemini Advanced, Microsoft Copilot Pro, xAI SuperGrok, Perplexity Pro
-  - **Other providers** (Groq, Cohere, Together, Fireworks, Perplexity API, Azure, AWS Bedrock, Replicate, custom OpenAI-compatible gateway): supported via `DECEPTICON_MODEL` / `DECEPTICON_LITELLM_MODELS` ad-hoc registration
+  - **Other providers** (Groq, Cohere, Together, Fireworks, Perplexity API, Azure, AWS Bedrock, Replicate, custom OpenAI-compatible gateway): supported via `MIRAGE_MODEL` / `MIRAGE_LITELLM_MODELS` ad-hoc registration
 
-That's it. Everything else runs inside containers.
+Everything else runs inside containers.
 
 ---
 
 ## Install
 
-> **Windows:** If SmartScreen warns you or Microsoft Defender flags a file or
-> script, stop and record the exact message and filename. Keep protections
-> enabled and leave quarantined files in place. See the
-> [Windows warning and verification guide](setup-guide.md#windows-security-warnings-inspect-before-running).
-
-Download and read the installer, then run the reviewed file:
-
 ```bash
-curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
-less /tmp/decepticon-install.sh
-bash /tmp/decepticon-install.sh
+git clone https://github.com/KevinvdWeert/mirage.git
+cd mirage
+make install
 ```
 
-This installs the `decepticon` CLI to your system. The shortcut
-`curl -fsSL https://decepticon.red/install | bash` skips that review.
-
-### Windows (PowerShell, native)
-
-Download and inspect the installer before running it:
-
-```powershell
-$installer = Join-Path $env:TEMP 'decepticon-install.ps1'
-Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
-$installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
-$installerSource
-```
-
-After reviewing the displayed script, keep the same PowerShell session open
-and run that same reviewed script text:
-
-```powershell
-& ([scriptblock]::Create($installerSource))
-decepticon onboard
-decepticon
-```
+This builds the agent backend and installs its launcher, the Mirage app and the `mirage` command. The first build
+takes a while and needs several GB of disk space.
 
 ---
 
 ## Configure
 
 ```bash
-decepticon onboard
+mirage cli onboard
 ```
 
 The interactive setup wizard guides you through:
@@ -71,11 +41,9 @@ The interactive setup wizard guides you through:
 4. **Model Profile** — `eco` (balanced), `max` (performance), `test` (development)
 5. **LangSmith** — Optional tracing for LLM observability
 
-The wizard also asks about [basic telemetry](../TELEMETRY.md), separately from LangSmith. Fresh installs preselect sharing. Basic telemetry can include your own objectives, commands, and observations after masking. Select **No** to decline sharing.
-
 For detailed provider setup including OAuth configuration, see [Setup Guide](setup-guide.md).
 
-Configuration is saved to `~/.decepticon/.env`. Run `decepticon onboard --reset` to reconfigure.
+Configuration is saved to `~/.mirage/.env`. Run `mirage cli onboard --reset` to reconfigure.
 
 ---
 
@@ -83,26 +51,31 @@ Configuration is saved to `~/.decepticon/.env`. Run `decepticon onboard --reset`
 
 **Terminal CLI** (default):
 ```bash
-decepticon
+mirage cli
 ```
 
-Starts the core management and sandbox services, then opens the interactive terminal UI. Specialist services such as the C2 server start on demand.
+Starts the core management and sandbox services, then opens the interactive terminal UI. Specialist services such as the C2 server and web dashboard start on demand.
+
+**Web Dashboard** (browser, optional):
+
+From the terminal UI, run `/web` (or `/web up`) to start the dashboard. It is then reachable at `http://localhost:3000`.
 
 ---
 
 ## First Real Engagement
 
-1. Launch Decepticon (`decepticon`).
-2. In the CLI, choose **New engagement**, enter its name, in-scope targets and exclusions, then review the normalized scope. Optional discovery suggestions are included only when selected. The launcher writes the machine RoE and opens Red. No prewritten scope file or Plan session is required for this path. For an existing engagement with missing scope, import a reviewed RoE with `/scope import <file> --confirm`. There is no separate `/mode red approve` command.
+1. Launch Mirage (`mirage cli`). To use the browser UI, run `/web` and open <http://localhost:3000>.
+2. In the CLI, choose **New engagement**, enter its name, in-scope targets and exclusions, then review the normalized scope. Optional discovery suggestions are included only when selected. The launcher writes the machine RoE and opens Red. No prewritten scope file or Plan session is required for this path. For an existing engagement with missing scope, import a reviewed RoE with `/scope import <file> --confirm`. There is no separate `/mode red approve` command. The web dashboard uses its own engagement setup form.
 3. Direct approved Red does not require planning documents. Use `/plan` (or `/mode plan`) explicitly for optional Soundwave discussion and planning, then send your planning message; publication leaves you in Plan. See [engagement workflow](engagement-workflow.md) and [RoE provisioning](roe-provisioning.md).
-4. Use `/mode plan`, `/mode red`, or `/mode blue` within the CLI session. Red runs specialist operations under the approved RoE. Blue investigation needs a connected local sensor.
+4. Use `/mode plan`, `/mode red`, or `/mode blue` within the CLI session, or the web live-view selector. Red runs specialist operations under the approved RoE; Blue investigation needs a connected local sensor.
 
 The CLI accepts network targets such as domains, URLs, IPs/CIDRs and supported
 globs, normalizes them to host-level scope, and previews dropped or expanded
-entries. The OSS installer does not ship a web dashboard. See
+entries. The web form has a separate stricter root-URL/IP-range validator;
+its constraints are not the CLI's target contract. See
 [engagement workflow](engagement-workflow.md) and [RoE provisioning](roe-provisioning.md).
 
-> **Important**: Only run Decepticon against systems you own or have explicit written authorization to test. See the disclaimer in the main README.
+> **Important**: Only run Mirage against systems you own or have explicit written authorization to test. See the disclaimer in the main README.
 
 ### Find your way around the chat
 
@@ -134,25 +107,19 @@ for aliases and Blue sensor commands.
 ## Stopping Services
 
 ```bash
-decepticon stop     # Stop all services, keep data
-make clean          # Stop services, remove this project's Compose volumes, delete .dogfood/
+mirage cli stop     # Stop all services, keep data
+make clean          # Stop + remove all volumes (resets everything)
 ```
-
-`make clean` tears down the installed Compose project and the development
-project, then deletes `.dogfood/`. It removes named volumes labeled for
-those projects. Host files such as `~/.decepticon/.env` and
-`~/.decepticon/workspace/` stay in place, and data already sent to
-external services is not retracted. See [TELEMETRY.md](../TELEMETRY.md).
 
 ---
 
 ## Check Service Status
 
 ```bash
-decepticon status        # Show running services
-decepticon logs          # Follow the langgraph service logs (default)
-decepticon logs litellm  # Follow a specific service's logs
-decepticon kg-health     # Diagnose the Quantum runtime and knowledge graph
+mirage cli status        # Show running services
+mirage cli logs          # Follow LangGraph logs (default)
+mirage cli logs litellm  # Follow a specific service's logs
+mirage cli kg-health     # Diagnose the Neo4j knowledge graph
 ```
 
 ---
@@ -166,4 +133,5 @@ decepticon kg-health     # Diagnose the Quantum runtime and knowledge graph
 | Agent roles and middleware | [Agents](agents.md) |
 | Model profiles and fallback chain | [Models](models.md) |
 | Engagement workflow (RoE → Execution) | [Engagement Workflow](engagement-workflow.md) |
-| Contributing to Decepticon | [Contributing](contributing.md) |
+| Web dashboard features | [Web Dashboard](web-dashboard.md) |
+| Contributing to Mirage | [Contributing](contributing.md) |

@@ -3,20 +3,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      candidate_run:
-        description: "Successful candidate build run ID for the selected tag"
-        required: true
-        type: string
-      candidate_sha256:
-        description: "SHA-256 of the qualified release-candidate.txt"
-        required: true
-        type: string
-
-concurrency:
-  group: oss-release-${{ github.ref }}
-  cancel-in-progress: false
 
 permissions:
   contents: write   # required for sbom-action to attach SBOMs to release assets
@@ -25,12 +11,23 @@ permissions:
   attestations: write
 
 jobs:
-  build-python:
-    name: Build candidate wheels and sdists
-    if: github.event_name == 'push'
+  # Publish all three workspace wheels (mirage-core, mirage,
+  # mirage-sdk) to PyPI via Trusted Publishing (OIDC). Lockstep
+  # release per spec §13.1 — all three share one version string and
+  # publish in one job so the dependency closure is consistent.
+  #
+  # PyPI side requires a Trusted Publisher config per project on
+  # pypi.org before the first successful publish:
+  #   - mirage-core  -> repo KevinvdWeert/mirage, workflow release.yml
+  #   - mirage       -> same
+  #   - mirage-sdk   -> same
+  # See: https://docs.pypi.org/trusted-publishers/
+  publish-pypi:
+    name: Publish three workspace wheels to PyPI
     runs-on: ubuntu-latest
+    environment: pypi-release
     permissions:
-      contents: read
+      id-token: write   # PyPI Trusted Publishing (OIDC) — no API token
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
@@ -41,33 +38,53 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3.2.4
         with:
-          version: "0.13.14"
+          version: "0.8.15"
 
       - name: Stamp version from the tag across the workspace
-        run: bash scripts/stamp-python-release.sh
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # All four pyprojects share one version string per spec §13.1
+          # (lockstep release). Root umbrella stays at the sentinel since
+          # it doesn't ship as a wheel, but stamping it keeps uv build
+          # invariants happy.
+          sed -i 's/^version = "[^"]*"/version = "'"$version"'"/' \
+              pyproject.toml \
+              packages/mirage-core/pyproject.toml \
+              packages/mirage/pyproject.toml \
+              packages/mirage-sdk/pyproject.toml
+          sed -i 's/"mirage-core"/"mirage-core=='"$version"'"/' \
+              packages/mirage/pyproject.toml \
+              packages/mirage-sdk/pyproject.toml
+          sed -i 's/"mirage"/"mirage=='"$version"'"/' \
+              packages/mirage-sdk/pyproject.toml
 
       - name: Build three workspace wheels + sdists
         run: |
           # uv build --all-packages from the workspace root produces wheel
           # + sdist for every workspace member into ./dist/:
-          #   dist/decepticon_core-<v>-py3-none-any.whl  + .tar.gz
-          #   dist/decepticon-<v>-py3-none-any.whl       + .tar.gz
-          #   dist/decepticon_sdk-<v>-py3-none-any.whl   + .tar.gz
+          #   dist/mirage_core-<v>-py3-none-any.whl  + .tar.gz
+          #   dist/mirage-<v>-py3-none-any.whl       + .tar.gz
+          #   dist/mirage_sdk-<v>-py3-none-any.whl   + .tar.gz
           uv build --all-packages
 
-      - name: Store candidate Python distributions
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Publish to PyPI (all three wheels atomically)
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1
         with:
-          name: python-dist
-          path: dist/*
-          if-no-files-found: error
+          # Idempotent re-runs: if a version is already on PyPI (e.g. a
+          # partial-failure re-tag after Docker jobs needed to rebuild),
+          # skip the upload instead of failing the workflow. PyPI itself
+          # still forbids overwriting an existing version's files.
+          skip-existing: true
+          # ``dist/`` carries wheels + sdists for all three packages — the
+          # gh-action-pypi-publish step uploads every artifact found there
+          # in one transaction.
+          packages-dir: dist
 
   # Source-tree version fields (pyproject.toml, package.json) carry a "0.0.0"
   # sentinel — the real release version is stamped into images at Docker
   # build time via --build-arg VERSION=<tag>. No pre-tag sync step needed.
   launcher:
     name: Build Go launcher binaries
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: pypi-release
     steps:
@@ -105,7 +122,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum docker-compose.yml config/litellm.yaml .env.example > config-checksums.txt
-          sha256sum skills/decepticon/SKILL.md skills/decepticon/reference.md skills/decepticon/examples.md > agent-skill-checksums.txt
+          sha256sum skills/mirage/SKILL.md skills/mirage/reference.md skills/mirage/examples.md > agent-skill-checksums.txt
           cat config-checksums.txt
 
       - name: Upload integrity manifests to draft release
@@ -118,58 +135,34 @@ jobs:
           # asset instead of erroring.
           gh release upload "${GITHUB_REF_NAME}" config-checksums.txt agent-skill-checksums.txt --clobber
 
-      - name: Install cosign
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
-
-      # Keyless signatures over the checksum files. The installer verifies
-      # these bundles before trusting SHA-256. A missing bundle on 2.3.0+
-      # is a failed install, so this step must not be skipped.
-      - name: Sign checksum manifests
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/signed"
-          gh release download "${GITHUB_REF_NAME}" --pattern checksums.txt --clobber --dir "$RUNNER_TEMP/signed"
-          sign() {
-            cosign sign-blob --yes --bundle "$1.bundle" "$1"
-          }
-          sign "$RUNNER_TEMP/signed/checksums.txt"
-          sign config-checksums.txt
-          sign agent-skill-checksums.txt
-          gh release upload "${GITHUB_REF_NAME}" \
-            "$RUNNER_TEMP/signed/checksums.txt.bundle" \
-            config-checksums.txt.bundle \
-            agent-skill-checksums.txt.bundle \
-            --clobber
-
   # Multi-arch images that build well under QEMU (Python wheels, simple
-  # binaries). Sandbox + c2-sliver are split out (docker-heavy) because
-  # their Kali base + ~25-package apt layers are too slow under QEMU.
+  # binaries). Web is split out below — its arm64 emulation cost dominated
+  # the release (~21 min for web alone). Sandbox + c2-sliver are also split
+  # out (docker-heavy) for the same reason: their Kali base + ~25-package
+  # apt layers turned out to be even worse under QEMU.
   docker:
     name: Build & push ${{ matrix.image }}
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: pypi-release
     strategy:
       fail-fast: false
       matrix:
         include:
-          - image: decepticon-litellm
+          - image: mirage-litellm
             dockerfile: containers/litellm.Dockerfile
             platforms: linux/amd64,linux/arm64
-          - image: decepticon-quantum-agent
-            dockerfile: containers/quantum-agent.Dockerfile
+          - image: mirage-langgraph
+            dockerfile: containers/langgraph.Dockerfile
             platforms: linux/amd64,linux/arm64
-          - image: decepticon-cli
+          - image: mirage-cli
             dockerfile: containers/cli.Dockerfile
             platforms: linux/amd64,linux/arm64
           # Skillogy server: lean python:3.13-slim (no Kali/heavy apt layers),
-          # so multi-arch under QEMU is cheap like cli. The compose
+          # so multi-arch under QEMU is cheap like cli/langgraph. The compose
           # `skillogy` service has no `profiles:`, so it is ALWAYS started by
-          # `decepticon start` — it MUST be published or every start fails to
-          # pull ghcr.io/bittersecurity/decepticon-skillogy:<version>.
-          - image: decepticon-skillogy
+          # `mirage cli start` — it MUST be published or every start fails to
+          # pull ghcr.io/kevinvdweert/mirage-skillogy:<version>.
+          - image: mirage-skillogy
             dockerfile: containers/skillogy.Dockerfile
             platforms: linux/amd64,linux/arm64
     steps:
@@ -209,9 +202,9 @@ jobs:
           push: true
           provenance: mode=max
           sbom: true
-          # Stamp the package version into images at build time. The cli
-          # Dockerfile reads this ARG to sed-patch package.json from the
-          # "0.0.0" sentinel; quantum-agent and litellm ignore it
+          # Stamp the package version into images at build time. langgraph +
+          # cli Dockerfiles read this ARG to sed-patch pyproject.toml /
+          # package.json from the "0.0.0" sentinel; litellm ignores it
           # (no ARG declared) which is harmless.
           build-args: |
             VERSION=${{ steps.version.outputs.version }}
@@ -224,13 +217,13 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Verify shipped CLI package version
-        if: matrix.image == 'decepticon-cli'
+        if: matrix.image == 'mirage-cli'
         env:
           EXPECTED_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           actual="$(docker run --rm --platform linux/amd64 --entrypoint node \
-            "ghcr.io/bittersecurity/decepticon-cli:${EXPECTED_VERSION}" \
+            "ghcr.io/kevinvdweert/mirage-cli:${EXPECTED_VERSION}" \
             -p "require('/app/package.json').version")"
           if [[ "${actual}" != "${EXPECTED_VERSION}" ]]; then
             echo "::error::CLI image package version ${actual} does not match ${EXPECTED_VERSION}"
@@ -256,7 +249,7 @@ jobs:
       # `--tlog-upload` flag controls whether the entry is also pushed to
       # the public Sigstore Rekor transparency log.
       #
-      # decepticon-sandbox: SBOM is ~7 MB (Kali rolling base + full pentest
+      # mirage-sandbox: SBOM is ~7 MB (Kali rolling base + full pentest
       # toolchain ⇒ thousands of dpkg components). Rekor's per-entry size
       # cap (~5 MiB) deterministically rejects the upload, so we attach
       # the attestation to the OCI artifact only. Verifiers can still run
@@ -277,9 +270,9 @@ jobs:
           target="ghcr.io/bittersecurity/${{ matrix.image }}@${DIGEST}"
           predicate="sbom-${{ matrix.image }}.cdx.json"
           extra=()
-          if [ "${{ matrix.image }}" = "decepticon-sandbox" ]; then
+          if [ "${{ matrix.image }}" = "mirage-sandbox" ]; then
             extra+=(--tlog-upload=false)
-            echo "decepticon-sandbox: SBOM exceeds Rekor entry size cap; attaching attestation to OCI only (--tlog-upload=false)."
+            echo "mirage-sandbox: SBOM exceeds Rekor entry size cap; attaching attestation to OCI only (--tlog-upload=false)."
           fi
           for attempt in 1 2 3 4 5; do
             echo "Attestation attempt ${attempt}/5 for ${target}"
@@ -304,37 +297,37 @@ jobs:
           name: sbom-${{ matrix.image }}
           path: sbom-${{ matrix.image }}.cdx.json
 
-  # Sandbox + c2-sliver: split per platform onto native runners. These
-  # images sit on Kali rolling with heavy apt layers (Python, Node, sliver, ~25 dpkg postinst
+  # Sandbox + c2-sliver: split per platform onto native runners. Same
+  # rationale as docker-web below — these images sit on Kali rolling
+  # with heavy apt layers (Python, Node, sliver, ~25 dpkg postinst
   # scripts), which under QEMU emulation pushed sandbox's arm64 build
   # over 25 minutes. Native runners drop it to ~5 min. Per-image,
   # per-platform digests are stitched into a manifest by
   # docker-heavy-merge.
   docker-heavy:
     name: Build & push ${{ matrix.image }} (${{ matrix.platform }})
-    if: github.event_name == 'push'
     environment: pypi-release
     strategy:
       fail-fast: false
       matrix:
         include:
-          - image: decepticon-sandbox
+          - image: mirage-sandbox
             dockerfile: containers/sandbox.Dockerfile
             platform: amd64
             runs-on: ubuntu-latest
-          - image: decepticon-sandbox
+          - image: mirage-sandbox
             dockerfile: containers/sandbox.Dockerfile
             platform: arm64
             runs-on: ubuntu-24.04-arm
-          - image: decepticon-c2-sliver
+          - image: mirage-c2-sliver
             dockerfile: containers/c2-sliver.Dockerfile
             platform: amd64
             runs-on: ubuntu-latest
-          - image: decepticon-c2-sliver
+          - image: mirage-c2-sliver
             dockerfile: containers/c2-sliver.Dockerfile
             platform: arm64
             runs-on: ubuntu-24.04-arm
-          - image: decepticon-rea
+          - image: mirage-rea
             dockerfile: containers/rea.Dockerfile
             platform: amd64
             runs-on: ubuntu-latest
@@ -362,7 +355,7 @@ jobs:
           file: ${{ matrix.dockerfile }}
           platforms: linux/${{ matrix.platform }}
           provenance: mode=max
-          sbom: ${{ matrix.image != 'decepticon-sandbox' }}
+          sbom: ${{ matrix.image != 'mirage-sandbox' }}
           outputs: type=image,name=ghcr.io/bittersecurity/${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.platform }}
@@ -382,7 +375,7 @@ jobs:
           retention-days: 1
 
   # Per-image manifest assembly. Same retry+warning policy on the SBOM
-  # attestation as docker — see that job for context.
+  # attestation as docker / docker-web-merge — see those for context.
   # The sandbox-specific --tlog-upload=false fall-through (Rekor entry
   # size cap on the Kali SBOM) is preserved here too.
   docker-heavy-merge:
@@ -391,7 +384,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [decepticon-sandbox, decepticon-c2-sliver, decepticon-rea]
+        image: [mirage-sandbox, mirage-c2-sliver, mirage-rea]
     runs-on: ubuntu-latest
     environment: pypi-release
     steps:
@@ -456,9 +449,9 @@ jobs:
           target="ghcr.io/bittersecurity/${{ matrix.image }}@${DIGEST}"
           predicate="sbom-${{ matrix.image }}.cdx.json"
           extra=()
-          if [ "${{ matrix.image }}" = "decepticon-sandbox" ]; then
+          if [ "${{ matrix.image }}" = "mirage-sandbox" ]; then
             extra+=(--tlog-upload=false)
-            echo "decepticon-sandbox: SBOM exceeds Rekor entry size cap; attaching attestation to OCI only (--tlog-upload=false)."
+            echo "mirage-sandbox: SBOM exceeds Rekor entry size cap; attaching attestation to OCI only (--tlog-upload=false)."
           fi
           for attempt in 1 2 3 4 5; do
             echo "Attestation attempt ${attempt}/5 for ${target}"
@@ -483,93 +476,278 @@ jobs:
           name: sbom-${{ matrix.image }}
           path: sbom-${{ matrix.image }}.cdx.json
 
-  stage-candidate:
-    name: Record candidate artifacts
-    needs: [build-python, launcher, docker, docker-heavy-merge]
-    runs-on: ubuntu-latest
+  # Web image: split per platform onto native runners. arm64 emulation
+  # used to dominate the release (~21 min for web alone vs <5 min for
+  # everything else). Each runner builds and pushes by digest only;
+  # docker-web-merge stitches the digests into a multi-arch manifest.
+  # Pattern: https://docs.docker.com/build/ci/github-actions/multi-platform/
+  docker-web:
+    name: Build & push mirage-web (${{ matrix.platform }})
     environment: pypi-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: amd64
+            runs-on: ubuntu-latest
+          - platform: arm64
+            runs-on: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runs-on }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: python-dist
-          path: dist
 
-      - name: Attach candidate records to the draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CANDIDATE_RUN: ${{ github.run_id }}
-        run: bash scripts/release-candidate.sh stage
-
-      - name: Qualify downloaded candidate configuration and default images
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash scripts/maintenance/qualify-candidate.sh
-
-  # The Trusted Publisher stays on release.yml. Dispatch on the exact tag
-  # only after qualifying the draft artifacts; never rebuild during publication.
-  publish-pypi:
-    name: Verify candidate & publish to PyPI
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    environment: pypi-release
-    permissions:
-      actions: read
-      contents: write # GitHub only lists draft releases for callers with push access
-      id-token: write
-    env:
-      CANDIDATE_RUN: ${{ inputs.candidate_run }}
-      CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
 
-      - name: Require a successful build for the selected tag
-        run: bash scripts/release-candidate.sh verify-run
-
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: python-dist
-          path: dist
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ inputs.candidate_run }}
-
-      - name: Verify the qualified artifacts before publishing
-        run: bash scripts/release-candidate.sh verify
-
-      - name: Qualify downloaded candidate configuration and default images
-        run: bash scripts/maintenance/qualify-candidate.sh
-
-      - name: Publish candidate distributions to PyPI
-        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1
-        with:
-          skip-existing: true
-          packages-dir: dist
-
-  publish-release:
-    name: Verify distribution & publish release
-    needs: publish-pypi
-    concurrency:
-      group: oss-release-channel-promotion
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    environment: pypi-release
-    permissions:
-      contents: write
-      packages: write
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract version from tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build & push by digest
+        id: build
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          file: containers/web.Dockerfile
+          platforms: linux/${{ matrix.platform }}
+          provenance: mode=max
+          sbom: true
+          # Stamps web + cli package.json with the release version at build
+          # time (web image embeds clients/cli for the terminal-server PTY).
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+          outputs: type=image,name=ghcr.io/kevinvdweert/mirage-web,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=web-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=web-${{ matrix.platform }}
+
+      - name: Export digest
+        run: |
+          mkdir -p ${{ runner.temp }}/digests
+          digest='${{ steps.build.outputs.digest }}'
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-digest-${{ matrix.platform }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  docker-web-merge:
+    name: Merge web manifest + sign + SBOM
+    needs: docker-web
+    runs-on: ubuntu-latest
+    environment: pypi-release
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
 
-      - name: Verify PyPI and publish the approved candidate
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract version from tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
+
+      - name: Download digests
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: web-digest-*
+          merge-multiple: true
+
+      - name: Create multi-arch manifest
+        id: manifest
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # Same rule as the docker matrix: only the version tag here.
+          # `:latest` is promoted by publish-release after verification.
+          # shellcheck disable=SC2046  # intentional word-split: one image ref arg per digest file
+          docker buildx imagetools create \
+            --tag ghcr.io/kevinvdweert/mirage-web:${{ steps.version.outputs.version }} \
+            $(printf 'ghcr.io/kevinvdweert/mirage-web@sha256:%s ' *)
+          digest=$(docker buildx imagetools inspect \
+            ghcr.io/kevinvdweert/mirage-web:${{ steps.version.outputs.version }} \
+            --format '{{json .Manifest}}' | jq -r '.digest')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Cosign sign manifest (keyless)
+        env:
+          COSIGN_EXPERIMENTAL: "true"
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+        run: |
+          cosign sign --yes \
+            "ghcr.io/kevinvdweert/mirage-web@${DIGEST}"
+
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ghcr.io/kevinvdweert/mirage-web:${{ steps.version.outputs.version }}
+          format: cyclonedx-json
+          output-file: sbom-mirage-web.cdx.json
+
+      # Same retry+warning policy as the matrix attest step above; see comment there.
+      - name: Attest SBOM with cosign
+        env:
+          COSIGN_EXPERIMENTAL: "true"
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+        run: |
+          set -uo pipefail
+          target="ghcr.io/kevinvdweert/mirage-web@${DIGEST}"
+          predicate="sbom-mirage-web.cdx.json"
+          for attempt in 1 2 3 4 5; do
+            echo "Attestation attempt ${attempt}/5 for ${target}"
+            if cosign attest --yes \
+                --predicate "${predicate}" \
+                --type cyclonedx \
+                "${target}"; then
+              echo "Attestation succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            if [ "${attempt}" -lt 5 ]; then
+              delay=$((30 * attempt))
+              echo "Attestation attempt ${attempt} failed; sleeping ${delay}s..."
+              sleep "${delay}"
+            fi
+          done
+          echo "::warning title=SBOM attestation skipped::cosign attest failed after 5 retries (Sigstore Rekor unavailable). Image is signed and SBOM artifact uploaded; transparency-log entry for the SBOM is missing and can be re-attested manually."
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-mirage-web
+          path: sbom-mirage-web.cdx.json
+
+  # Atomic release gate. Waits until every Docker image AND the launcher
+  # binaries are pushed, verifies each :<version> manifest exists on GHCR,
+  # then promotes :<version> → channel tags (:stable for finals, :latest
+  # for all) and flips the GitHub release from draft → published. Until
+  # this job succeeds:
+  #   - GitHub `releases/latest` keeps returning the previous version, so
+  #     the launcher's stable channel never points at images mid-push.
+  #   - The channel tags are not moved, so a `${MIRAGE_VERSION:-stable}`
+  #     fallback keeps resolving to the previous (working) release.
+  publish-release:
+    name: Verify images & publish release
+    needs: [launcher, docker, docker-heavy-merge, docker-web-merge]
+    runs-on: ubuntu-latest
+    environment: pypi-release
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if [[ "${version}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify all version-tagged images exist on GHCR
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          images=(
+            mirage-litellm
+            mirage-langgraph
+            mirage-sandbox
+            mirage-cli
+            mirage-skillogy
+            mirage-c2-sliver
+            mirage-rea
+            mirage-web
+          )
+          for img in "${images[@]}"; do
+            ref="ghcr.io/bittersecurity/${img}:${VERSION}"
+            echo "Verifying ${ref}"
+            docker buildx imagetools inspect "${ref}" >/dev/null
+          done
+
+      # Channel tags (Claude-Code-style soak model; see
+      # docs/update-channels.md). Both channels are FINAL-only:
+      #   :latest — newest FINAL release, moved here immediately on every
+      #             final release (this step).
+      #   :stable — newest FINAL release that has baked >= the soak window;
+      #             moved separately by the scheduled `promote-stable.yml`
+      #             workflow, NOT here.
+      # Pre-releases move neither tag (the channels never auto-select them).
+      - name: Promote :<version> → :latest (final releases only)
+        if: steps.version.outputs.prerelease != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          images=(
+            mirage-litellm
+            mirage-langgraph
+            mirage-sandbox
+            mirage-cli
+            mirage-skillogy
+            mirage-c2-sliver
+            mirage-rea
+            mirage-web
+          )
+          for img in "${images[@]}"; do
+            src="ghcr.io/bittersecurity/${img}:${VERSION}"
+            dst="ghcr.io/bittersecurity/${img}:latest"
+            echo "Promoting ${src} → ${dst}"
+            docker buildx imagetools create --tag "${dst}" "${src}"
+          done
+
+      - name: Attach digest-pinned image manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
-        run: bash scripts/release-candidate.sh publish
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          images=(
+            mirage-litellm
+            mirage-langgraph
+            mirage-sandbox
+            mirage-cli
+            mirage-skillogy
+            mirage-c2-sliver
+            mirage-rea
+            mirage-web
+          )
+          : > image-digests.txt
+          for img in "${images[@]}"; do
+            ref="ghcr.io/bittersecurity/${img}:${VERSION}"
+            digest="$(docker buildx imagetools inspect "${ref}" --format '{{.Manifest.Digest}}')"
+            [[ "${digest}" =~ ^sha256:[[:xdigit:]]{64}$ ]]
+            printf '%s@%s\n' "${ref}" "${digest}" >> image-digests.txt
+          done
+          gh release upload "v${VERSION}" image-digests.txt --clobber
+
+      - name: Publish GitHub release (undraft)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "v${{ steps.version.outputs.version }}" \
+            --draft=false \
+            --prerelease=${{ steps.version.outputs.prerelease }}

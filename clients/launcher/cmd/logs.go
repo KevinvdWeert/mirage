@@ -5,13 +5,13 @@ import (
 	"os"
 	"strings"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/engagement"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/compose"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/engagement"
 	"github.com/spf13/cobra"
 )
 
-var documentedLogServices = []string{"langgraph", "litellm", "postgres", "neo4j", "sandbox"}
+var documentedLogServices = []string{"langgraph", "litellm", "postgres", "neo4j", "sandbox", "web"}
 
 var logsCmd = &cobra.Command{
 	Use:   "logs [service]",
@@ -20,19 +20,19 @@ var logsCmd = &cobra.Command{
 
 Service mode (default): follow logs for one service in the current Compose
 stack. The default service is langgraph. Documented services: langgraph,
-litellm, postgres, neo4j, sandbox. Additional stack services (such as
+litellm, postgres, neo4j, sandbox, web. Additional stack services (such as
 cli or c2-sliver) are accepted when present in Compose configuration.
 
 Engagement mode (--engagement): replay the conversation transcript of a
 (possibly background) engagement from its LangGraph thread state — the same
-surface the MCP decepticon_transcript tool reads. Read-only; the engagement
+surface the MCP mirage_transcript tool reads. Read-only; the engagement
 does not need to be running.`,
-	Example: `  decepticon logs
-  decepticon logs litellm
-  decepticon logs cli
-  decepticon logs --engagement my-engagement
-  decepticon logs --engagement my-engagement --limit 20
-  decepticon logs --engagement 01a16679-e6af-4d09-a238-57ae6af4e79c`,
+	Example: `  mirage cli logs
+  mirage cli logs litellm
+  mirage cli logs cli
+  mirage cli logs --engagement my-engagement
+  mirage cli logs --engagement my-engagement --limit 20
+  mirage cli logs --engagement 01a16679-e6af-4d09-a238-57ae6af4e79c`,
 	Args: cobra.MaximumNArgs(1),
 	ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		if len(args) > 0 {

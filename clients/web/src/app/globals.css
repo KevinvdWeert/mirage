@@ -1,0 +1,216 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* The scene is muted, so the status colours are too. Every shade that pages use
+   on dark surfaces maps to one tone per colour. */
+@theme {
+  --color-red-300: #f2a097;
+  --color-red-400: #f2a097;
+  --color-red-500: #f2a097;
+  --color-rose-300: #f2a097;
+  --color-rose-400: #f2a097;
+  --color-rose-500: #f2a097;
+  --color-orange-300: #f0b088;
+  --color-orange-400: #f0b088;
+  --color-orange-500: #f0b088;
+  --color-amber-300: #f3c48b;
+  --color-amber-400: #f3c48b;
+  --color-amber-500: #f3c48b;
+  --color-yellow-300: #ecd690;
+  --color-yellow-400: #ecd690;
+  --color-yellow-500: #ecd690;
+  --color-green-300: #a5dcc0;
+  --color-green-400: #a5dcc0;
+  --color-green-500: #a5dcc0;
+  --color-emerald-600: #3f7d62;
+  --color-emerald-700: #356b54;
+  --color-emerald-300: #a5dcc0;
+  --color-emerald-400: #a5dcc0;
+  --color-emerald-500: #a5dcc0;
+  --color-cyan-300: #9fd3d6;
+  --color-cyan-400: #9fd3d6;
+  --color-cyan-500: #9fd3d6;
+  --color-blue-300: #a9c8ea;
+  --color-blue-400: #a9c8ea;
+  --color-blue-500: #a9c8ea;
+  --color-violet-300: #c3b9e6;
+  --color-violet-400: #c3b9e6;
+  --color-violet-500: #c3b9e6;
+  --color-purple-300: #c3b9e6;
+  --color-purple-400: #c3b9e6;
+  --color-purple-500: #c3b9e6;
+  --color-slate-300: #b4bcc2;
+  --color-slate-400: #b4bcc2;
+  --color-slate-500: #b4bcc2;
+  --color-zinc-300: #b4bcc2;
+  --color-zinc-400: #b4bcc2;
+  --color-zinc-500: #b4bcc2;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* Light theme — clean, professional, high contrast */
+  --background: oklch(0.99 0.005 90);
+  --foreground: oklch(0.15 0.01 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0.01 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0.01 260);
+  --primary: oklch(0.55 0.18 260);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.005 260);
+  --secondary-foreground: oklch(0.20 0.01 260);
+  --muted: oklch(0.96 0.005 260);
+  --muted-foreground: oklch(0.48 0.01 260);
+  --accent: oklch(0.94 0.01 260);
+  --accent-foreground: oklch(0.20 0.01 260);
+  --destructive: oklch(0.55 0.22 25);
+  --border: oklch(0.88 0.005 260);
+  --input: oklch(0.88 0.005 260);
+  --ring: oklch(0.55 0.18 260);
+  --chart-1: oklch(0.60 0.20 260);
+  --chart-2: oklch(0.55 0.22 160);
+  --chart-3: oklch(0.60 0.20 50);
+  --chart-4: oklch(0.55 0.22 320);
+  --chart-5: oklch(0.50 0.18 200);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.97 0.005 260);
+  --sidebar-foreground: oklch(0.15 0.01 260);
+  --sidebar-primary: oklch(0.55 0.18 260);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.93 0.01 260);
+  --sidebar-accent-foreground: oklch(0.20 0.01 260);
+  --sidebar-border: oklch(0.88 0.005 260);
+  --sidebar-ring: oklch(0.55 0.18 260);
+}
+
+.dark {
+  /* Neutral glass over the night scene; shared by the workspace and every page. */
+  --background: #1b2022;
+  --foreground: rgb(255 255 255 / 0.93);
+  --card: rgb(38 39 40 / 0.72);
+  --card-foreground: rgb(255 255 255 / 0.93);
+  --popover: #2c3032;
+  --popover-foreground: rgb(255 255 255 / 0.93);
+  --primary: #d5e6e7;
+  --primary-foreground: #14201f;
+  --secondary: rgb(255 255 255 / 0.12);
+  --secondary-foreground: rgb(255 255 255 / 0.93);
+  --muted: rgb(255 255 255 / 0.09);
+  --muted-foreground: rgb(255 255 255 / 0.66);
+  --accent: rgb(255 255 255 / 0.1);
+  --accent-foreground: rgb(255 255 255 / 0.93);
+  --destructive: #f2a097;
+  --border: rgb(255 255 255 / 0.13);
+  --input: rgb(255 255 255 / 0.17);
+  --ring: #9fd3d6;
+  --chart-1: #9fd3d6;
+  --chart-2: #a5dcc0;
+  --chart-3: #f3c48b;
+  --chart-4: #f2a097;
+  --chart-5: #b9c3e6;
+  --radius: 0.85rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+
+  /* Custom scrollbar — thin, minimal, theme-aware */
+  /* Chromium ignores the ::-webkit-scrollbar rules below, and draws arrow
+     buttons on Linux, as soon as these standard properties are set. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+    }
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: rgba(0 0 0 / 0.12);
+    border-radius: 3px;
+  }
+
+  .dark *::-webkit-scrollbar-thumb {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgba(0 0 0 / 0.20);
+  }
+
+  .dark *::-webkit-scrollbar-thumb:hover {
+    background: rgb(255 255 255 / 0.34);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}

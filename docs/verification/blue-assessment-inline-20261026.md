@@ -27,7 +27,7 @@ Static checks (WSL worktree, branch `feat/blue-events-blue-mode-only`):
   feed-inlining tests and the unchanged Korean-locale test.
 - `ruff check examples/blue-local-sensor/blue_monitor.py` passed.
 
-Live end-to-end (docker compose project `decepticon-blue-verify`, fixture
+Live end-to-end (docker compose project `mirage-blue-verify`, fixture
 profile: target → caddy proxy → fluent-bit collector → receiver → monitor,
 with a stub `blue_cell` agent that records received prompts and replays a
 verifiable tool trajectory):
@@ -108,5 +108,5 @@ agent retry behavior.)
 - No release, version bump or SaaS change is included; the change rides the
   open PR #1102 as a proposed Unreleased entry in `CHAGELOG.md`.
 - The Korean locale branch of Blue notifications predates this change and is
-  left as-is; the default (`DECEPTICON_LANGUAGE=en`, unset in this environment)
+  left as-is; the default (`MIRAGE_LANGUAGE=en`, unset in this environment)
   is English, and the autonomous monitor output is now pinned to English.

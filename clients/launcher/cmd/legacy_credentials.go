@@ -15,30 +15,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
-	"github.com/spf13/cobra"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/compose"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/config"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/infracontrol"
+	"github.com/KevinvdWeert/mirage/clients/launcher/internal/ui"
 )
 
-const legacySaltMarker = "DECEPTICON_LEGACY_LITELLM_SALT"
+const legacySaltMarker = "MIRAGE_LEGACY_LITELLM_SALT"
 
 var legacyCredentialDefaults = map[string][]string{
-	"LITELLM_MASTER_KEY": {"sk-decepticon-master"},
-	"LITELLM_SALT_KEY":   {"sk-decepticon-salt-change-me", "sk-decepticon-salt"},
-	"POSTGRES_PASSWORD":  {"decepticon"},
-	"NEO4J_PASSWORD":     {"decepticon-graph"},
-}
-
-// bhceCredentialDefaults are the formerly published BHCE compose defaults.
-// Kept separate from legacyCredentialDefaults: a BHCE-only legacy install
-// must not trigger the main-database credential rotation migration.
-var bhceCredentialDefaults = map[string][]string{
-	"BHCE_POSTGRES_PASSWORD":      {"bhce-decepticon-local"},
-	"BHCE_NEO4J_PASSWORD":         {"decepticon-bhce-graph"},
-	"BHCE_DEFAULT_ADMIN_PASSWORD": {"DecepticonBhceLocal2026!"},
-	"BHCE_JWT_SIGNING_KEY":        {"decepticon-bhce-jwt-signing-key-do-not-use-in-prod-do-not-use-in-prod"},
+	"LITELLM_MASTER_KEY": {"sk-mirage-master"},
+	"LITELLM_SALT_KEY":   {"sk-mirage-salt-change-me", "sk-mirage-salt"},
+	"POSTGRES_PASSWORD":  {"mirage"},
+	"NEO4J_PASSWORD":     {"mirage-graph"},
 }
 
 type credentialMigrationState struct {
@@ -56,161 +45,12 @@ func isLegacyCredential(env map[string]string, key string) bool {
 	if value == "" {
 		return true
 	}
-	for _, defaults := range []map[string][]string{legacyCredentialDefaults, bhceCredentialDefaults} {
-		for _, fallback := range defaults[key] {
-			if value == fallback {
-				return true
-			}
+	for _, fallback := range legacyCredentialDefaults[key] {
+		if value == fallback {
+			return true
 		}
 	}
 	return false
-}
-
-// bhceVolumePresence is the result of probing for a pre-existing database
-// volume, used to decide whether changing its credential in .env is safe.
-type bhceVolumePresence int
-
-const (
-	bhceVolumeAbsent bhceVolumePresence = iota
-	bhceVolumePresent
-	bhceVolumeUnknown
-)
-
-// Volume probes are indirected so tests can model independent database state.
-var bhceNeo4jVolumePresenceFn = defaultBHCENeo4jVolumePresence
-var bhcePostgresVolumePresenceFn = defaultBHCEPostgresVolumePresence
-
-// defaultBHCENeo4jVolumePresence inspects the Compose project's
-// bhce_neo4j_data volume. Only a definitive "No such volume" counts as
-// absent; any other failure (daemon unreachable, ...) is unknown, and
-// callers must not rotate destructively on unknown either.
-func defaultBHCENeo4jVolumePresence() bhceVolumePresence {
-	return bhceComposeVolumePresence("bhce_neo4j_data")
-}
-
-// BHCE stores the admin account in the shared postgres_data volume, even
-// when its dedicated Neo4j volume has been removed.
-func defaultBHCEPostgresVolumePresence() bhceVolumePresence {
-	return bhceComposeVolumePresence("postgres_data")
-}
-
-func bhceComposeVolumePresence(suffix string) bhceVolumePresence {
-	c := compose.New()
-	volume := infracontrol.ComposeProjectName() + "_" + suffix
-	out, err := exec.Command(c.Runtime.Bin, "volume", "inspect", volume).CombinedOutput()
-	if err == nil {
-		return bhceVolumePresent
-	}
-	if strings.Contains(string(out), "No such volume") {
-		return bhceVolumeAbsent
-	}
-	return bhceVolumeUnknown
-}
-
-// ensureBHCECredentials fills missing (or formerly-default) BHCE secrets so
-// compose's required interpolations render on installs predating generated
-// BHCE credentials, and persists the generated values to .env. Existing
-// custom values are kept. The BHCE Postgres role password is repaired to
-// the persisted value by the bhce-postgres-init sidecar on `ad` start.
-//
-// Neo4j credentials survive in bhce_neo4j_data; the BHCE admin account
-// survives in shared postgres_data. Volume presence cannot prove that the
-// admin account exists. The ad activation path checks installations rows
-// before replacing a legacy admin secret. Changing .env alone cannot
-// change an already-initialized credential.
-func ensureBHCECredentials(env map[string]string) error {
-	return ensureBHCECredentialsAnnounce(env, true)
-}
-
-// ensureBHCECredentialsAnnounce is ensureBHCECredentials with optional
-// user-facing announcements. The pre-run hook calls it quietly so
-// read-only/JSON commands (doctor, status) never get extra stdout.
-func ensureBHCECredentialsAnnounce(env map[string]string, announce bool) error {
-	missing := false
-	for key := range bhceCredentialDefaults {
-		if isLegacyCredential(env, key) {
-			missing = true
-			break
-		}
-	}
-	if !missing {
-		return nil
-	}
-	secrets, err := config.NewInstallationSecrets()
-	if err != nil {
-		return fmt.Errorf("generate BHCE credentials: %w", err)
-	}
-	updates, keptExisting, generatedAny := bhceCredentialUpdates(env, secrets)
-	if len(updates) > 0 {
-		if err := config.SetEnvKeys(config.EnvPath(), updates); err != nil {
-			return fmt.Errorf("save BHCE credentials: %w", err)
-		}
-		for key, value := range updates {
-			env[key] = value
-		}
-	}
-	if announce && keptExisting {
-		ui.Warning("Existing BloodHound CE database data was detected (or could not be ruled out): retained legacy credentials in " + config.EnvPath() + ". Neo4j's password lives in bhce_neo4j_data; the BHCE admin account lives in postgres_data. Changing .env alone does not rotate either existing credential; rotate it in the corresponding database and update .env to match.")
-	}
-	if announce && generatedAny {
-		ui.Success("Generated missing BloodHound (BHCE) credentials in " + config.EnvPath())
-	}
-	return nil
-}
-
-// bhceCredentialUpdates computes missing BHCE credential repairs in memory
-// without writing .env, so onboarding can stage them until setup saves.
-func bhceCredentialUpdates(env map[string]string, secrets config.InstallationSecrets) (map[string]string, bool, bool) {
-	generated := map[string]string{
-		"BHCE_POSTGRES_PASSWORD":      secrets.BhcePostgresPassword,
-		"BHCE_NEO4J_PASSWORD":         secrets.BhceNeo4jPassword,
-		"BHCE_DEFAULT_ADMIN_PASSWORD": secrets.BhceDefaultAdminPassword,
-		"BHCE_JWT_SIGNING_KEY":        secrets.BhceJWTSigningKey,
-	}
-	updates := map[string]string{}
-	keptExisting := false
-	generatedAny := false
-	for key := range bhceCredentialDefaults {
-		if !isLegacyCredential(env, key) {
-			continue
-		}
-		if key == "BHCE_NEO4J_PASSWORD" || key == "BHCE_DEFAULT_ADMIN_PASSWORD" {
-			var presence bhceVolumePresence
-			if key == "BHCE_NEO4J_PASSWORD" {
-				presence = bhceNeo4jVolumePresenceFn()
-			} else {
-				presence = bhcePostgresVolumePresenceFn()
-			}
-			if presence != bhceVolumeAbsent {
-				keptExisting = true
-				if strings.TrimSpace(env[key]) == "" {
-					updates[key] = bhceCredentialDefaults[key][0]
-				}
-				continue
-			}
-		}
-		updates[key] = generated[key]
-		generatedAny = true
-	}
-	return updates, keptExisting, generatedAny
-}
-
-// ensureBHCEForCommand is the root pre-run heal: every command that
-// resolves the Compose model (stop, update's pull, logs, status, ...)
-// needs the required BHCE interpolations to render on upgraded installs,
-// not just `start`. Best-effort and silent by design — fresh installs
-// have no .env yet (onboard owns creation), doctor must stay able to
-// diagnose a broken .env, and the start path re-runs the ensure strictly
-// (announced) so real failures still surface there.
-func ensureBHCEForCommand(cmd *cobra.Command) {
-	if cmd == onboardCmd || !config.EnvExists() {
-		return
-	}
-	env, err := config.LoadEnv(config.EnvPath())
-	if err != nil {
-		return
-	}
-	_ = ensureBHCECredentialsAnnounce(env, false)
 }
 
 func needsLegacyCredentialMigration(env map[string]string) bool {
@@ -245,7 +85,7 @@ func migrationCompletionPath(home string) string {
 }
 
 func migrateLegacyCredentialsWith(env map[string]string, db credentialDatabaseOps) error {
-	home := config.DecepticonHome()
+	home := config.MirageHome()
 	completionPath := migrationCompletionPath(home)
 	statePath := filepath.Join(home, ".credential-migration.json")
 	if !needsLegacyCredentialMigration(env) {
@@ -380,7 +220,7 @@ func loadOrCreateCredentialState(path string, env map[string]string) (credential
 	if isLegacyCredential(env, "LITELLM_SALT_KEY") {
 		state.Updates[legacySaltMarker] = "true"
 		if strings.TrimSpace(env["LITELLM_SALT_KEY"]) == "" {
-			state.Updates["LITELLM_SALT_KEY"] = "sk-decepticon-salt-change-me"
+			state.Updates["LITELLM_SALT_KEY"] = "sk-mirage-salt-change-me"
 		}
 	}
 	data, err := json.Marshal(state)
@@ -423,9 +263,9 @@ func writeExclusivePrivate(path string, data []byte) (retErr error) {
 }
 
 func rotatePostgresPassword(c *compose.Compose, password string) error {
-	cmd := exec.Command(c.Runtime.ContainerBin(), "exec", "-i", compose.ContainerName("postgres"),
-		"psql", "-U", "decepticon", "-d", "postgres", "-v", "ON_ERROR_STOP=1")
-	cmd.Stdin = strings.NewReader("ALTER ROLE decepticon WITH PASSWORD '" + password + "';\n")
+	cmd := exec.Command(c.Runtime.Bin, "exec", "-i", compose.ContainerName("postgres"),
+		"psql", "-U", "mirage", "-d", "postgres", "-v", "ON_ERROR_STOP=1")
+	cmd.Stdin = strings.NewReader("ALTER ROLE mirage WITH PASSWORD '" + password + "';\n")
 	_, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("psql failed: %w", err)
@@ -443,7 +283,7 @@ func rotateNeo4jPassword(env map[string]string, newPassword string) error {
 		return fmt.Errorf("invalid NEO4J_HTTP_PORT")
 	}
 	endpoint := "http://127.0.0.1:" + port + "/db/system/tx/commit"
-	oldPassword := config.Get(env, "NEO4J_PASSWORD", "decepticon-graph")
+	oldPassword := config.Get(env, "NEO4J_PASSWORD", "mirage-graph")
 	client := &http.Client{Timeout: 20 * time.Second}
 	if ok, err := neo4jStatement(client, endpoint, newPassword, "SHOW CURRENT USER", nil); err != nil {
 		return err

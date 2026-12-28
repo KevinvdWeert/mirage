@@ -11,7 +11,7 @@ auto-refreshes expired tokens, and spoofs Claude Code request headers
 so requests are indistinguishable from the native CLI.
 
 This file is mounted into the LiteLLM container alongside litellm.yaml.
-No dependency on the ``decepticon`` package — it depends only on the
+No dependency on the ``mirage`` package — it depends only on the
 shared ``oauth_token_store`` helper module mounted alongside it.
 
 Registration in litellm.yaml:
@@ -94,7 +94,7 @@ def _normalize_credentials(raw: dict[str, Any]) -> dict[str, Any] | None:
 def _load_credentials_from_disk(path: Path) -> dict[str, Any] | None:
     """FileBackedCache loader — probes the primary path first, then legacy.
 
-    The cache is keyed on the visible file identity. When the primary file
+    The cache is keyed on ``CREDENTIALS_PATH`` mtime+size. When that file
     is absent we fall through to ``LEGACY_CREDENTIALS_PATH`` so emulators
     that still write the legacy format keep working — but the cache key
     will be ``None`` (no stat tuple), which means each call re-reads the
@@ -143,7 +143,6 @@ def _load_tokens() -> dict[str, Any] | None:
 
 def _refresh_token(tokens: dict[str, Any]) -> dict[str, Any]:
     """Synchronously refresh an expired token via the platform OAuth endpoint."""
-    previous = read_json_file(CREDENTIALS_PATH)
     data = oauth_refresh_request(
         TOKEN_URL,
         {
@@ -170,39 +169,18 @@ def _refresh_token(tokens: dict[str, Any]) -> dict[str, Any]:
             llm_provider="auth",
         )
 
-    now = time.time()
     new_tokens = {
         "accessToken": access_token,
         "refreshToken": data.get("refresh_token") or tokens["refreshToken"],
-        "expiresAt": int(now + (data.get("expires_in") or 3600)),
+        "expiresAt": int(time.time() + (data.get("expires_in") or 3600)),
         "scopes": (data.get("scope") or "").split(),
-        "updatedAt": int(now * 1000),
+        "updatedAt": int(time.time() * 1000),
     }
 
-    # Keep non-OAuth fields and the nested credential shape used by the host CLI.
-    # Do not knowingly replace a changed login. This comparison is not a
-    # cross-process lock and cannot see a replacement hidden by a bind mount.
-    document = read_json_file(CREDENTIALS_PATH)
-    if document != previous:
-        _credentials_cache.invalidate()
-        if document is not None and (current := _normalize_credentials(document)) is not None:
-            return current
-        raise litellm.AuthenticationError(
-            message="Claude Code credentials changed during refresh. Run 'claude /login' and retry.",
-            model="auth",
-            llm_provider="auth",
-        )
-    if document is None:
-        document = new_tokens
-    elif (
-        isinstance(nested := document.get("claudeAiOauth"), dict)
-        and _normalize_credentials(document) is nested
-    ):
-        new_tokens["expiresAt"] *= 1000
-        document["claudeAiOauth"] = {**nested, **new_tokens}
-    else:
-        document.update(new_tokens)
-    write_json_atomic(CREDENTIALS_PATH, document)
+    # Persist atomically. The store handles read-only mounts internally;
+    # the cache replace keeps the in-process token current for the rest
+    # of the container session even when the on-disk write fails.
+    write_json_atomic(CREDENTIALS_PATH, new_tokens)
     _credentials_cache.replace(new_tokens)
     return new_tokens
 
@@ -226,7 +204,7 @@ def get_access_token(force_refresh: bool = False) -> str:
     tokens = _load_tokens()
     if tokens is None:
         raise litellm.AuthenticationError(
-            message="No Claude Code OAuth tokens found. Run 'decepticon onboard' to authenticate.",
+            message="No Claude Code OAuth tokens found. Run 'mirage cli onboard' to authenticate.",
             model="auth",
             llm_provider="auth",
         )
@@ -268,8 +246,8 @@ REQUIRED_BETAS = [
 # ``max_tokens``, so the default output cap below is generous enough for
 # reasoning + tool calls (the prior 4096 default truncated adaptive thinking
 # before it could emit tool_use, yielding empty ``max_tokens``-stopped turns).
-# Per-model env override: ``DECEPTICON_CLAUDE_EFFORT_<MODEL>`` where <MODEL> is
-# the slug upper-cased with -/. → _ (e.g. DECEPTICON_CLAUDE_EFFORT_CLAUDE_SONNET_5=high).
+# Per-model env override: ``MIRAGE_CLAUDE_EFFORT_<MODEL>`` where <MODEL> is
+# the slug upper-cased with -/. → _ (e.g. MIRAGE_CLAUDE_EFFORT_CLAUDE_SONNET_5=high).
 _REASONING_EFFORT_DEFAULTS: dict[str, str] = {
     "claude-opus-4-8": "xhigh",
     "claude-opus-4-7": "xhigh",
@@ -299,7 +277,7 @@ def _reasoning_params(actual_model: str, opts: dict[str, Any]) -> dict[str, Any]
     for the reasoning models in ``_REASONING_EFFORT_DEFAULTS``. Effort accepts
     the Anthropic-native ``output_config.effort`` or the OpenAI-style
     ``reasoning_effort`` alias, falling back to the per-model default
-    (env-overridable via ``DECEPTICON_CLAUDE_EFFORT_<MODEL>``). Effort is only
+    (env-overridable via ``MIRAGE_CLAUDE_EFFORT_<MODEL>``). Effort is only
     emitted when thinking is on — it controls thinking depth. Returns the keys
     to merge into the request body ( ``{}`` when the model isn't a reasoner and
     the caller passed nothing).
@@ -320,9 +298,7 @@ def _reasoning_params(actual_model: str, opts: dict[str, Any]) -> dict[str, Any]
         effort = output_config.get("effort")
     effort = effort or opts.get("reasoning_effort")
     if not effort and actual_model in _REASONING_EFFORT_DEFAULTS:
-        env_key = (
-            "DECEPTICON_CLAUDE_EFFORT_" + actual_model.replace("-", "_").replace(".", "_").upper()
-        )
+        env_key = "MIRAGE_CLAUDE_EFFORT_" + actual_model.replace("-", "_").replace(".", "_").upper()
         effort = os.environ.get(env_key, _REASONING_EFFORT_DEFAULTS[actual_model])
     if effort:
         out["output_config"] = {"effort": effort}
@@ -801,19 +777,16 @@ class ClaudeCodeCustomHandler(CustomLLM):
         else:
             finish_reason = _map_stop_reason(stop_reason)
 
-        choice: dict[str, Any] = {
-            "index": 0,
-            "message": message,
-            "finish_reason": finish_reason,
-        }
-        stop_details = data.get("stop_details")
-        if isinstance(stop_details, dict):
-            choice["provider_specific_fields"] = {"stop_details": stop_details}
-
         response = ModelResponse(
             id=data.get("id", f"chatcmpl-{actual_model}"),
             model=actual_model,
-            choices=[choice],
+            choices=[
+                {
+                    "index": 0,
+                    "message": message,
+                    "finish_reason": finish_reason,
+                }
+            ],
             usage={
                 # ``Usage(**usage)`` maps these top-level Anthropic cache fields
                 # onto ``prompt_tokens_details`` + top-level attrs, so LiteLLM's
@@ -1122,7 +1095,6 @@ class _AnthropicSseAccumulator:
         self._tool_blocks: dict[int, dict[str, Any]] = {}
         self._tool_count = 0
         self._stop_reason = ""
-        self._stop_details: dict[str, Any] | None = None
         self._finished = False
 
     def push(self, line: str) -> list[dict[str, Any]]:
@@ -1170,13 +1142,9 @@ class _AnthropicSseAccumulator:
             return self._on_block_stop(int(event.get("index", 0)))
 
         if kind == "message_delta":
-            delta = event.get("delta") or {}
-            stop = delta.get("stop_reason")
+            stop = (event.get("delta") or {}).get("stop_reason")
             if isinstance(stop, str):
                 self._stop_reason = stop
-            stop_details = delta.get("stop_details")
-            if isinstance(stop_details, dict):
-                self._stop_details = stop_details
             self._absorb_usage(event.get("usage"))
             return []
 
@@ -1258,7 +1226,7 @@ class _AnthropicSseAccumulator:
             finish_reason = "tool_calls"
         else:
             finish_reason = _map_stop_reason(self._stop_reason) if self._stop_reason else "stop"
-        chunk: dict[str, Any] = {
+        return {
             "text": "",
             "is_finished": True,
             "finish_reason": finish_reason,
@@ -1266,9 +1234,6 @@ class _AnthropicSseAccumulator:
             "tool_use": None,
             "usage": self._usage,
         }
-        if self._stop_details is not None:
-            chunk["provider_specific_fields"] = {"stop_details": self._stop_details}
-        return chunk
 
 
 def _anthropic_sse_to_chunks(lines: Iterable[str]) -> Iterator[dict[str, Any]]:
@@ -1285,7 +1250,6 @@ def _map_stop_reason(anthropic_reason: str) -> str:
         "end_turn": "stop",
         "max_tokens": "length",
         "stop_sequence": "stop",
-        "refusal": "content_filter",
     }.get(anthropic_reason, "stop")
 
 
