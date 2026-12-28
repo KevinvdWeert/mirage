@@ -15,6 +15,11 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed fix for runs that could not close (no PR yet): work that was declined before it started stayed pending, and
+  pending work kept the run open. It can now be recorded as blocked, and so can work that waits for it. Other pending work
+  still cannot be skipped this way.
+- Proposed fix for overwritten reports (no PR yet): publishing a document no longer replaces a file with other text, such as
+  a complete report by its summary. The agent has to pass the complete text.
 - Proposed removal of the Claude 4 prompt rewriter (no PR yet): it was meant to replace words in agent prompts, but never
   found a model and so never changed one. The prompts of all agents stay the same. `MIRAGE_CLAUDE4_COMPAT` and
   `config/claude4_compat.yaml` are gone.

@@ -208,6 +208,8 @@ commit_opplan(complete DAG, expected_revision=current) when new work is discover
 pending → in-progress → completed    (evidence documented)
                        → blocked      (failure reason documented)
                        → cancelled    (abandon cleanly)
+pending → blocked                     (provider-declined or scope-refused, or it
+                                       waits for a blocked or cancelled objective)
 blocked → in-progress                 (retry with different approach)
         → cancelled                   (drop from plan)
 ```

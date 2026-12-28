@@ -26,7 +26,7 @@ from mirage.artifacts import (
     materialize,
     update_draft,
 )
-from mirage.middleware.artifact_tools import publish_artifact
+from mirage.middleware.artifact_tools import build_artifact_tools, publish_artifact
 
 ACTOR = ActorContext(actor="parent", role="orchestrator")
 
@@ -448,3 +448,27 @@ def test_renaming_back_preserves_current_view_when_alias_matches(tmp_path: Path)
     # Then the live view is Markdown rather than a redirect to itself.
     assert (tmp_path / artifact.current_path).read_text().startswith("---\n")
     assert artifact.current_path not in list_artifacts(registry)[0].aliases
+
+
+def test_new_document_never_replaces_other_text_in_the_workspace(tmp_path: Path) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    report = tmp_path / "workspace/engagement/report/security-assessment-report.md"
+    report.parent.mkdir(parents=True)
+    report.write_text("# Report\n\nAll eleven chapters.\n")
+    tool = next(t for t in build_artifact_tools(backend) if t.name == "create_artifact")
+    runtime = SimpleNamespace(
+        state={"workspace_path": "/workspace/engagement"}, tool_call_id="create"
+    )
+
+    def publish(body: str) -> dict:
+        document = ArtifactDraft(
+            kind=ArtifactKind.ASSESSMENT_REPORT, title="Report", slug="report", body=body
+        )
+        return tool.func(draft=document, operation_key="report", runtime=runtime).update
+
+    refused = publish("Summary: see the report.")
+    assert refused["messages"][0].status == "error" and "artifact_registry" not in refused
+    assert "already exists" in refused["messages"][0].content
+    created = publish("# Report\n\nAll eleven chapters.")
+    assert ArtifactRegistry.model_validate_json(created["artifact_registry"]).materialized
+    assert "All eleven chapters." in report.read_text()

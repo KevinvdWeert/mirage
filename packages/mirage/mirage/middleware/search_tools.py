@@ -126,8 +126,13 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
             if set(events) - set(session.reviewed_task_ids):
                 raise SearchContractError("New specialist results require search review")
             objectives = _OBJECTIVES.validate_python(runtime.state.get("objectives", []))
-            if any(row.status in {"pending", "in-progress"} for row in objectives):
-                raise SearchContractError("Reconcile all pending/active objectives before closing")
+            unfinished = [row.id for row in objectives if row.status in {"pending", "in-progress"}]
+            if unfinished:
+                raise SearchContractError(
+                    "Reconcile all pending/active objectives before closing: "
+                    f"{', '.join(unfinished)}. Record work that was not done as blocked, with its "
+                    "outcome and reason; start with objectives that others wait for."
+                )
             if not reason.strip():
                 raise SearchContractError("An evidence-based stopping reason is required")
             registry = registry_from_state(runtime.state.get("artifact_registry"))

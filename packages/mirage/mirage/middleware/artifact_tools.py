@@ -12,6 +12,7 @@ from mirage.artifacts import (
     ActorContext,
     ArtifactDraft,
     ArtifactError,
+    ArtifactKind,
     ArtifactRegistry,
     CommitRequest,
     DraftUpdate,
@@ -54,6 +55,36 @@ def artifact_tool_error(
             ]
         }
     )
+
+
+def _refuse_overwrite(
+    registry: ArtifactRegistry,
+    created: ArtifactRegistry,
+    backend: BackendProtocol,
+    runtime: ToolRuntime,
+) -> None:
+    """Refuse a new document that would replace a file with other text in the workspace."""
+    files = ArtifactFilesystemBackend(
+        _rebind_sandbox_per_run(backend), runtime.state.get("workspace_path")
+    )
+    for key in created.artifacts.keys() - registry.artifacts.keys():
+        artifact = created.artifacts[key]
+        if artifact.draft.kind == ArtifactKind.INFO_ENTRY:
+            continue
+        try:
+            found = files.download_files([artifact.current_path])
+        except Exception:  # Publication reports storage failures and can be retried.
+            continue
+        if not found or found[0].error is not None or not found[0].content:
+            continue
+        text = found[0].content.decode("utf-8", errors="replace").strip()
+        body = artifact.draft.body.strip()
+        if text and not (body and text.endswith(body)):
+            raise ArtifactError(
+                f"{artifact.current_path} already exists with {len(text)} characters of other text, "
+                "and this document would replace it. Nothing was created. Read the file and pass its "
+                "complete text as the body, not a summary; to change it, edit the file first."
+            )
 
 
 def publish_artifact(
@@ -103,15 +134,15 @@ def publish_artifact(
 
 def build_artifact_tools(backend: BackendProtocol) -> list[BaseTool]:
     @tool(
-        description="Create a UUID document draft. Kinds: finding, hypothesis, attack_plan, attack_path, info_entry, assessment_report. Names and numbers are system assigned. Commit separately at a handoff; do not create a file per informational result."
+        description="Create a UUID document draft. Kinds: finding, hypothesis, attack_plan, attack_path, info_entry, assessment_report. Names and numbers are system assigned. The body becomes the complete file, so pass the full text and never a summary of a file that exists. Commit separately at a handoff; do not create a file per informational result."
     )
     def create_artifact(
         draft: ArtifactDraft, operation_key: str, runtime: ToolRuntime
     ) -> Command[str]:
         try:
-            registry = create(
-                registry_from_state(runtime.state.get("artifact_registry")), draft, operation_key
-            )
+            current = registry_from_state(runtime.state.get("artifact_registry"))
+            registry = create(current, draft, operation_key)
+            _refuse_overwrite(current, registry, backend, runtime)
             return publish_artifact(registry, runtime, backend)
         except (ArtifactError, ValidationError) as error:
             return artifact_tool_error(error, runtime)

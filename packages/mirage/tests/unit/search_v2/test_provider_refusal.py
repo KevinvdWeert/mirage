@@ -199,3 +199,36 @@ def test_only_the_operator_can_reopen_a_declined_objective(tmp_path: Path) -> No
     assert allowed["objectives"][0]["status"] == "in-progress"
     internal = HumanMessage(content="Continue", additional_kwargs={"mirage_internal": True})
     assert not operator_spoke_since_refusal([*declined, internal])
+
+
+def test_work_that_cannot_start_is_blocked_so_the_run_can_close(tmp_path: Path) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    (tmp_path / PLAN).parent.mkdir(parents=True)
+    (tmp_path / PLAN).write_text(json.dumps({"revision": 5}))
+    rows = [row("a"), row("b", blocked_by=["a"]), row("c")]
+    state: dict[str, Any] = {
+        "objectives": rows,
+        "plan_revision": 5,
+        "workspace_path": WORKSPACE,
+        "messages": [],
+    }
+    update = next(t for t in build_opplan_tools(backend) if t.name == "update_objective")
+
+    def block(identifier: str, outcome: str) -> dict[str, Any]:
+        return update.func(
+            objective_id=identifier,
+            status="blocked",
+            outcome=outcome,
+            notes="Not tested",
+            state=state,
+            tool_call_id="x",
+        ).update
+
+    # Ordinary work cannot be skipped this way, and neither can work that can still start.
+    for identifier in ("b", "c"):
+        refused = block(identifier, "inconclusive")
+        assert "Invalid transition" in refused["messages"][0].content
+        assert "objectives" not in refused
+    state.update(block("a", "provider-declined"))
+    state.update(block("b", "inconclusive"))
+    assert [item["status"] for item in state["objectives"]] == ["blocked", "blocked", "pending"]

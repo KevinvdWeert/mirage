@@ -80,6 +80,11 @@ OPPLAN_TOOL_NAMES: frozenset[str] = frozenset(
     }
 )
 
+_PENDING_BLOCK_HINT = (
+    "; blocked is only possible when the outcome is provider-declined or scope-refused, "
+    "or when an objective it waits for is blocked or cancelled"
+)
+
 _VALID_TRANSITIONS: dict[str, set[str]] = {
     "pending": {"in-progress", "cancelled"},
     "in-progress": {"completed", "blocked", "cancelled"},
@@ -1126,6 +1131,8 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
             "Can change: status, notes, owner, outcome, evidence_refs. "
             "Valid transitions: pending→in-progress, in-progress→completed/blocked, "
             "blocked→in-progress (retry) or completed (abandon). "
+            "pending→blocked only for work that was provider-declined or scope-refused, or "
+            "that waits for a blocked or cancelled objective. "
             "Include evidence when marking completed, failure reason when marking blocked. "
             "Auto-persists the OPPLAN through the engagement filesystem backend "
             "to /workspace/plan/opplan.json on success. "
@@ -1262,7 +1269,12 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
                 )
 
             current = target.get("status", "pending")
-            if not _is_valid_transition(current, status):
+            if not (
+                _is_valid_transition(current, status)
+                or (
+                    versioned and status == "blocked" and _cannot_start(target, objectives, outcome)
+                )
+            ):
                 return Command(
                     update={
                         "messages": [
@@ -1270,6 +1282,7 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
                                 content=(
                                     f"Invalid transition: {current} → {status}. "
                                     f"Valid from '{current}': {_valid_next(current)}"
+                                    f"{_PENDING_BLOCK_HINT if (current, status) == ('pending', 'blocked') else ''}"
                                 ),
                                 tool_call_id=tool_call_id,
                                 status="error",
@@ -1535,6 +1548,20 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
 def _is_valid_transition(current: str, new: str) -> bool:
     """Check if a status transition is allowed."""
     return new in _VALID_TRANSITIONS.get(current, set())
+
+
+def _cannot_start(
+    target: dict[str, Any], objectives: list[dict[str, Any]], outcome: str | None
+) -> bool:
+    """Check if a pending objective may be blocked without ever being started."""
+    if target.get("status", "pending") != "pending":
+        return False
+    if (outcome or target.get("outcome")) in {"provider-declined", "scope-refused"}:
+        return True
+    ended = {o.get("id") for o in objectives if o.get("status") in {"blocked", "cancelled"}}
+    return any(item in ended for item in target.get("blocked_by") or []) or any(
+        group and all(item in ended for item in group) for group in target.get("any_of") or []
+    )
 
 
 def _valid_next(current: str) -> str:
