@@ -19,13 +19,18 @@ mirage --browser          # use the browser instead
 |---|---|
 | `mirage backend NAME` | Start the agents for an engagement. Refuses while a run is active, unless you add `--force` |
 | `mirage engagements` | List the engagements |
-| `mirage stop` | Stop the workspace. The backend and its runs continue |
-| `mirage restart` | Stop and start again, rebuilding when the code changed |
+| `mirage stop` | Stop everything: the workspace and the backend. Refuses while a run is active; `--force` stops that too |
+| `mirage stop --workspace` | Stop only the workspace. The backend and its runs continue |
+| `mirage restart` | Restart the workspace, rebuilding when the code changed. The backend and its runs continue |
 | `mirage status`, `mirage logs` | Show what runs, or follow the workspace log |
+| `mirage cli settings` | Print the accounts and model choice as JSON, without secrets; `--apply` stores a change |
 | `mirage cli stop` | Stop the whole backend, including active runs |
 
 The backend works on one engagement at a time. In the app, use **Mirage > Switch engagement** (Ctrl+E) or the button in
 the workspace of another engagement.
+
+**Mirage > Settings** (Ctrl+,) turns the backend on and off, sets the model choice, and manages the accounts, tokens and
+API keys the agents use. It also works while the backend is off. A change takes effect when the agents are started again.
 
 Closing the window never stops a run. The app stops the workspace server only when it started that server itself.
 
@@ -33,6 +38,8 @@ Closing the window never stops a run. The app stops the workspace server only wh
 
 - The server listens on 127.0.0.1 only, and refuses to start runs for requests from another site.
 - The window shows the local workspace only; other links open in your browser.
+- Only the app's own settings page can change accounts. It never shows a stored secret again, and secrets do not pass
+  through the web server. They are stored in `~/.mirage/.env`, readable by your user only.
 - Pages have no access to Node.js, the camera or the microphone.
 
 ### Memory

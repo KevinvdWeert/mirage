@@ -34,7 +34,12 @@ function workspaceOrigin(output) {
 function failureMessage(output) {
   const lines = output.split("\n").map((line) => line.replace(/\u001b\[[0-9;]*m/g, "").trim()).filter(Boolean);
   const line = lines.findLast((entry) => /ERROR:/.test(entry)) ?? lines.at(-1) ?? "Mirage could not start.";
-  return line.replace(/^\[web-local\]\s*/, "").replace(/^ERROR:\s*/, "").replace(/^mirage:\s*/, "");
+  return line.replace(/^\[web-local\]\s*/, "").replace(/^ERROR:\s*/, "").replace(/^mirage:\s*/, "").replace(/^✗\s*/, "");
 }
 
-module.exports = { failureMessage, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin };
+/** The workspace could not start only because the backend is turned off. */
+function isBackendOff(output) {
+  return /-postgres is not ready|LangGraph is not listening/.test(output);
+}
+
+module.exports = { failureMessage, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin };

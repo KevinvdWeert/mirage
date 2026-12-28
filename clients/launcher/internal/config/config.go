@@ -292,6 +292,11 @@ func validateKeyFormat(name, val string) string {
 	return ""
 }
 
+// CheckKeyFormat returns why a key is obviously malformed, or an empty string.
+func CheckKeyFormat(name, val string) string {
+	return validateKeyFormat(name, val)
+}
+
 // ValidateAPIKeys checks that at least one API key is set with a valid format.
 // Returns a fatal error listing both unset keys and any format problems found.
 func ValidateAPIKeys(env map[string]string) error {

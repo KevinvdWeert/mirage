@@ -1,0 +1,24 @@
+body { place-items: start center; height: 100vh; min-height: 0; overflow-y: auto; background-attachment: fixed; }
+main { justify-items: stretch; gap: 22px; width: min(680px, 100%); padding: 30px 34px; text-align: left; }
+header, footer, .actions, .account-head { display: flex; align-items: center; gap: 10px; }
+header, footer { justify-content: space-between; }
+h2 { margin: 0; font-size: 16px; font-weight: 600; }
+h3 { flex: 1; margin: 0; font-size: 15px; font-weight: 550; }
+section { display: grid; gap: 10px; }
+#content, form, #used { display: grid; gap: 26px; }
+#used { gap: 10px; }
+button { width: auto; padding: 8px 16px; border-radius: 14px; }
+button:disabled { opacity: 0.45; cursor: default; }
+.icon { padding: 5px 11px; }
+.danger { border-color: rgb(242 160 151 / 0.5); background: rgb(90 40 38 / 0.6); }
+#save { border-color: transparent; background: #f3c48b; color: #1b1408; }
+#save:hover { background: #f7d3a6; }
+.account { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid rgb(255 255 255 / 0.15); border-radius: 18px; background: rgb(255 255 255 / 0.05); }
+.account p { font-size: 13.5px; }
+label { display: grid; gap: 5px; font-size: 13.5px; color: rgb(255 255 255 / 0.8); }
+.row { display: flex; gap: 8px; }
+input, select { width: 100%; min-width: 0; padding: 9px 13px; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 13px; background: rgb(11 20 22 / 0.65); color: rgb(255 255 255 / 0.93); font: inherit; }
+input::placeholder { color: rgb(255 255 255 / 0.55); }
+select option, select optgroup { background: #1b2426; }
+input:focus-visible, select:focus-visible { outline: 2px solid #9fd3d6; outline-offset: 1px; }
+@media (max-width: 520px) { main { padding: 22px 18px; } .account-head { flex-wrap: wrap; } }

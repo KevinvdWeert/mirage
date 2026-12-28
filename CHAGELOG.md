@@ -15,6 +15,14 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed fix for silent model refusals (no PR yet): when Anthropic declines a request or a stream fails halfway, the
+  conversation now says so. Before, the answer was empty, the runtime asked the agent to continue three times and
+  every resume failed. These runtime instructions are no longer shown as messages from the operator.
+- Proposed settings screen in the desktop app (no PR yet): turn the backend on and off, choose the models, and add, replace,
+  reorder or remove accounts, tokens and API keys. It also works while the backend is off. Secrets stay on this computer,
+  are never shown again and never pass through the web server. `mirage cli settings` offers the same to scripts.
+- Proposed change to `mirage stop` (no PR yet): it now stops the backend as well and refuses while a run is active.
+  `mirage stop --workspace` keeps the old behaviour.
 - Proposed Mirage desktop app (no PR yet): `make install-desktop` installs an Electron app for Linux with a menu entry,
   notifications and an engagement chooser. `mirage` opens it, `mirage backend NAME` starts the agents without the terminal
   client and refuses while a run is active.

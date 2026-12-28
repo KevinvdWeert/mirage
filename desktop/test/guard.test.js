@@ -1,7 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { failureMessage, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("../src/guard.js");
+const { failureMessage, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("../src/guard.js");
 
 test("only the workspace itself may load inside the window", () => {
   const origin = "http://localhost:3000";
@@ -30,4 +30,10 @@ test("the address is taken from a local address only", () => {
 test("a failed start shows its reason", () => {
   assert.equal(failureMessage("[web-local] ERROR: LangGraph is not listening\nmirage: the workspace did not start\n"), "LangGraph is not listening");
   assert.equal(failureMessage(""), "Mirage could not start.");
+  assert.equal(failureMessage("✗ OpenAI: fill in the field\n"), "OpenAI: fill in the field");
+});
+
+test("a backend that is turned off is not reported as a failure", () => {
+  assert.equal(isBackendOff("[web-local] ERROR: mirage-postgres is not ready. Start the agents with: mirage backend NAME"), true);
+  assert.equal(isBackendOff("[web-local] ERROR: port 3000 is already in use"), false);
 });

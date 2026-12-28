@@ -13,8 +13,11 @@ Mirage: agent workspace on Linux
   mirage              Open the Mirage app, or the browser when it is not installed
   mirage --browser    Start the workspace and open it in the browser
   mirage --no-open    Start the workspace without opening anything
-  mirage stop         Stop the workspace; agent runs continue
-  mirage restart      Stop and start again, rebuilding if the code changed
+  mirage stop         Stop everything: the workspace and the backend. --force
+                      also stops a run that is still active, --workspace stops
+                      only the workspace and lets the agents continue
+  mirage restart      Restart the workspace, rebuilding if the code changed;
+                      agent runs continue
   mirage status       Show whether the workspace and the backend run
   mirage logs         Follow the workspace log
   mirage engagements  List the engagements
@@ -44,6 +47,7 @@ start() {
     # A user service outlives this terminal and leaves process tracking and
     # logs to systemd.
     systemd-run --user --quiet --unit="$UNIT" --description="Mirage workspace" \
+      --property=SuccessExitStatus=143 \
       --working-directory="$REPO_ROOT" "${env[@]}" "$REPO_ROOT/scripts/web-local.sh"
   fi
   id="$(invocation)"
@@ -96,18 +100,23 @@ active_runs() {
   ' 2>/dev/null
 }
 
+# Exits when stopping the backend would cut off a run.
+refuse_active_run() {
+  local active
+  port_open "$(read_setting LANGGRAPH_PORT 2024)" || return 0
+  active="$(active_runs)" || die "could not check for active runs; use --force to continue anyway"
+  if ((active > 0)); then
+    echo "mirage: a run is still active and would be stopped; use --force to continue anyway" >&2
+    exit 3
+  fi
+}
+
 backend() {
-  local name="${1:-}" force="${2:-}" active
+  local name="${1:-}" force="${2:-}"
   need_backend
   [[ "$name" =~ ^[a-z0-9][a-z0-9-]*[a-z0-9]$ ]] || die "usage: mirage backend NAME [--force]"
   engagements | grep -qxF -- "$name" || die "unknown engagement: $name"
-  if [[ "$force" != --force ]] && port_open "$(read_setting LANGGRAPH_PORT 2024)"; then
-    active="$(active_runs)" || die "could not check for active runs; use --force to switch anyway"
-    if ((active > 0)); then
-      echo "mirage: a run is still active; switching stops it" >&2
-      exit 3
-    fi
-  fi
+  [[ "$force" == --force ]] || refuse_active_run
   mirage-launcher serve --no-update --engagement "$name"
 }
 
@@ -115,12 +124,27 @@ port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 # The launcher prints its list on stderr, padded with status columns.
 engagements() { mirage-launcher engagements 2>&1 | awk '$1 ~ /^[a-z0-9][a-z0-9-]*[a-z0-9]$/ {print $1}'; }
 
-stop() {
+stop_workspace() {
   if running; then
     systemctl --user stop "$UNIT"
-    echo "Mirage stopped. The backend and its runs continue."
+    echo "Workspace stopped."
   else
-    echo "Mirage is not running."
+    echo "The workspace is not running."
+  fi
+}
+
+stop() {
+  case "${1:-}" in
+    --workspace) stop_workspace; return ;;
+    "" | --force) ;;
+    *) die "usage: mirage stop [--force | --workspace]" ;;
+  esac
+  if command -v mirage-launcher >/dev/null; then
+    [[ "${1:-}" == --force ]] || refuse_active_run
+    stop_workspace
+    mirage-launcher stop
+  else
+    stop_workspace
   fi
 }
 
@@ -134,8 +158,8 @@ case "${1:-}" in
   engagements) need_backend; engagements ;;
   backend) backend "${2:-}" "${3:-}" ;;
   --no-open) start --no-open ;;
-  stop) stop ;;
-  restart) stop; start "${2:-}" ;;
+  stop) stop "${2:-}" ;;
+  restart) stop_workspace; start "${2:-}" ;;
   status)
     if running; then echo "Workspace: running at $(url_of "$(invocation)")"; else echo "Workspace: not running"; fi
     command -v mirage-launcher >/dev/null && exec mirage-launcher status

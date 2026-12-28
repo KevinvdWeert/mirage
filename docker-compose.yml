@@ -117,6 +117,9 @@ services:
     # Pin the patch release: the mutable 5.26 tag currently resolves to
     # 5.26.29, whose JVM exits with SIGBUS during startup on WSL2.
     image: neo4j:5.26.28-community
+    # Writing its state to disk takes longer than the default 10 seconds;
+    # after that Docker kills it halfway.
+    stop_grace_period: 1m
     container_name: mirage${MIRAGE_STACK_NAME:+-${MIRAGE_STACK_NAME}}-neo4j
     # heap_max 256m + pagecache 64m + JVM/APOC off-heap ≈ <1g nominal.
     # 2g caps the JVM so a large attack-graph scan can't swap-thrash the host.

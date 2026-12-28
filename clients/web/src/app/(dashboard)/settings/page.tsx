@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Activity,
   Database,
@@ -19,6 +20,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useBrowserConfig } from "@/lib/browser-config-context";
+import { useDesktop } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import type { AgentConfig } from "@/lib/agents";
 import {
@@ -50,6 +52,7 @@ const SERVICE_NAME_MAP: Record<string, string> = {
 
 export default function SettingsPage(): React.ReactNode {
   const config = useBrowserConfig();
+  const desktop = useDesktop();
   const [services, setServices] = useState<ServiceStatus[]>([
     { name: "LangGraph API", status: "loading", detail: "Checking...", icon: Activity },
     { name: "LiteLLM Proxy", status: "loading", detail: "Checking...", icon: Server },
@@ -142,6 +145,22 @@ export default function SettingsPage(): React.ReactNode {
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">System status and configuration</p>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Accounts and backend</CardTitle>
+          <CardDescription>
+            {desktop
+              ? "Change accounts, API keys and the model choice, or turn the backend off."
+              : "Accounts, API keys and the backend are managed in the Mirage app on this computer."}
+          </CardDescription>
+        </CardHeader>
+        {desktop && (
+          <CardContent>
+            <Button type="button" onClick={() => void desktop.openSettings()}>Manage</Button>
+          </CardContent>
+        )}
+      </Card>
 
       {/* System Health */}
       <Card>
@@ -252,7 +271,6 @@ export default function SettingsPage(): React.ReactNode {
             {[
               ["Edition", "Open Source (OSS)"],
               ["LangGraph API (browser)", config.langGraphApiUrl],
-              ["Model Profile", "eco (per-agent tier)"],
               ["C2 Framework", "Sliver"],
             ].map(([label, value]) => (
               <div key={label} className="flex items-center justify-between rounded-lg border border-border/50 px-3 py-2">

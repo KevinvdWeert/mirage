@@ -17,6 +17,7 @@ function render(state) {
   element("error").textContent = state.error ?? "";
   element("choices").hidden = !choosing;
   element("retry").hidden = !choosing;
+  element("settings").hidden = !choosing;
   if (!choosing) {
     element("message").textContent = state.message;
     return;
@@ -31,5 +32,6 @@ function render(state) {
 }
 
 element("retry").addEventListener("click", () => window.mirage.start(null));
+element("settings").addEventListener("click", () => window.mirage.openSettings());
 window.mirage.onState(render);
 window.mirage.state().then(render);

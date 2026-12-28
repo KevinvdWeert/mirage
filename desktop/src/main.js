@@ -3,10 +3,11 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { app, BrowserWindow, Menu, ipcMain, session, shell } = require("electron");
-const { failureMessage, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("./guard.js");
+const { failureMessage, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("./guard.js");
 
 const COMMAND = path.join(__dirname, "..", "..", "scripts", "mirage");
 const START_PAGE = path.join(__dirname, "start.html");
+const SETTINGS_PAGE = path.join(__dirname, "settings.html");
 const ICON = path.join(__dirname, "icon.png");
 const ACTIVE_RUN = 3;
 
@@ -17,18 +18,23 @@ let origin = null;
 let startedHere = false;
 let working = false;
 
-function run(args) {
+/** Secrets go through `input`: arguments are visible to other programs. */
+function run(args, input = "") {
   return new Promise((resolve) => {
-    const child = spawn(COMMAND, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(COMMAND, args, { stdio: ["pipe", "pipe", "pipe"] });
     let output = "";
+    let stdout = "";
+    child.stdin.on("error", () => { /* The command ended without reading. */ });
+    child.stdin.end(input);
     const collect = (chunk) => { output = (output + chunk).slice(-20_000); };
     child.stdout.on("data", (chunk) => {
       collect(chunk);
+      stdout += chunk;
       if (String(chunk).startsWith("Building")) show({ message: "Preparing the workspace after an update" });
     });
     child.stderr.on("data", collect);
-    child.on("error", (error) => resolve({ code: 1, output: error.message }));
-    child.on("close", (code) => resolve({ code: code ?? 1, output }));
+    child.on("error", (error) => resolve({ code: 1, output: error.message, stdout: "" }));
+    child.on("close", (code) => resolve({ code: code ?? 1, output, stdout }));
   });
 }
 
@@ -48,7 +54,7 @@ async function openWorkspace() {
   const wasRunning = (await run(["running"])).code === 0;
   const { code, output } = await run(["--no-open"]);
   const address = code === 0 ? workspaceOrigin(output) : null;
-  if (!address) return choose(failureMessage(output));
+  if (!address) return choose(isBackendOff(output) ? null : failureMessage(output));
   startedHere ||= !wasRunning;
   origin = address;
   await window?.loadURL(`${origin}/workspace`);
@@ -77,6 +83,45 @@ async function chooseEngagement() {
   state = { ...state, phase: "choose", error: null, activeRun: null };
   await window.loadFile(START_PAGE);
   await choose();
+}
+
+// ── Settings ────────────────────────────────────────────────────
+
+async function openSettings() {
+  if (working || !window) return;
+  await window.loadFile(SETTINGS_PAGE);
+}
+
+/** Read the settings, or store a change first. */
+async function settings(change) {
+  const { code, output, stdout } = await run(["cli", "settings", ...(change ? ["--apply"] : [])], change ? JSON.stringify(change) : "");
+  if (code !== 0) return { error: failureMessage(output) };
+  try {
+    return { settings: JSON.parse(stdout) };
+  } catch {
+    return { error: "The settings could not be read." };
+  }
+}
+
+async function stopBackend(force) {
+  if (working) return { error: "Mirage is still busy. Try again in a moment." };
+  working = true;
+  try {
+    const { code, output } = await run(["stop", ...(force ? ["--force"] : [])]);
+    if (code === ACTIVE_RUN) return { activeRun: true };
+    if (code !== 0) return { error: failureMessage(output) };
+    // The workspace stopped with it, so there is no page to go back to.
+    origin = null;
+    startedHere = false;
+    return { stopped: true };
+  } finally {
+    working = false;
+  }
+}
+
+async function closeSettings() {
+  if (origin) await window?.loadURL(`${origin}/workspace`);
+  else await chooseEngagement();
 }
 
 // ── Window ──────────────────────────────────────────────────────
@@ -144,6 +189,7 @@ function buildMenu() {
       { label: "Workspace", accelerator: "CmdOrCtrl+1", click: () => { if (origin) void window?.loadURL(`${origin}/workspace`); } },
       { label: "Dashboard", accelerator: "CmdOrCtrl+2", click: () => { if (origin) void window?.loadURL(`${origin}/dashboard`); } },
       { label: "Switch engagement...", accelerator: "CmdOrCtrl+E", click: () => void chooseEngagement() },
+      { label: "Settings...", accelerator: "CmdOrCtrl+,", click: () => void openSettings() },
       { type: "separator" },
       { role: "quit", label: "Quit" },
     ] },
@@ -158,7 +204,9 @@ function buildMenu() {
 // ── Messages from the pages ─────────────────────────────────────
 
 const startPageUrl = require("node:url").pathToFileURL(START_PAGE).href;
+const settingsPageUrl = require("node:url").pathToFileURL(SETTINGS_PAGE).href;
 const fromStartPage = (event) => event.senderFrame?.parent === null && event.senderFrame.url === startPageUrl;
+const fromSettingsPage = (event) => event.senderFrame?.parent === null && event.senderFrame.url === settingsPageUrl;
 const fromWorkspace = (event) => event.senderFrame?.parent === null && isWorkspaceUrl(event.senderFrame.url, origin);
 
 ipcMain.handle("mirage:state", (event) => (fromStartPage(event) ? state : null));
@@ -166,7 +214,14 @@ ipcMain.handle("mirage:start", (event, engagement, force) => {
   if (!fromStartPage(event) || (engagement !== null && !isEngagementName(engagement))) return;
   void start(engagement, force === true);
 });
-ipcMain.handle("mirage:choose", (event) => { if (fromWorkspace(event)) void chooseEngagement(); });
+ipcMain.handle("mirage:choose", (event) => { if (fromWorkspace(event) || fromSettingsPage(event)) void chooseEngagement(); });
+// The workspace may open the settings page, but only that page can read or
+// change settings: web content never handles accounts.
+ipcMain.handle("mirage:open-settings", (event) => { if (fromWorkspace(event) || fromStartPage(event)) void openSettings(); });
+ipcMain.handle("mirage:close-settings", (event) => { if (fromSettingsPage(event)) void closeSettings(); });
+ipcMain.handle("mirage:settings", (event) => (fromSettingsPage(event) ? settings(null) : null));
+ipcMain.handle("mirage:save-settings", (event, change) => (fromSettingsPage(event) && change ? settings(change) : null));
+ipcMain.handle("mirage:stop-backend", (event, force) => (fromSettingsPage(event) ? stopBackend(force === true) : null));
 
 // ── Lifecycle ───────────────────────────────────────────────────
 
@@ -190,6 +245,6 @@ if (!app.requestSingleInstanceLock()) {
   app.on("window-all-closed", () => app.quit());
   app.on("will-quit", () => {
     // The agents run in the backend and continue; only our own server stops.
-    if (startedHere) spawn(COMMAND, ["stop"], { detached: true, stdio: "ignore" }).unref();
+    if (startedHere) spawn(COMMAND, ["stop", "--workspace"], { detached: true, stdio: "ignore" }).unref();
   });
 }

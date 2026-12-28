@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Expand, FileSearch, Files as FilesIcon, Folder, LayoutDashboard, ListChecks, PanelLeft, PanelRight, Plus, Settings, Shrink, SquarePen, SquareTerminal, Users, X, type LucideIcon } from "lucide-react";
 import { ApprovalGate } from "@/components/streaming/approval-gate";
+import { useDesktop } from "@/lib/desktop";
 import { agentName, currentActivity, terminalEntries } from "@/lib/workspace-run/timeline";
 import type { RunMode, SpecialistItem } from "@/lib/workspace-run/types";
 import { AgentAvatar } from "./agent-avatar";
@@ -13,11 +14,6 @@ import { Composer } from "./composer";
 import { FileCard, Files, FileView, FindingCard, Findings, FindingView, ObjectiveView, Plan, PlanGraph, Specialists, SpecialistView, Terminal, type Finding, type WorkspaceFile } from "./panels";
 import { useWorkspace } from "./use-workspace";
 import "./workspace.css";
-
-interface Desktop { chooseEngagement(): Promise<void> }
-const never = () => () => {};
-/** The bridge of the desktop app; null in a browser. */
-const useDesktop = () => useSyncExternalStore(never, () => (window as { mirage?: Desktop }).mirage ?? null, () => null);
 
 interface Engagement { id: string; name: string; targetValue: string }
 type TabKind = "terminal" | "plan" | "objective" | "specialists" | "specialist" | "findings" | "finding" | "files" | "file";
