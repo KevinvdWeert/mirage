@@ -327,18 +327,8 @@ def load_prompt(
             flags=re.DOTALL,
         )
 
-    # Apply Claude 4.x compatibility shim (no-op for other model families).
-    # See mirage/agents/prompts/claude4_compat.py and docs/model-compatibility.md.
-    try:
-        from mirage.agents.prompts.claude4_compat import apply_compat_for_role
-
-        prompt = apply_compat_for_role(prompt, name)
-    except Exception as exc:
-        # Fail soft: never break prompt loading because of the compat shim.
-        log.debug("Claude 4.x compat shim skipped (swallowed): %s", exc)
-
     # Plugin + explicit prompt overrides apply last so prepend/append wrap
-    # the fully-assembled prompt (language policy + compat shim included).
+    # the fully-assembled prompt (language policy included).
     # Lazy import avoids a circular dependency between assembly and prompts.
     from mirage.agents.build import resolve_prompt_overrides
 

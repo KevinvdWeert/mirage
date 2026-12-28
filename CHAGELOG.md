@@ -15,6 +15,9 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed removal of the Claude 4 prompt rewriter (no PR yet): it was meant to replace words in agent prompts, but never
+  found a model and so never changed one. The prompts of all agents stay the same. `MIRAGE_CLAUDE4_COMPAT` and
+  `config/claude4_compat.yaml` are gone.
 - Proposed fix for runs that stop during long answers (no PR yet): Mirage waited 120 seconds for an answer of the model,
   while the documentation said 600. Longer answers, such as a report, failed three times and stopped the run, and resuming
   it failed again. The limit is now 600 seconds in the agents and in the LiteLLM proxy. The conversation also says why a
