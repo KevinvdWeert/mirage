@@ -77,6 +77,7 @@ help:
 	@echo "  make dev          Backend hot-reload (compose watch)"
 	@echo "  make cli-dev      CLI locally + backend hot-reload"
 	@echo "  make web-dev      Web (Next.js) locally + backend hot-reload"
+	@echo "  make install-command  Install the mirage command in ~/.local/bin"
 	@echo "  make web-local    Web natively on Linux against the installed, running stack"
 	@echo ""
 	@echo "Quality gates (PR readiness):"
@@ -189,6 +190,12 @@ cli-dev: infra
 	cd clients/cli && (npm run dev & DECEPTICON_API_URL=$${DECEPTICON_API_URL:-http://localhost:2024} node --watch dist/index.js & wait)
 
 ## Production web dashboard on the host against the stack the launcher started.
+.PHONY: install-command
+install-command:
+	@mkdir -p "$(HOME)/.local/bin"
+	@ln -sfn "$(CURDIR)/scripts/mirage" "$(HOME)/.local/bin/mirage"
+	@echo "Installed. Start the workspace with: mirage"
+
 .PHONY: web-local
 web-local:
 	./scripts/web-local.sh

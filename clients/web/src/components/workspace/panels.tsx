@@ -138,7 +138,7 @@ export function SpecialistView({ item }: { item: SpecialistItem }) {
         <Facts facts={[["Took", duration(item.at, item.endedAt)], ["Steps", String(item.steps.length)]]} />
       </div>
       {item.status === "failed" && item.note && <p className="ws-failure">{item.note}</p>}
-      {item.brief && <><button type="button" className="ws-group" aria-expanded={brief} onClick={() => setBrief(!brief)}><span>Instructions from Decepticon</span><ChevronRight size={14} aria-hidden className="ws-turn" /></button>{brief && <div className="ws-nested"><Prose>{item.brief}</Prose></div>}</>}
+      {item.brief && <><button type="button" className="ws-group" aria-expanded={brief} onClick={() => setBrief(!brief)}><span>Instructions from the coordinator</span><ChevronRight size={14} aria-hidden className="ws-turn" /></button>{brief && <div className="ws-nested"><Prose>{item.brief}</Prose></div>}</>}
       <div className="ws-steps">
         {item.steps.length === 0 && <Empty>No steps recorded</Empty>}
         {item.steps.map((step) => step.kind === "tool" ? <ToolRow key={step.id} step={step} /> : <Prose key={step.id}>{step.text}</Prose>)}

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Mirage: start and manage the agent workspace from any directory.
+# Install with: make install-command
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+UNIT=mirage
+
+usage() {
+  cat <<'TEXT'
+Mirage: agent workspace on Linux
+
+  mirage              Start the workspace and open it in the browser
+  mirage --no-open    Start it without opening the browser
+  mirage stop         Stop the workspace; agent runs continue
+  mirage restart      Stop and start again, rebuilding if the code changed
+  mirage status       Show whether the workspace and the backend run
+  mirage logs         Follow the workspace log
+  mirage cli [...]    Choose an engagement or use the terminal client
+
+The backend is the installed Decepticon stack; `mirage cli` passes
+everything after it on to the `decepticon` command.
+TEXT
+}
+
+die() { printf 'mirage: %s\n' "$*" >&2; exit 1; }
+running() { systemctl --user is-active --quiet "$UNIT"; }
+journal() { journalctl --user _SYSTEMD_INVOCATION_ID="$1" -o cat --no-pager 2>/dev/null; }
+invocation() { systemctl --user show "$UNIT" -p InvocationID --value; }
+url_of() { journal "$1" | sed -n 's/^\[web-local\] Workspace: \(http[^ ]*\).*/\1/p' | tail -n 1; }
+
+start() {
+  local id url="" announced=0 name
+  if ! running; then
+    local env=(--setenv=PATH="$PATH")
+    for name in DECEPTICON_HOME WEB_PORT XDG_STATE_HOME; do
+      [[ -n "${!name:-}" ]] && env+=("--setenv=$name=${!name}")
+    done
+    systemctl --user reset-failed "$UNIT" 2>/dev/null || true
+    # A user service outlives this terminal and leaves process tracking and
+    # logs to systemd.
+    systemd-run --user --quiet --unit="$UNIT" --description="Mirage workspace" \
+      --working-directory="$REPO_ROOT" "${env[@]}" "$REPO_ROOT/scripts/web-local.sh"
+  fi
+  id="$(invocation)"
+  while true; do
+    url="$(url_of "$id")"
+    [[ -n "$url" ]] && curl -fsS -o /dev/null --max-time 5 "$url/workspace" 2>/dev/null && break
+    if ! running; then
+      journal "$id" | tail -n 15 >&2
+      die "the workspace did not start"
+    fi
+    if ((!announced)) && journal "$id" | grep -q 'Building'; then
+      echo "Building the workspace, this takes about a minute..."
+      announced=1
+    fi
+    sleep 0.5
+  done
+  echo "Mirage is running: $url"
+  if [[ "${1:-}" != --no-open && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v xdg-open >/dev/null; then
+    xdg-open "$url" >/dev/null 2>&1 &
+  fi
+}
+
+stop() {
+  if running; then
+    systemctl --user stop "$UNIT"
+    echo "Mirage stopped. The backend and its runs continue."
+  else
+    echo "Mirage is not running."
+  fi
+}
+
+case "${1:-}" in
+  "" | start) start "${2:-}" ;;
+  --no-open) start --no-open ;;
+  stop) stop ;;
+  restart) stop; start "${2:-}" ;;
+  status)
+    if running; then echo "Workspace: running at $(url_of "$(invocation)")"; else echo "Workspace: not running"; fi
+    command -v decepticon >/dev/null && exec decepticon status
+    ;;
+  logs) exec journalctl --user -u "$UNIT" -o cat -n 50 -f ;;
+  cli)
+    command -v decepticon >/dev/null || die "the decepticon command is not installed"
+    shift
+    exec decepticon "$@"
+    ;;
+  -h | --help | help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

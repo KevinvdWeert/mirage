@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -17,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  Waves,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -152,13 +151,8 @@ export function Sidebar() {
     >
       {/* Logo */}
       <div className="flex h-14 items-center gap-2.5 border-b border-border/50 px-4">
-        <img src="/logo.png" alt="BitterSecurity" width={26} height={26} className="shrink-0" />
-        {!collapsed && (
-          <span className="text-sm font-bold tracking-tight">
-            <span className="text-purple-800 dark:text-purple-400">Purple</span>
-            <span className="text-foreground">AILab</span>
-          </span>
-        )}
+        <Waves className="h-6 w-6 shrink-0 text-foreground" aria-hidden />
+        {!collapsed && <span className="text-sm font-bold tracking-tight text-foreground">Mirage</span>}
       </div>
 
       <nav className="flex flex-1 flex-col overflow-hidden">

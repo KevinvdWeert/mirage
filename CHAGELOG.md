@@ -15,6 +15,10 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed rename to Mirage (no PR yet): the web app and README carry the new name, and the new `mirage`
+  command (`make install-command`) starts, stops and shows the workspace as a user service; `mirage cli` opens the
+  existing terminal client. Internal `decepticon` names are unchanged for compatibility with the installed backend.
+- Proposed Next.js security update (no PR yet): 16.4.3 to 16.5.3.
 - Proposed Linux web workspace (no PR yet): `make web-local` runs the web app on the
   host against an installed, running stack. `/` opens an agent workspace with a live conversation, specialist cards,
   the operation plan, real terminal output, findings and files. Runs can be started, answered, stopped and resumed from

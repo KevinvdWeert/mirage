@@ -1,3 +1,24 @@
+# Mirage
+
+Mirage is a private Linux edition of [Decepticon](https://github.com/BitterSecurity/Decepticon)
+with an agent workspace in the browser. It is based on Decepticon 2.2.2, used and modified under the
+[Apache License 2.0](LICENSE), and is not affiliated with or endorsed by the original authors.
+
+```bash
+make install-command   # once
+mirage             # start the workspace and open it
+mirage cli         # choose an engagement, or use the terminal client
+mirage --help
+```
+
+It needs an installed Decepticon stack, which keeps running the agents. Internal names such as
+`decepticon` packages, containers and `DECEPTICON_*` settings are unchanged on purpose: the backend
+depends on them, and it keeps upstream updates easy to merge.
+
+The original README follows.
+
+---
+
 [![English](https://img.shields.io/badge/Language-English-blue?style=for-the-badge)](README.md)
 [![한국어](https://img.shields.io/badge/Language-한국어-red?style=for-the-badge)](README_KO.md)
 

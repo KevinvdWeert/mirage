@@ -64,12 +64,12 @@ export async function readRuntimeBinding(
 
 /** The engagement's path inside the backend, or a refusal when it is not mounted. */
 export function runtimeWorkspacePath(binding: RuntimeBinding, slug: string): string {
-  if (binding.kind === "unknown") throw new GateError(409, `${binding.reason} Start it with: decepticon`);
+  if (binding.kind === "unknown") throw new GateError(409, `${binding.reason} Start it with: mirage cli`);
   if (binding.kind === "shared") return `/workspace/${slug}`;
   if (binding.engagement !== slug) {
     throw new GateError(
       409,
-      `The agent backend is working on "${binding.engagement}". Run decepticon and choose "${slug}" to continue here.`,
+      `The agent backend is working on "${binding.engagement}". Run mirage cli and choose "${slug}" to continue here.`,
     );
   }
   return "/workspace";

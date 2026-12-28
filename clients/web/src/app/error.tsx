@@ -10,7 +10,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[Decepticon] Unhandled error:", error);
+    console.error("[Mirage] Unhandled error:", error);
   }, [error]);
 
   return (
