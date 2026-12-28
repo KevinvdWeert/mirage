@@ -1,6 +1,7 @@
 import { requireAuth, AuthError } from "@/lib/auth-bridge";
 import { prisma } from "@/lib/prisma";
 import { SLUG_RE, VALID_TARGET_TYPES, VALID_STATUSES } from "@/lib/workspace";
+import { refuseWrite } from "@/lib/workspace-run/gate";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(
@@ -36,6 +37,8 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const refused = refuseWrite(req.headers);
+  if (refused) return refused;
   try {
     const { userId } = await requireAuth();
     const { id } = await params;
@@ -106,9 +109,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const refused = refuseWrite(req.headers);
+  if (refused) return refused;
   try {
     const { userId } = await requireAuth();
     const { id } = await params;

@@ -1,6 +1,7 @@
 import { requireAuth, AuthError } from "@/lib/auth-bridge";
 import { prisma } from "@/lib/prisma";
 import { isValidEngagementSlug } from "@/lib/engagement-slug";
+import { refuseWrite } from "@/lib/workspace-run/gate";
 import { NextRequest, NextResponse } from "next/server";
 import * as fs from "fs/promises";
 import * as path from "path";
@@ -118,6 +119,8 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const refused = refuseWrite(req.headers);
+  if (refused) return refused;
   let userId: string;
   try {
     ({ userId } = await requireAuth());

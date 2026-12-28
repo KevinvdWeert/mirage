@@ -54,6 +54,7 @@ from pydantic import BaseModel
 from mirage.graph_registry import _BUNDLE_TO_GRAPHS  # private, but stable: bundle->graphs map
 from mirage.server.desktop_settings import router as desktop_settings_router
 from mirage.server.operator_contracts import router as operator_contract_router
+from mirage.server.origin_guard import OriginGuardMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -137,6 +138,8 @@ app = FastAPI(
     title="Mirage plugin bundle API",
     summary="Runtime activation/deactivation of agent bundles on the LangGraph platform.",
 )
+# LangGraph applies this app's middleware to its own routes as well.
+app.add_middleware(OriginGuardMiddleware)
 app.include_router(operator_contract_router)
 app.include_router(desktop_settings_router)
 

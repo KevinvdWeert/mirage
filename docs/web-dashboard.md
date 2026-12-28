@@ -36,7 +36,10 @@ Closing the window never stops a run. The app stops the workspace server only wh
 
 ### How it is protected
 
-- The server listens on 127.0.0.1 only, and refuses to start runs for requests from another site.
+- The server listens on 127.0.0.1 only, and refuses every change requested by another site: runs, approvals and
+  engagements.
+- The agent API refuses all requests from websites. To use a browser tool with it, such as LangGraph Studio, list the
+  address of that tool in `MIRAGE_ALLOWED_ORIGINS` in `~/.mirage/.env`.
 - The window shows the local workspace only; other links open in your browser.
 - Only the app's own settings page can change accounts. It never shows a stored secret again, and secrets do not pass
   through the web server. They are stored in `~/.mirage/.env`, readable by your user only.

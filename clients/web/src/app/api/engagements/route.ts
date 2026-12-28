@@ -6,6 +6,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { directRoe, validateDirectTarget } from "@/lib/direct-scope";
 import { isValidEngagementSlug } from "@/lib/engagement-slug";
+import { refuseWrite } from "@/lib/workspace-run/gate";
 
 const WORKSPACE = process.env.WORKSPACE_PATH ?? path.join(process.env.HOME ?? "", ".mirage", "workspace");
 
@@ -66,6 +67,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const refused = refuseWrite(req.headers);
+  if (refused) return refused;
   try {
     const { userId } = await requireAuth();
 

@@ -21,7 +21,6 @@ Not a goal: running agents or keeping engagement data on the phone, or creating 
 | --- | --- |
 | The server listens on 127.0.0.1 only | A private route from the phone to the computer |
 | There is no login: `requireAuth()` accepts every request as the local user | A real login, with a session per device that can be revoked |
-| `assertWriteRequest()` checks the origin only when a run is started or stopped | The same check on every write: approvals and creating, changing or deleting engagements lack it |
 | Notifications come from the open app window | Push notifications that arrive when nothing is open |
 | Pages were checked down to 600 px wide | A layout for about 390 px, with the plan and terminal behind tabs |
 | The computer may sleep | A setting that keeps it awake while a run is active |
@@ -66,7 +65,7 @@ The steps below are the same for each option, so the choice can wait until step 
 
 ## Order of work
 
-1. Add the origin check to all writes. This is useful without a phone too.
+1. Done: every write in the workspace checks the origin, and the agent API refuses requests from websites.
 2. Add the login, pairing and phone rights, with tests for refused requests.
 3. Choose where Mirage runs. Add the private network route, with the phone's address in `WEB_ALLOWED_ORIGINS`.
 4. Make the workspace fit a phone screen.

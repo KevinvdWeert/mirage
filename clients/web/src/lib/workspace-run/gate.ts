@@ -93,6 +93,17 @@ export function assertWriteRequest(headers: Headers, env: Env = process.env): vo
   }
 }
 
+/** The same check for routes that build their own error responses. */
+export function refuseWrite(headers: Headers): Response | null {
+  try {
+    assertWriteRequest(headers);
+    return null;
+  } catch (error) {
+    if (error instanceof GateError) return Response.json({ error: error.message }, { status: error.status });
+    throw error;
+  }
+}
+
 export interface Scope {
   ready: boolean;
   target: string;

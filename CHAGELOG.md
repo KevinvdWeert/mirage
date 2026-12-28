@@ -15,6 +15,9 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed protection against other websites (no PR yet), **security**: approving a request and creating, changing or
+  deleting an engagement now require a request from the workspace itself. The agent API on port 2024 accepted requests
+  from any website open on the same computer and now refuses them; `MIRAGE_ALLOWED_ORIGINS` allows an exception.
 - Proposed fix for silent model refusals (no PR yet): when Anthropic declines a request or a stream fails halfway, the
   conversation now says so. Before, the answer was empty, the runtime asked the agent to continue three times and
   every resume failed. These runtime instructions are no longer shown as messages from the operator.
