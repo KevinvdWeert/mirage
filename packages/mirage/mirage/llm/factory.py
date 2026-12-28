@@ -1567,9 +1567,12 @@ def _classify_provider_error(exc: BaseException) -> ProviderErrorClass:
 
 def _reraise_if_connection_error(exc: Exception) -> None:
     err_type = type(exc).__name__
-    if any(
-        kw in err_type.lower() for kw in ("connect", "timeout", "refused", "unreachable")
-    ) or any(
+    if "timeout" in err_type.lower():
+        raise RuntimeError(
+            f"The model did not finish its answer in time ({err_type}). "
+            "Raise MIRAGE_LLM__TIMEOUT when this keeps happening."
+        ) from exc
+    if any(kw in err_type.lower() for kw in ("connect", "refused", "unreachable")) or any(
         kw in str(exc).lower()
         for kw in ("connection refused", "connect error", "proxy", "unreachable")
     ):

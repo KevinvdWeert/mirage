@@ -882,7 +882,9 @@ class ProxyConfig(BaseModel):
 
     url: str = "http://localhost:4000"
     api_key: str = _PROXY_DEFAULT_LOCAL_KEY
-    timeout: int = 120
+    # Claude answers to agents arrive in one piece, so this has to cover writing
+    # a whole answer: a report takes minutes. The proxy uses the same limit.
+    timeout: int = 600
     max_retries: int = 2
 
 

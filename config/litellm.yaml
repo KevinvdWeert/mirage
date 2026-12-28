@@ -1037,7 +1037,7 @@ router_settings:
         - cfgateway/anthropic/claude-haiku-4-5
   routing_strategy: simple-shuffle
   num_retries: 5
-  timeout: 300
+  timeout: 600
   retry_after: 30
   allowed_fails: 3
   cooldown_time: 60

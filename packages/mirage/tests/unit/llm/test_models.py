@@ -594,7 +594,7 @@ class TestProxyConfig:
     def test_defaults(self):
         c = ProxyConfig()
         assert c.url == "http://localhost:4000"
-        assert c.timeout == 120
+        assert c.timeout == 600
         assert c.max_retries == 2
 
 

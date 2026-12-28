@@ -45,7 +45,9 @@ class LLMConfig(BaseModel):
 
     proxy_url: str = "http://localhost:4000"
     proxy_api_key: str = _LOCAL_PROXY_KEY
-    timeout: int = 120
+    # Claude answers to agents arrive in one piece, so this has to cover writing
+    # a whole answer: a report takes minutes. The proxy uses the same limit.
+    timeout: int = 600
     max_retries: int = 2
 
 
