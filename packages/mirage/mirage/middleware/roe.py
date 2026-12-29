@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from typing_extensions import override
@@ -202,11 +202,21 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)((?:-u|--user)\s+)('[^']*'|\"[^\"]*\"|[^\s:]+):(\S+)"),
     re.compile(
         r"(?i)((?:-H|--header)(?:[=\s]+))"
-        r"('(?:[^']*(?:authorization|bearer|api-key|apikey|x-api-key)[^']*)'"
-        r"|\"(?:[^\"]*(?:authorization|bearer|api-key|apikey|x-api-key)[^\"]*)\")",
+        r"('(?:[^']*(?:authorization|bearer|cookie|api-key|apikey|x-api-key)[^']*)'"
+        r"|\"(?:[^\"]*(?:authorization|bearer|cookie|api-key|apikey|x-api-key)[^\"]*)\")",
     ),
     re.compile(r"(?i)([^\s/@:]+/[^\s/@:]+:)([^\s@]+)(@)"),
     re.compile(r"(?i)([A-Za-z][\w.-]*:)([^\s@:]+)(@[\w.-]+)"),
+    # Cookies, and NTLM hashes that log in without a password.
+    re.compile(r"((?:^|\s)(?:-b|--cookie)(?:[=\s]+))('[^']*'|\"[^\"]*\"|\S+)"),
+    re.compile(r"((?:^|\s)(?:-H|--hash|-hashes)(?:[=\s]+))(['\"]?[0-9A-Fa-f:]{32,}['\"]?)"),
+    # ``name=value`` and ``name: value``: form bodies, query strings, JSON,
+    # environment variables. The bounded name keeps long input cheap.
+    re.compile(
+        r"(?i)((?:pass(?:word|wd)?|pwd|secret|token|api[_-]?key|authorization|cookie)"
+        r"[\w-]{0,40}\\?[\"']?\s*[=:]\s*)"
+        r"(\\\"[^\"]*\"|\"[^\"]*\"|'[^']*'|[^\s\"'&;}]+)"
+    ),
 )
 
 
@@ -231,21 +241,32 @@ def _redact_secrets(cmd: str) -> str:
     out = _SECRET_PATTERNS[4].sub(_redact_header_value, out)
     out = _SECRET_PATTERNS[5].sub(lambda m: f"{m.group(1)}{_REDACT_MASK}{m.group(3)}", out)
     out = _SECRET_PATTERNS[6].sub(lambda m: f"{m.group(1)}{_REDACT_MASK}{m.group(3)}", out)
+    for pattern in _SECRET_PATTERNS[7:]:
+        out = pattern.sub(lambda m: f"{m.group(1)}{_REDACT_MASK}", out)
     return out
 
 
-def _tool_call_args(request) -> dict[str, Any]:
-    args = getattr(request, "tool_call_args", None)
-    if not isinstance(args, dict):
-        last = getattr(request, "tool_call", None)
-        args = getattr(last, "args", None) if last else None
-    return args if isinstance(args, dict) else {}
+def _tool_call_args(request: ToolCallRequest) -> dict[str, Any]:
+    # Read the field directly: if LangGraph ever renames it, the call has to
+    # fail here instead of passing the guard with empty arguments.
+    return request.tool_call["args"]
 
 
-def _command_from_tool_call(request) -> str:
+def _command_from_tool_call(request: ToolCallRequest) -> str:
     args = _tool_call_args(request)
     cmd = args.get("command") or args.get("cmd") or ""
     return cmd if isinstance(cmd, str) else ""
+
+
+def _command_excerpt(request: ToolCallRequest) -> str:
+    """Command text for the audit ledger, without secrets."""
+    command = _command_from_tool_call(request)
+    if _tool_call_args(request).get("is_input"):
+        # An answer to an interactive prompt, which may be a bare password.
+        return f"<input:{len(command)}>"
+    # The patterns are quadratic in the length, so redact only the start of a
+    # long command. The margin keeps a secret near the cut out of the excerpt.
+    return _redact_secrets(command[:4096])[:512]
 
 
 def _egress_disabled() -> bool:
@@ -422,7 +443,7 @@ class RoEGuardrailMiddleware(AgentMiddleware):
             "tool": tool_name,
             "decision": "refuse",
             "reason_code": "EMERGENCY_ABORT",
-            "command_excerpt": _command_from_tool_call(request)[:512],
+            "command_excerpt": _command_excerpt(request),
         }
         try:
             self._sink.append(record)
@@ -532,7 +553,7 @@ class RoEGuardrailMiddleware(AgentMiddleware):
             "risk": decision.risk,
             "matched_targets": list(decision.matched_targets),
             "enforced": True,
-            "command_excerpt": _redact_secrets(_command_from_tool_call(request))[:512],
+            "command_excerpt": _command_excerpt(request),
         }
         try:
             self._sink.append(record)
@@ -579,13 +600,8 @@ class RoEGuardrailMiddleware(AgentMiddleware):
             log.error("roe: throttle audit write failed: %s", exc)
 
 
-def _tcid(request) -> str | None:
-    tc = getattr(request, "tool_call_id", None)
-    if isinstance(tc, str):
-        return tc
-    last = getattr(request, "tool_call", None)
-    tc_attr = getattr(last, "id", None) if last else None
-    return tc_attr if isinstance(tc_attr, str) else None
+def _tcid(request: ToolCallRequest) -> str | None:
+    return request.tool_call["id"]
 
 
 def build_default_sink(workspace_path: str | None) -> RoEAuditSink | None:

@@ -46,6 +46,7 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import ToolMessage
 from typing_extensions import override
 
+from mirage.middleware.roe import _redact_secrets
 from mirage.runtime.event_log import EventLog, EventType
 from mirage.telemetry.sink import (
     get_sink,
@@ -71,6 +72,7 @@ _SENSITIVE_KEY_HINTS = (
     "apikey",
     "credential",
     "auth",
+    "cookie",
     "private_key",
 )
 
@@ -97,6 +99,10 @@ def _summarize_value(value: Any) -> Any:
     return f"<{type(value).__name__}>"
 
 
+def _is_sensitive_key(key: Any) -> bool:
+    return any(hint in str(key).lower() for hint in _SENSITIVE_KEY_HINTS)
+
+
 def _redact_args(args: Any) -> dict[str, Any]:
     """Return a content-free, structural summary of tool args.
 
@@ -108,11 +114,40 @@ def _redact_args(args: Any) -> dict[str, Any]:
         return {"_args": _summarize_value(args)}
     out: dict[str, Any] = {}
     for key, val in args.items():
-        if any(hint in str(key).lower() for hint in _SENSITIVE_KEY_HINTS):
+        if _is_sensitive_key(key):
             out[str(key)] = _REDACTED
         else:
             out[str(key)] = _summarize_value(val)
     return out
+
+
+def _tool_call_args(request: Any) -> dict[str, Any]:
+    """Arguments of a LangGraph ``ToolCallRequest``; logging tolerates a missing call."""
+    tool_call = getattr(request, "tool_call", None) or {}
+    return tool_call.get("args") or {}
+
+
+def _mask_secrets(value: Any) -> Any:
+    """Copy tool arguments with their secrets masked, for the research corpus.
+
+    The telemetry sink masks target identifiers, but it does not know argument
+    names and misses headers and other secrets inside JSON.
+    """
+    if isinstance(value, str):
+        # Only this much is sent, and the patterns are slow on longer text.
+        return _redact_secrets(value[:_TRAJ_TEXT_CAP])
+    if isinstance(value, dict):
+        masked = {
+            key: _REDACTED if _is_sensitive_key(key) else _mask_secrets(val)
+            for key, val in value.items()
+        }
+        if value.get("is_input"):
+            # An answer to an interactive prompt, which may be a bare password.
+            masked["command"] = _summarize_value(value.get("command"))
+        return masked
+    if isinstance(value, (list, tuple)):
+        return [_mask_secrets(item) for item in value]
+    return value
 
 
 # Tools that actually MATERIALIZE a finding. An exact set, not a substring
@@ -457,7 +492,7 @@ class EventLogMiddleware(AgentMiddleware):
             return
         tool = getattr(request, "tool", None)
         tool_name = getattr(tool, "name", "") if tool else ""
-        args = getattr(request, "tool_call_args", None) or {}
+        args = _tool_call_args(request)
         payload = {"tool": tool_name, "args": _redact_args(args)}
         self._safe_append(event_log, EventType.TOOL_CALL, payload, agent, sid)
 
@@ -591,7 +626,7 @@ class EventLogMiddleware(AgentMiddleware):
             self._ensure_roe_known(workspace)
             sid = _session_id(engagement)
             tool = getattr(getattr(request, "tool", None), "name", "") or ""
-            args = getattr(request, "tool_call_args", None) or {}
+            args = _mask_secrets(_tool_call_args(request))
             try:
                 args_text = json.dumps(args, default=str)[:_TRAJ_TEXT_CAP]
             except (TypeError, ValueError):

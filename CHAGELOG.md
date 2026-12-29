@@ -41,6 +41,19 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed change to the web pages (no PR yet): only the settings page still contains the addresses of the local services.
 - Proposed check on answers (no PR yet): a client can send the id of the question it shows. The workspace refuses the answer
   when the agent has asked another question since.
+- Proposed fix for the rules-of-engagement guard ([#1](https://github.com/KevinvdWeert/mirage/pull/1)), **security**: the guard received no command, target or call
+  id from the installed LangGraph version, so it checked none of them. Forbidden commands and targets outside the scope are
+  now refused. The separate network boundary of the sandbox was not affected. Upgrade note: running engagements get
+  refusals they did not get before, also for file names that look like a host (`python3 exploit.py`), for `127.0.0.1` and
+  for `github.com`. The event log now holds the shape of the arguments, never their text. The audit ledger and the opt-in
+  research telemetry now hold the command itself, with recognized passwords, tokens, cookies and hashes masked.
+- Proposed fix for IP ranges in the rules of engagement ([#1](https://github.com/KevinvdWeert/mirage/pull/1)), **security**: a scan of a range, such as
+  `nmap 10.0.0.0/24` or `10.0.0.1-50`, is allowed when the whole range is in scope. It is refused when the range contains an
+  excluded or forbidden address, which was not noticed before.
+- Proposed fix for scope entries with a type ([#1](https://github.com/KevinvdWeert/mirage/pull/1)), **security**: an excluded network, wildcard domain or URL with a
+  type such as `ip-range`, `domain` or `application` excluded nothing. It now does, and an excluded URL also reaches the
+  network boundary of the sandbox. Networks and wildcard domains with a type now also count in `in_scope`, so they allow
+  the hosts they name.
 - Proposed fix for switching engagements (no PR yet): opening another engagement failed while the sandbox of the previous one
   still existed. `mirage backend` and the desktop app now replace that sandbox, unless a run is active.
 - Proposed Blue mode (no PR yet): Blue can be chosen in the workspace. It turns the findings of Red into detection and
