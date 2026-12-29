@@ -114,6 +114,10 @@ Keep proposed and unmerged changes out of released sections.
   background). Matches the engagement picker's selected-row styling. Regression
   test added. No version bump or release implied.
 - Released v2.2.0 — 2026-10-27: the conservative Minor publication of the qualified candidate (the 3.0.0 draft tag was superseded before publication; no announcement, no artifacts). Compare: v2.1.1...v2.2.0.
+- Proposed new GitHub page (no PR yet): the README shows the app with pictures of made-up data and is shorter. Mirage is no
+  longer called private. The security policy, code of conduct and contribution guide name this repository instead of the
+  contacts of Decepticon, and the sponsor button of its author is gone. The documentation no longer says
+  `pip install mirage`, because that package on PyPI is an unrelated project; it explains how to install from a clone.
 
 ## [2.2.0] — 2026-10-27
 

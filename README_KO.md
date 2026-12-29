@@ -10,7 +10,9 @@
 
 ---
 
-Mirage는 Bitter Security의 [Decepticon](https://github.com/BitterSecurity/Decepticon)을 기반으로 한 비공개 Linux
+<img src="assets/screenshots/workspace.webp" alt="Mirage 작업 공간">
+
+Mirage는 Bitter Security의 [Decepticon](https://github.com/BitterSecurity/Decepticon)을 기반으로 한 독립적인 Linux
 에디션입니다. Decepticon 2.2.2를 [Apache License 2.0](LICENSE)에 따라 사용하고 수정했으며, 원저작자와 제휴하거나
 보증을 받은 프로젝트가 아닙니다.
 
@@ -60,11 +62,11 @@ mirage cli           # 터미널 클라이언트
 
 ### 라이브러리로 사용 (pip)
 
-에이전트 위에 무언가를 만드시나요 — 제품, 연구 통합, 커스텀 오케스트레이터? SDK 를 PyPI 에서 설치하세요:
+에이전트 위에 무언가를 만드시나요 — 제품, 연구 통합, 커스텀 오케스트레이터? 이 패키지는 PyPI 에 없습니다. PyPI 의 `mirage` 는 관련 없는 다른 프로젝트이므로, 클론한 저장소에서 설치하세요:
 
 ```bash
-pip install mirage              # 코어 SDK
-pip install "mirage[neo4j]"     # + 지식그래프 공격체인 도구
+pip install ./packages/mirage-core ./packages/mirage             # 코어 SDK
+pip install ./packages/mirage-core "./packages/mirage[neo4j]"    # + 지식그래프 공격체인 도구
 ```
 
 `mirage` 은 **클라이언트 SDK** 입니다 — 에이전트 팩토리·미들웨어·도구·스킬을 담고 있고, LLM 호출과 샌드박스 실행은 런타임 서비스로 HTTP 라우팅합니다 (`MIRAGE_LLM__PROXY_URL`, `SANDBOX_URL`). 에이전트를 실제로 돌리려면 그 서비스들이 필요합니다 — 위 Docker 스택을 쓰거나 URL 을 직접 가리키세요. 팩토리 오버라이드 surface, 선언적 `PluginBundle` 플러그인, 안전 게이트는 **[라이브러리로서의 Mirage](docs/library-usage.md)** 참고.

@@ -36,9 +36,9 @@ Pin-and-install advice:
 | Consumer | Install | Why |
 |----------|---------|-----|
 | End-user running the stack | unchanged — Docker images bundle all three | identical UX |
-| Library consumer (commercial product, downstream framework) | `pip install mirage` | composes agents, ships custom bundles |
-| Plugin author (community / commercial) | `pip install mirage-sdk` | protocols + scaffolding + fixtures |
-| Type-check-only context | `pip install mirage-core` | no framework runtime dependency |
+| Library consumer (commercial product, downstream framework) | `packages/mirage` | composes agents, ships custom bundles |
+| Plugin author (community / commercial) | `packages/mirage-sdk` | protocols + scaffolding + fixtures |
+| Type-check-only context | `packages/mirage-core` | no framework runtime dependency |
 
 ## Import-path mapping
 

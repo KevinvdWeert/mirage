@@ -12,8 +12,10 @@ Stable surface for plugin authors and downstream commercial layers
 
 ## Install
 
+The packages are not on PyPI. Run this from the root of a clone of this repository:
+
 ```bash
-pip install mirage-core
+pip install ./packages/mirage-core
 ```
 
 Most consumers should install `mirage` (which depends on this) or

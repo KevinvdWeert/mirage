@@ -12,13 +12,15 @@ See the umbrella [`README.md`](../../README.md) and the design spec at
 
 ## Install
 
+The packages are not on PyPI. Run this from the root of a clone of this repository:
+
 ```bash
-pip install mirage-sdk
+pip install ./packages/mirage-core ./packages/mirage-sdk
 ```
 
 For test fixtures and scaffolding:
 
 ```bash
-pip install "mirage-sdk[testing]"      # FakeBackend / FakeLLM
-pip install "mirage-sdk[fixtures]"     # live framework-backed fixtures
+pip install ./packages/mirage-core "./packages/mirage-sdk[testing]"      # FakeBackend / FakeLLM
+pip install ./packages/mirage-core ./packages/mirage "./packages/mirage-sdk[fixtures]"     # live framework-backed fixtures
 ```

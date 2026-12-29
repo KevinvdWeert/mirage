@@ -106,7 +106,7 @@ The MCP tool can then observe the CLI thread through
 
 ```bash
 # Install Mirage with the MCP server extra
-pip install 'mirage[mcp]'        # or: uv sync --extra mcp
+pip install ./packages/mirage-core './packages/mirage[mcp]'   # from a clone, or: uv sync --extra mcp
 
 # Start the Mirage LangGraph server (one of):
 langgraph dev                        # dev server on http://localhost:2024
