@@ -111,12 +111,26 @@ refuse_active_run() {
   fi
 }
 
+# The launcher refuses to start while the sandbox is attached to another
+# engagement. Remove that sandbox; the launcher makes a new one. The files of
+# both engagements are on the host and stay.
+release_sandbox() {
+  local stack container attached
+  stack="$(read_setting MIRAGE_STACK_NAME "")"
+  container="mirage${stack:+-$stack}-sandbox"
+  attached="$(docker inspect --type container --format '{{range .Mounts}}{{if eq .Destination "/workspace"}}{{.Source}}{{end}}{{end}}' "$container" 2>/dev/null)" || return 0
+  [[ -n "$attached" && "$attached" != "${MIRAGE_HOME:-$HOME/.mirage}/workspace/$1" ]] || return 0
+  echo "Switching the sandbox from ${attached##*/} to $1..."
+  docker rm -f "$container" >/dev/null || die "could not remove the sandbox of ${attached##*/}"
+}
+
 backend() {
   local name="${1:-}" force="${2:-}"
   need_backend
   [[ "$name" =~ ^[a-z0-9][a-z0-9-]*[a-z0-9]$ ]] || die "usage: mirage backend NAME [--force]"
   engagements | grep -qxF -- "$name" || die "unknown engagement: $name"
   [[ "$force" == --force ]] || refuse_active_run
+  release_sandbox "$name"
   mirage-launcher serve --no-update --engagement "$name"
 }
 

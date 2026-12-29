@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed fix for switching engagements (no PR yet): opening another engagement failed while the sandbox of the previous one
+  still existed. `mirage backend` and the desktop app now replace that sandbox, unless a run is active.
 - Proposed Blue mode (no PR yet): Blue can be chosen in the workspace. It turns the findings of Red into detection and
   fixes, and can watch a web service on the same computer through a sensor that you start and stop there. The agent and its
   sensor are part of Mirage again; the separate AutoBot package, the `mirage[blue]` extra and `MIRAGE_ENABLE_BLUE` are gone.
