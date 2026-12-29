@@ -368,7 +368,7 @@ def network_scope_pattern(rule: ScopeRule, *, deny: bool = False) -> str | None:
             parsed = urlsplit(pattern)
             default_port = 443 if parsed.scheme.lower() == "https" else 80
             if (
-                rule.kind not in ("auto", "host")
+                (not deny and rule.kind not in ("auto", "host"))
                 or not parsed.hostname
                 or parsed.username
                 or parsed.password
@@ -384,11 +384,65 @@ def network_scope_pattern(rule: ScopeRule, *, deny: bool = False) -> str | None:
     return pattern
 
 
+_IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
+
+_OCTET_PART = r"(?:\*|\d{1,3}(?:-\d{1,3})?)"
+_OCTET = rf"{_OCTET_PART}(?:,{_OCTET_PART})*"
+_OCTET_RANGE_RE = re.compile(rf"{_OCTET}(?:\.{_OCTET}){{3}}")
+
+
+def parse_ip_range(text: str) -> tuple[_IPAddress, _IPAddress] | None:
+    """First and last address of an IP, a network or a range, else ``None``.
+
+    Reads ``10.0.0.5``, ``10.0.0.0/24``, ``10.0.0.1-10.0.0.50`` and the octet
+    notation of nmap (``10.0.0.1-50``, ``10.0.0.*``, ``10.0.0.1,5``). Gaps in an
+    octet range count as covered, so a scope check on the result is never too wide.
+    """
+    try:
+        network = ipaddress.ip_network(text, strict=False)
+        return network.network_address, network.broadcast_address
+    except ValueError:
+        pass
+    try:
+        if _OCTET_RANGE_RE.fullmatch(text):
+            low: list[str] = []
+            high: list[str] = []
+            for octet in text.split("."):
+                numbers = [int(n) for n in re.findall(r"\d+", octet)]
+                if "*" in octet:
+                    numbers += [0, 255]
+                low.append(str(min(numbers)))
+                high.append(str(max(numbers)))
+            return ipaddress.ip_address(".".join(low)), ipaddress.ip_address(".".join(high))
+        start, dash, end = text.partition("-")
+        if dash:
+            first, last = ipaddress.ip_address(start), ipaddress.ip_address(end)
+            if first.version == last.version and int(first) <= int(last):
+                return first, last
+    except ValueError:
+        pass
+    return None
+
+
+def _matches_network(
+    network: ipaddress.IPv4Network | ipaddress.IPv6Network, target: str, *, deny: bool
+) -> bool:
+    """Allow a range that lies inside the network; deny one that touches it."""
+    addresses = parse_ip_range(target)
+    if addresses is None or addresses[0].version != network.version:
+        return False
+    first, last = int(addresses[0]), int(addresses[1])
+    network_first = int(network.network_address)
+    network_last = int(network.broadcast_address)
+    if deny:
+        return first <= network_last and last >= network_first
+    return first >= network_first and last <= network_last
+
+
 def _matches_rule(rule: ScopeRule, target: str, *, deny: bool = False) -> bool:
     pattern = network_scope_pattern(rule, deny=deny)
     if pattern is None:
         return False
-    kind = rule.resolved_kind() if pattern == rule.pattern else "host"
     # A trailing dot is DNS-equivalent ("host." resolves identically to
     # "host"), so strip it on BOTH the rule pattern and the target before
     # matching. Without this, the FQDN form (``metadata.google.internal.`` or
@@ -397,13 +451,16 @@ def _matches_rule(rule: ScopeRule, target: str, *, deny: bool = False) -> bool:
     # cloud-credential exfil in enforce mode. The IP case also failed
     # ``ip_address()`` parsing (ValueError -> no match) before the strip.
     norm_target = target.rstrip(".")
-    if kind == "cidr":
-        try:
-            network = ipaddress.ip_network(pattern, strict=False)
-            return ipaddress.ip_address(norm_target) in network
-        except ValueError:
-            return False
-    if kind == "domain-glob":
+    # The pattern decides how it matches, not the ``type`` the entry declares:
+    # a "domain" or "ip-range" compared as text would exclude nothing. The
+    # egress policy also reads only the pattern.
+    try:
+        network = ipaddress.ip_network(pattern, strict=False)
+    except ValueError:
+        pass
+    else:
+        return _matches_network(network, norm_target, deny=deny)
+    if "*" in pattern or "?" in pattern:
         return _glob_match(pattern.rstrip("."), norm_target)
     return pattern.rstrip(".").lower() == norm_target.lower()
 
@@ -437,7 +494,7 @@ def evaluate_target(
         return Decision.allow_default()
 
     for forbidden in rules.effective_forbidden_destinations():
-        if _matches_rule(ScopeRule(pattern=forbidden), target):
+        if _matches_rule(ScopeRule(pattern=forbidden), target, deny=True):
             return Decision.refuse(
                 code="FORBIDDEN_DESTINATION",
                 detail=f"{target!r} matches forbidden destination {forbidden!r}",

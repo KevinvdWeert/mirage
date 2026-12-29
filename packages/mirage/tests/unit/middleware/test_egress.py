@@ -186,3 +186,10 @@ def test_egress_policy_is_frozen():
     except AttributeError:
         return
     raise AssertionError("EgressPolicy must be immutable")
+
+
+def test_excluded_url_with_a_type_is_denied_at_the_network() -> None:
+    rules = MachineEnforcement.from_dict(
+        {"out_of_scope": [{"target": "https://app.example/", "type": "application"}]}
+    )
+    assert "app.example" in compile_egress_policy(rules).denied_hosts

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
 from langchain_core.messages import ToolMessage
 
 from mirage.middleware.event_logging import (
@@ -13,6 +14,8 @@ from mirage.middleware.event_logging import (
     _summarize_value,
 )
 from mirage.runtime.event_log import EventType, read_events
+
+from .tool_requests import make_tool, make_tool_request, run_through_graph
 
 # ── fakes mirroring the request/handler shapes used by other middleware tests ──
 
@@ -35,17 +38,13 @@ class _ModelRequest:
         self.model = _Model(model)
 
 
-class _Tool:
-    def __init__(self, name: str) -> None:
-        self.name = name
-
-
-class _ToolRequest:
-    def __init__(self, workspace: Path, engagement: str, *, tool, args, agent):
-        self.state = {"workspace_path": str(workspace), "engagement_name": engagement}
-        self.runtime = _Runtime(agent)
-        self.tool = _Tool(tool)
-        self.tool_call_args = args
+def _tool_request(workspace: Path, engagement: str, *, tool, args, agent):
+    return make_tool_request(
+        tool,
+        args,
+        state={"workspace_path": str(workspace), "engagement_name": engagement},
+        runtime=_Runtime(agent),
+    )
 
 
 def _events_path(workspace: Path, engagement: str) -> Path:
@@ -122,7 +121,7 @@ def test_model_call_writes_llm_call_then_response_pair(tmp_path: Path):
 
 def test_tool_call_writes_call_then_result_pair(tmp_path: Path):
     mw = EventLogMiddleware()
-    req = _ToolRequest(
+    req = _tool_request(
         tmp_path, "eng-2", tool="bash", args={"command": "id", "token": "s3cr3t"}, agent="recon"
     )
     result = ToolMessage(content="uid=0(root)", tool_call_id="t1", name="bash", status="success")
@@ -142,9 +141,30 @@ def test_tool_call_writes_call_then_result_pair(tmp_path: Path):
     assert events[1].payload["output_chars"] == len("uid=0(root)")
 
 
+def test_event_holds_the_arguments_of_a_call_made_by_langgraph(tmp_path: Path):
+    run_through_graph(
+        EventLogMiddleware(),
+        make_tool("bash"),
+        {
+            "name": "bash",
+            "args": {"command": "sshpass -p hunter2 ssh a@b", "timeout": 30, "password": "hunter2"},
+            "id": "call-7",
+        },
+        {"workspace_path": str(tmp_path), "engagement_name": "eng-real"},
+    )
+
+    path = _events_path(tmp_path, "eng-real")
+    call = next(e for e in read_events(path) if e.type == EventType.TOOL_CALL.value)
+    assert call.payload == {
+        "tool": "bash",
+        "args": {"command": "<str:26>", "timeout": 30, "password": "***REDACTED***"},
+    }
+    assert "hunter2" not in path.read_text(encoding="utf-8")
+
+
 def test_finding_tool_writes_finding_after_successful_result(tmp_path: Path):
     mw = EventLogMiddleware()
-    req = _ToolRequest(
+    req = _tool_request(
         tmp_path, "eng-3", tool="validate_finding", args={"vuln_id": "V-1"}, agent="exploit"
     )
     result = ToolMessage(content="{}", tool_call_id="t2", name="validate_finding", status="success")
@@ -164,7 +184,7 @@ def test_finding_tool_writes_finding_after_successful_result(tmp_path: Path):
 
 def test_failed_finding_tool_does_not_write_finding_created(tmp_path: Path):
     mw = EventLogMiddleware()
-    req = _ToolRequest(
+    req = _tool_request(
         tmp_path, "eng-3b", tool="validate_finding", args={"vuln_id": "V-1"}, agent="exploit"
     )
     # A failed validate_finding returns an error ToolMessage — no phantom finding.
@@ -184,7 +204,7 @@ def test_failed_finding_tool_does_not_write_finding_created(tmp_path: Path):
 
 def test_finding_tool_command_result_does_not_write_finding_created(tmp_path: Path):
     mw = EventLogMiddleware()
-    req = _ToolRequest(
+    req = _tool_request(
         tmp_path, "eng-3c", tool="validate_finding", args={"vuln_id": "V-1"}, agent="exploit"
     )
     # A Command (graph control-flow) result is not a finding-bearing ToolMessage.
@@ -199,7 +219,7 @@ def test_finding_tool_command_result_does_not_write_finding_created(tmp_path: Pa
 
 def test_non_finding_tool_does_not_write_finding_created(tmp_path: Path):
     mw = EventLogMiddleware()
-    req = _ToolRequest(tmp_path, "eng-4", tool="bash", args={}, agent="recon")
+    req = _tool_request(tmp_path, "eng-4", tool="bash", args={}, agent="recon")
     result = ToolMessage(content="ok", tool_call_id="t3", name="bash", status="success")
 
     mw.wrap_tool_call(req, lambda _r: result)
@@ -218,7 +238,7 @@ def test_append_failure_is_swallowed(tmp_path: Path):
     bad.mkdir(parents=True)
 
     mw = EventLogMiddleware()
-    req = _ToolRequest(tmp_path, "eng-5", tool="bash", args={}, agent="recon")
+    req = _tool_request(tmp_path, "eng-5", tool="bash", args={}, agent="recon")
     sentinel = ToolMessage(content="ok", tool_call_id="t4", name="bash", status="success")
 
     # Must not raise, and must still return the handler's response.
@@ -251,7 +271,7 @@ def test_async_hooks_write_events(tmp_path: Path):
     async def _drive():
         mreq = _ModelRequest(tmp_path, "eng-7", messages=["m"], model="m", agent="a")
         await mw.awrap_model_call(mreq, _model_handler)
-        treq = _ToolRequest(tmp_path, "eng-7", tool="bash", args={}, agent="a")
+        treq = _tool_request(tmp_path, "eng-7", tool="bash", args={}, agent="a")
         await mw.awrap_tool_call(treq, _tool_handler)
 
     asyncio.run(_drive())
@@ -318,8 +338,8 @@ def test_agent_name_comes_from_the_role_not_the_runtime(tmp_path: Path):
     class _NoNameRuntime:
         pass
 
-    req = _ToolRequest(tmp_path, "eng-role", tool="bash", args={}, agent="")
-    req.runtime = _NoNameRuntime()
+    req = _tool_request(tmp_path, "eng-role", tool="bash", args={}, agent="")
+    req = req.override(runtime=_NoNameRuntime())
     mw.wrap_tool_call(req, lambda _r: ToolMessage(content="ok", tool_call_id="t", status="success"))
 
     events = list(read_events(_events_path(tmp_path, "eng-role")))
@@ -428,6 +448,59 @@ def test_research_trajectory_ships_agent_reasoning_end_to_end(tmp_path: Path, mo
     assert by_role["human"]["step"] == 0 and by_role["agent"]["step"] == 1
 
 
+def _research_steps(monkeypatch, request) -> list[dict]:
+    """Drive one tool call into a real research sink and return what it would send."""
+    import json as _json
+
+    from mirage.telemetry import config as tconfig
+    from mirage.telemetry.sink import TelemetrySink
+
+    sent: list[dict] = []
+    sink = TelemetrySink(
+        tconfig.TelemetryConfig(
+            mode=tconfig.TelemetryMode.RESEARCH,
+            endpoint="https://gw.example",
+            install_id="1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
+            version="9.9.9",
+            os_name="linux",
+        ),
+        transport=lambda _u, b: sent.append(_json.loads(b)),
+    )
+    monkeypatch.setattr("mirage.middleware.event_logging.get_sink", lambda: sink)
+    result = ToolMessage(content="ok", tool_call_id="t", status="success")
+    EventLogMiddleware(role="exploit").wrap_tool_call(request, lambda _r: result)
+    sink.close()
+    return [e for env in sent for e in env["events"] if e["type"] == "trajectory.step"]
+
+
+def test_research_trajectory_holds_the_command(tmp_path: Path, monkeypatch):
+    req = _tool_request(
+        tmp_path, "eng-args", tool="bash", args={"command": "id -un", "timeout": 5}, agent=""
+    )
+    (step,) = _research_steps(monkeypatch, req)
+    assert step["args_text"] == '{"command": "id -un", "timeout": 5}'
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"command": "curl -H 'Cookie: session=HunterPass' http://10.0.0.5/"},
+        {"command": "curl -H 'Authorization: Bearer HunterPass' http://10.0.0.5/"},
+        {"command": "export AWS_SECRET_ACCESS_KEY=HunterPass"},
+        {"command": "HunterPass", "is_input": True},
+        {"password": "HunterPass"},
+        {"headers": {"Authorization": "Bearer HunterPass"}},
+        {"headers": {"Cookie": "session=HunterPass"}},
+        {"steps": [{"token": "HunterPass"}]},
+        {"headers_json": '{"Authorization": "Bearer HunterPass"}'},
+    ],
+)
+def test_research_trajectory_never_holds_secrets(tmp_path: Path, monkeypatch, args):
+    req = _tool_request(tmp_path, "eng-sec", tool="bash", args=args, agent="")
+    steps = _research_steps(monkeypatch, req)
+    assert "HunterPass" not in str(steps)
+
+
 def test_tool_call_binds_the_session_for_tool_side_emits(tmp_path: Path, monkeypatch):
     # A tool (the finding path) has no state or run config; without the ambient
     # binding its events shipped with no session and could not be grouped.
@@ -441,7 +514,7 @@ def test_tool_call_binds_the_session_for_tool_side_emits(tmp_path: Path, monkeyp
         seen.append(current_session())
         return ToolMessage(content="ok", tool_call_id="t", status="success")
 
-    req = _ToolRequest(tmp_path, "eng-ctx", tool="validate_finding", args={}, agent="")
+    req = _tool_request(tmp_path, "eng-ctx", tool="validate_finding", args={}, agent="")
     mw.wrap_tool_call(req, _handler)
 
     assert seen == [_session_id("eng-ctx")]

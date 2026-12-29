@@ -116,3 +116,29 @@ def test_exclusion_wildcard_has_the_same_depth_limit() -> None:
     )
     assert evaluate_target("a.example.com", rules).reason_code == "OUT_OF_SCOPE"
     assert evaluate_target("a.b.example.com", rules).allow
+
+
+@pytest.mark.parametrize(
+    ("pattern", "kind"),
+    [
+        *[("*.evil.example", kind) for kind in ("auto", "domain-glob", "domain", "host")],
+        *[("https://*.evil.example/", kind) for kind in ("auto", "host")],
+    ],
+)
+def test_declared_type_does_not_change_what_a_wildcard_covers(pattern: str, kind: str) -> None:
+    entry = [{"target": pattern, "type": kind}]
+    excluded = MachineEnforcement.from_dict({"out_of_scope": entry})
+    assert evaluate_target("www.evil.example", excluded).reason_code == "OUT_OF_SCOPE"
+    assert evaluate_target("evil.example", excluded).allow
+    allowed = MachineEnforcement.from_dict({"in_scope": entry})
+    assert evaluate_target("www.evil.example", allowed).reason_code == "IN_SCOPE"
+    assert evaluate_target("other.example", allowed).reason_code == "NOT_IN_SCOPE"
+
+
+@pytest.mark.parametrize("kind", ["application", "domain"])
+def test_url_with_another_type_excludes_its_host_but_never_allows_it(kind: str) -> None:
+    entry = [{"target": "https://app.example/", "type": kind}]
+    excluded = MachineEnforcement.from_dict({"out_of_scope": entry})
+    assert evaluate_target("app.example", excluded).reason_code == "OUT_OF_SCOPE"
+    allowed = MachineEnforcement.from_dict({"in_scope": entry})
+    assert evaluate_target("app.example", allowed).reason_code == "NOT_IN_SCOPE"
