@@ -1,45 +1,21 @@
 # Security Policy
 
-> Mirage is a private edition. Report problems in the parts it adds (`desktop/`, the workspace in `clients/web/` and
-> `scripts/`) to the owner of this repository. The policy below is that of
-> [Decepticon](https://github.com/BitterSecurity/Decepticon) and covers the agents and the backend.
+Mirage is based on [Decepticon](https://github.com/BitterSecurity/Decepticon). It is maintained by one person, so there is
+no fixed response time.
 
-## Supported Versions
+## Supported versions
 
-Security updates are provided for the current release line only. The latest
-release is **v1.4.4**, so the **v1.4.x** line is actively supported. Older
-lines no longer receive security fixes.
+Only the newest version of the `main` branch gets security fixes.
 
-| Version | Supported          |
-|---------|--------------------|
-| v1.4.x  | :white_check_mark: |
-| < v1.4  | :x:                |
-
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-If you discover a security vulnerability in Mirage, please report it
-responsibly:
+Report it through GitHub's [private vulnerability reporting](https://github.com/KevinvdWeert/mirage/security/advisories/new).
+Please describe the problem, how to reproduce it and what an attacker could do with it.
 
-1. **GitHub Security Advisories** (preferred): Use [GitHub's private
-   vulnerability reporting](https://github.com/BitterSecurity/Decepticon/security/advisories/new)
-   (Security Advisories → "Report a vulnerability") to submit a report
-   directly. If this link returns a 404, the feature may be pending
-   enablement — use the email method below instead.
-
-2. **Email** (fallback): Contact the maintainers at **markus@decepticon.red**
-   with:
-   - Description of the vulnerability
-   - Steps to reproduce
-   - Potential impact assessment
-   - Suggested fix (if any)
-
-## Response Timeline
-
-- **Acknowledgment**: Within 48 hours
-- **Triage / initial assessment**: Within 7 days
-- **Fix or mitigation**: Dependent on severity, typically within 30 days
+A problem in the agents or the backend may also exist in Decepticon. In that case, please report it
+[there](https://github.com/BitterSecurity/Decepticon/security/advisories/new) as well.
 
 ## Coordinated Disclosure
 

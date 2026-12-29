@@ -35,7 +35,7 @@ for a review. See
 Per [QUALITY_BAR §Hard limits](../docs/QUALITY_BAR.md#hard-limits): ≤ 400 runtime-code lines, ≤ 10 files, 1 logical concern. `docs/**`, `tests/**`, `.github/**`, `.semgrep/**` are excluded.
 
 - [ ] My diff fits the budget.
-- [ ] **Or** I am requesting `large-diff-approved` from `@PurpleCHOIms` because:
+- [ ] **Or** I am requesting `large-diff-approved` because:
 
 <!-- Justify the size if you ticked the second box. -->
 

@@ -10,8 +10,10 @@ ship custom plugins layered on top of the OSS stack.
 
 ## 1. Install
 
+The packages are not on PyPI. Run this from the root of a clone of this repository:
+
 ```bash
-pip install mirage
+pip install ./packages/mirage-core ./packages/mirage
 ```
 
 For the full Docker stack (with sandbox container + LiteLLM proxy +

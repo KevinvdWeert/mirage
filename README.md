@@ -1,25 +1,83 @@
 <div align="center">
-  <img src="assets/mirage.png" alt="Mirage" width="112">
+  <img src="assets/mirage.png" alt="" width="104">
+  <h1>Mirage</h1>
+  <p><strong>An autonomous red team agent with its own desktop workspace for Linux</strong></p>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-6db193?style=flat-square" alt="License: Apache 2.0"></a>
+    <img src="https://img.shields.io/badge/platform-Linux-8ec5ea?style=flat-square" alt="Platform: Linux">
+    <a href="https://github.com/BitterSecurity/Decepticon"><img src="https://img.shields.io/badge/based_on-Decepticon_2.2.2-f0a35e?style=flat-square" alt="Based on Decepticon 2.2.2"></a>
+  </p>
+  <p>
+    <a href="#install">Install</a> ·
+    <a href="#a-look-inside">A look inside</a> ·
+    <a href="#how-it-works">How it works</a> ·
+    <a href="#documentation">Documentation</a> ·
+    <a href="README_KO.md">한국어</a>
+  </p>
 </div>
 
-<h1 align="center">Mirage</h1>
+<img src="assets/screenshots/workspace.webp" alt="The Mirage workspace: a conversation with the agent, its specialists, the terminal, the plan and the findings">
 
-<p align="center">Autonomous red team agent with its own desktop workspace for Linux</p>
+Mirage plans and carries out a security test on systems you are allowed to test. You agree on the scope, follow the work
+live, and get findings with evidence and steps to fix them. The agents run on your own computer, in an isolated Kali Linux
+sandbox.
 
-<p align="center"><a href="README.md">English</a> · <a href="README_KO.md">한국어</a></p>
+> [!WARNING]
+> Only use Mirage on systems you own or have written permission to test. See the [disclaimer](#disclaimer).
 
----
+## A look inside
 
-Mirage is a private Linux edition of [Decepticon](https://github.com/BitterSecurity/Decepticon) by
-Bitter Security. It is based on Decepticon 2.2.2, used and modified under the
-[Apache License 2.0](LICENSE), and is not affiliated with or endorsed by the original authors.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/plan.webp" alt="The operation plan as a graph, with the state of each objective">
+      <br><strong>A plan you can follow</strong><br>
+      The agent splits the test into objectives. You see what is done, what runs now and what waits for something else.
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/finding.webp" alt="A finding with its summary, evidence and remediation">
+      <br><strong>Findings with evidence</strong><br>
+      Each finding has a risk score, the proof and the fix. A separate agent can repeat the test to verify it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/attack-map.webp" alt="The attack map: target, hosts, tests and findings">
+      <br><strong>The attack map</strong><br>
+      Shows which hosts are in scope, what was tried on them and what came out.
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/blue.webp" alt="Blue mode with the sensor that watches a local web service">
+      <br><strong>Blue mode</strong><br>
+      Turns findings into detection and fixes, and can watch a web service on your own computer for attacks.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/engagement.webp" alt="The overview of an engagement, with its plan, findings, scope and test window">
+      <br><strong>One page per engagement</strong><br>
+      The plan, findings, scope and test window together. Export the report as PDF, Markdown or JSON.
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/usage.webp" alt="The usage page with plan limits and tokens per day, model and engagement">
+      <br><strong>Usage</strong><br>
+      How much of your Claude plan is left, and which model and engagement used it.
+    </td>
+  </tr>
+</table>
 
-**What Mirage adds**
+<sub>The pictures show the real app with made-up data. The companies, hosts and findings do not exist.</sub>
 
-- A desktop app with a live conversation, specialists, the operation plan, terminal output, findings and files.
-- Runs keep going when you close the window, and reopen where they are.
-- Desktop notifications when the agent has a question, needs approval or stops.
-- The `mirage` command, and a higher memory limit so long runs are not cut off.
+## What Mirage adds
+
+Mirage is an independent Linux edition of [Decepticon](https://github.com/BitterSecurity/Decepticon) by Bitter Security. It
+is based on Decepticon 2.2.2, used and modified under the [Apache License 2.0](LICENSE), and is not affiliated with or
+endorsed by the original authors. The agents, tools and terminal client come from Decepticon. Mirage adds:
+
+- **A desktop app** with the live conversation, specialists, plan, terminal output, findings and files.
+- **Runs that keep going** when you close the window, and reopen where they are.
+- **Desktop notifications** when the agent has a question, needs approval or stops.
+- **The `mirage` command**, and a higher memory limit so long runs are not cut off.
 
 ## Install
 
@@ -33,7 +91,7 @@ make install               # the backend, the app, its menu entry and the mirage
 mirage cli onboard         # provider, API key and model profile
 ```
 
-## Use
+Then:
 
 ```bash
 mirage                     # open the app
@@ -47,7 +105,10 @@ Settings and engagements are in `~/.mirage`. To update, run `git pull && make in
 
 → **[The app](docs/web-dashboard.md)** · **[Quick start](docs/getting-started.md)** · **[Full setup walkthrough](docs/setup-guide.md)**
 
-### Inside the interactive CLI
+<details>
+<summary><strong>Commands in the terminal client</strong></summary>
+
+<br>
 
 Type `/` to browse commands, select with Up/Down, then press Enter. Tab completes
 the selected command; aliases also appear in help and autocomplete.
@@ -77,9 +138,14 @@ unreleased changes. A source merge does not update installed images. See
 [version history](CHAGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
 and [upgrade behavior](docs/cli-experience.md#upgrade-behavior).
 
-### Use from Claude Code or Codex
+</details>
 
-After starting Mirage, register its MCP server in your coding agent:
+<details>
+<summary><strong>Use it from Claude Code or Codex</strong></summary>
+
+<br>
+
+Start Mirage, then register its MCP server in your coding agent:
 
 ```bash
 claude mcp add --scope user mirage -- mirage cli mcp serve
@@ -91,18 +157,61 @@ Use the command for the coding agent you have installed, then run
 [external agent guide](docs/integrations/external-agents.md) for the Agent Skill,
 tool workflow, and source installation path.
 
-### Use as a library (pip)
+</details>
 
-Building on top of the agents — a product, a research integration, or a custom orchestrator? Install the SDK from PyPI:
+<details>
+<summary><strong>Use it as a Python library</strong></summary>
+
+<br>
+
+The packages are not on PyPI. The package named `mirage` there is an unrelated project, so install from your clone:
 
 ```bash
-pip install mirage              # core SDK
-pip install "mirage[neo4j]"     # + the knowledge-graph attack-chain tools
+pip install ./packages/mirage-core ./packages/mirage             # core SDK
+pip install ./packages/mirage-core "./packages/mirage[neo4j]"    # + the knowledge-graph attack-chain tools
 ```
 
-`mirage` is a **client SDK**: it ships the agent factories, middleware, tools, and skills, and routes LLM calls and sandbox execution to runtime services over HTTP (`MIRAGE_LLM__PROXY_URL`, `SANDBOX_URL`). Running agents still needs those services — use the Docker stack above, or point the URLs at your own equivalents. See **[Mirage as a library](docs/library-usage.md)** for the factory override surface, declarative `PluginBundle` plugins, and the safety gate.
+`mirage` is a **client SDK**: it ships the agent factories, middleware, tools and skills, and routes model calls and sandbox
+execution to runtime services over HTTP (`MIRAGE_LLM__PROXY_URL`, `SANDBOX_URL`). Running agents still needs those services:
+use the Docker stack above, or point the URLs at your own. See **[Mirage as a library](docs/library-usage.md)** for the
+factory overrides, plugins and the safety gate.
 
----
+</details>
+
+## How it works
+
+<div align="center">
+  <img src="assets/mirage_infra.svg" alt="The parts of Mirage and the networks between them" width="680">
+</div>
+
+1. **You set the rules.** Every red engagement starts with a target and rules of engagement that you approve. An optional
+   Plan mode discusses the test with you first and writes the planning documents.
+2. **The coordinator plans.** It keeps the operation plan and gives each objective to a specialist with a fresh context.
+   There are specialists for reconnaissance, exploitation, post-exploitation, Active Directory, cloud, mobile, reverse
+   engineering and more.
+3. **Specialists work in a sandbox.** Commands run in a Kali Linux container on its own network, apart from the management
+   services. Interactive tools such as `msfconsole` and `evil-winrm` work, because each command runs in a persistent
+   terminal session. Heavier tools such as BloodHound CE, Sliver and Ghidra start only when they are needed.
+4. **Results are kept.** Findings, evidence and the plan are saved in the engagement folder, and hosts and relations in a
+   knowledge graph.
+
+→ **[Architecture](docs/architecture.md)** · **[Agents](docs/agents.md)** · **[Engagement workflow](docs/engagement-workflow.md)** · **[Knowledge graph](docs/knowledge-graph.md)**
+
+### Models
+
+You say which providers you have, in order of preference. Mirage picks a model per agent and falls back to the next one when
+a provider does not answer.
+
+| Profile | Tier per agent | Use case |
+|---------|----------------|----------|
+| **eco** (default) | Per-agent (HIGH for orchestrator/exploiter/patcher/analyst, MID for execution, LOW for recon/soundwave) | Production |
+| **max** | Every agent on HIGH | High-value targets |
+| **test** | Every agent on LOW | Development / CI |
+
+**Tier-mapped providers**: Anthropic, OpenAI, Google Gemini, MiniMax, DeepSeek, xAI, Mistral, OpenRouter, Nvidia NIM, Ollama (local).
+**Subscription OAuth**: Claude Max/Pro/Team, ChatGPT Pro/Plus/Team, Gemini Advanced, Copilot Pro, SuperGrok, Perplexity Pro.
+
+→ **[Models and fallback examples](docs/models.md)**
 
 ## Benchmark
 
@@ -118,71 +227,6 @@ Mirage itself has not been benchmarked.
 
 - **[Full per-challenge index, attack-class matrix, and LangSmith traces](benchmark/results/README.md)**
 - **[Comparison vs other AI pentest agents (Strix, PentestGPT, MAPTA, Cyber-AutoAgent, XBOW commercial, …)](docs/benchmark-comparison.md)**
-
----
-
-## What is Mirage?
-
-The "AI + hacking" space is full of demos that run nmap and print a report. That's not what this is.
-
-**Mirage is a professional autonomous Red Team agent.** It executes realistic attack chains — reconnaissance, exploitation, privilege escalation, lateral movement, C2 — the way a real adversary would, not the way a scanner does.
-
-Every Red engagement starts with an operator-approved target and RoE. Optional Plan mode adds Soundwave's discussion and seven planning documents alongside the read-only RoE. The execution orchestrator owns OPPLAN; Plan is not required for Red.
-
-→ **[Engagement workflow deep dive](docs/engagement-workflow.md)**
-
----
-
-## Why Mirage?
-
-**Real kill chains, not checkbox scans.** Mirage reads an OPPLAN and pursues objectives through whatever path opens up — pivoting, adapting, chaining techniques.
-
-**Interactive shells, actually.** Real offensive tools are interactive (`msfconsole`, `sliver-client`, `evil-winrm`). Mirage runs every command inside persistent tmux sessions with automatic prompt detection — so when a tool drops into an interactive prompt, the agent sends follow-up commands without workarounds.
-
-**Hardened sandbox isolation.** All commands run inside a Kali Linux sandbox on a dedicated operational network (`sandbox-net`), separate from the management plane (`mirage-net`). LangGraph drives the sandbox via the Docker socket. → **[Architecture](docs/architecture.md)**
-
-**Offense serves defense.** The planned [Offensive Vaccine](docs/offensive-vaccine.md) loop will turn findings into defense improvements through an attack → defend → verify cycle.
-
----
-
-## Architecture
-
-<div align="center">
-  <img src="assets/mirage_infra.svg" alt="Mirage Infrastructure" width="680">
-</div>
-
-Two-network design. The **always-on** management plane (LiteLLM, PostgreSQL, Skillogy, LangGraph) and the always-on sandbox plane stay up across the whole engagement; everything else is **dynamic-spawn** — the workspace runs on the host when you open the app, and specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra, …) come up only when the orchestrator calls `ops_start(...)` (see [ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Networks: management on `mirage-net`; sandbox + C2 server + targets on `sandbox-net`. Neo4j is dual-homed so the agent (on management) can persist findings written from inside the sandbox.
-
-→ **[Architecture deep dive](docs/architecture.md)** · **[Knowledge graph](docs/knowledge-graph.md)**
-
----
-
-## Agents
-
-16 specialist agents organized by kill chain phase, with a fresh context window per objective — no accumulated noise.
-
-Orchestration · Reconnaissance · Exploitation · Post-Exploitation · Vulnerability Research · Domain Specialists (AD, Cloud, Smart Contracts, Reversing, Analyst).
-
-→ **[Full agent roster and middleware stack](docs/agents.md)**
-
----
-
-## Models & Providers
-
-Tier-based, credentials-aware fallback chain. You declare which credentials you have in priority order; Mirage builds the primary→fallback chain at every tier from there.
-
-| Profile | Tier per agent | Use case |
-|---------|----------------|----------|
-| **eco** (default) | Per-agent (HIGH for orchestrator/exploiter/patcher/analyst, MID for execution, LOW for recon/soundwave) | Production |
-| **max** | Every agent on HIGH | High-value targets |
-| **test** | Every agent on LOW | Development / CI |
-
-**Tier-mapped providers**: Anthropic, OpenAI, Google Gemini, MiniMax, DeepSeek, xAI, Mistral, OpenRouter, Nvidia NIM, Ollama (local).
-**Subscription OAuth**: Claude Max/Pro/Team, ChatGPT Pro/Plus/Team, Gemini Advanced, Copilot Pro, SuperGrok, Perplexity Pro.
-
-Configure via `mirage cli onboard`. → **[Full model reference & fallback examples](docs/models.md)**
-
----
 
 ## Documentation
 
@@ -208,8 +252,6 @@ Configure via `mirage cli onboard`. → **[Full model reference & fallback examp
 | Release history | [Changelog](CHAGELOG.md) |
 | Contributing to Mirage | [Contributing](docs/contributing.md) |
 
----
-
 ## Contributing
 
 ```bash
@@ -221,19 +263,15 @@ make dev      # Backend hot-reload (compose watch) — daily dev loop
 
 → **[Contributing guide](docs/contributing.md)**
 
----
+Found a security problem in Mirage? Please report it privately, as described in the [security policy](SECURITY.md).
 
 ## Disclaimer
 
 Do not use this project on any system or network without explicit written authorization from the system owner. Unauthorized access to computer systems is illegal. You are solely responsible for your actions. The authors and contributors assume no liability for misuse.
 
----
-
 ## License
 
 [Apache-2.0](LICENSE)
-
----
 
 ## Acknowledgements
 

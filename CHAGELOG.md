@@ -41,6 +41,8 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed change to the web pages (no PR yet): only the settings page still contains the addresses of the local services.
 - Proposed check on answers (no PR yet): a client can send the id of the question it shows. The workspace refuses the answer
   when the agent has asked another question since.
+- Proposed fix for switching engagements (no PR yet): opening another engagement failed while the sandbox of the previous one
+  still existed. `mirage backend` and the desktop app now replace that sandbox, unless a run is active.
 - Proposed Blue mode (no PR yet): Blue can be chosen in the workspace. It turns the findings of Red into detection and
   fixes, and can watch a web service on the same computer through a sensor that you start and stop there. The agent and its
   sensor are part of Mirage again; the separate AutoBot package, the `mirage[blue]` extra and `MIRAGE_ENABLE_BLUE` are gone.
@@ -138,6 +140,10 @@ Keep proposed and unmerged changes out of released sections.
   background). Matches the engagement picker's selected-row styling. Regression
   test added. No version bump or release implied.
 - Released v2.2.0 — 2026-10-27: the conservative Minor publication of the qualified candidate (the 3.0.0 draft tag was superseded before publication; no announcement, no artifacts). Compare: v2.1.1...v2.2.0.
+- Proposed new GitHub page (no PR yet): the README shows the app with pictures of made-up data and is shorter. Mirage is no
+  longer called private. The security policy, code of conduct and contribution guide name this repository instead of the
+  contacts of Decepticon, and the sponsor button of its author is gone. The documentation no longer says
+  `pip install mirage`, because that package on PyPI is an unrelated project; it explains how to install from a clone.
 
 ## [2.2.0] — 2026-10-27
 

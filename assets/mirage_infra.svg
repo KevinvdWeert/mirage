@@ -82,7 +82,7 @@
 <text x="519" y="172" text-anchor="middle" dominant-baseline="central" font-family="var(--font-sans)" font-size="11" fill="#fca5a5" font-weight="500" style="fill:rgb(252, 165, 165);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, sans-serif;font-size:11px;font-weight:500;text-anchor:middle;dominant-baseline:central">C2 Team Server</text>
 
 <rect x="380" y="238" width="278" height="40" rx="6" fill="#3f1515" style="fill:rgb(63, 21, 21);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
-<text x="519" y="258" text-anchor="middle" dominant-baseline="central" font-family="var(--font-sans)" font-size="11" fill="#f87171" font-weight="500" style="fill:rgb(248, 113, 113);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, sans-serif;font-size:11px;font-weight:500;text-anchor:middle;dominant-baseline:central">Victims</text>
+<text x="519" y="258" text-anchor="middle" dominant-baseline="central" font-family="var(--font-sans)" font-size="11" fill="#f87171" font-weight="500" style="fill:rgb(248, 113, 113);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, sans-serif;font-size:11px;font-weight:500;text-anchor:middle;dominant-baseline:central">Targets</text>
 
 <!-- ══ ARROWS ══ -->
 
@@ -101,7 +101,7 @@
 <!-- Sandbox ↔ C2 Team Server -->
 <line x1="519" y1="106" x2="519" y2="152" stroke="#6b2222" stroke-width="1" marker-end="url(#a)" marker-start="url(#a)" style="fill:rgb(0, 0, 0);stroke:rgb(107, 34, 34);color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
 
-<!-- C2 Team Server → Victims -->
+<!-- C2 Team Server → Targets -->
 <line x1="519" y1="192" x2="519" y2="238" stroke="#6b2222" stroke-width="1" marker-end="url(#a)" style="fill:rgb(0, 0, 0);stroke:rgb(107, 34, 34);color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
 
 </svg>

@@ -14,14 +14,16 @@ re-exports the contract layer and ships scaffolding + test fakes.
 
 ## 1. Install the SDK
 
+The packages are not on PyPI. Run this from the root of a clone of this repository:
+
 ```bash
-pip install mirage-sdk
+pip install ./packages/mirage-core ./packages/mirage-sdk
 ```
 
 Add test fixtures + scaffolding for development:
 
 ```bash
-pip install "mirage-sdk[testing]"
+pip install ./packages/mirage-core "./packages/mirage-sdk[testing]"
 ```
 
 ## 2. Scaffold the plugin

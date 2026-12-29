@@ -53,7 +53,8 @@ Examples of representing the community:
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders at **purpleailab@gmail.com**.
+reported to the owner of this repository, through the contact details on
+[their GitHub profile](https://github.com/KevinvdWeert).
 All complaints will be reviewed and investigated promptly and fairly.
 
 ## Enforcement Guidelines

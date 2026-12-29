@@ -15,7 +15,8 @@ via the ``mirage.tools`` entry-point group.
 ## Test
 
 ```bash
-pip install mirage-sdk[testing]
+# from the root of a clone; the packages are not on PyPI
+pip install ./packages/mirage-core "./packages/mirage-sdk[testing]"
 pytest
 ```
 

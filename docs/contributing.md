@@ -120,7 +120,7 @@ bundles (e.g. the `plugins` bundle that ships `vulnresearch`), use the
 
 The OSS repo itself ships with both bundles enabled via the project-level
 `pyproject.toml` (so `make dev` / `make benchmark` work out of the box).
-End-user installs that just `pip install mirage` get the lean
+End-user installs of only the `mirage` package get the lean
 `standard`-only default (neo4j and other heavy features are opt-in extras,
 e.g. `mirage[neo4j]`). Downstream Docker images override via
 `ENV MIRAGE_PLUGINS=standard,vendor` to activate their own bundle.
@@ -198,4 +198,5 @@ When adding a new agent or tool, add corresponding tests in `packages/mirage/tes
 
 ## Community
 
-Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions, share engagement logs, discuss techniques, or connect with others working on the project.
+Ask questions and share ideas in the [issues](https://github.com/KevinvdWeert/mirage/issues). Never post details of a real
+engagement there, such as targets, credentials or logs.
