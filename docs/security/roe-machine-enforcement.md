@@ -55,6 +55,16 @@ DNS label, not the apex or arbitrary deeper descendants; `?` matches one
 character. Host matching is case/trailing-dot tolerant. Target normalization is
 host-scoped: a URL path or port is not an independent network permission.
 
+A target can be a range: `10.0.0.0/24`, `10.0.0.1-10.0.0.50`, or the nmap forms
+`10.0.0.1-50`, `10.0.0.*` and `10.0.0.1,5`. It is in scope only when one entry
+covers the whole range, and it is refused when it contains any denied address.
+`--exclude` is not taken into account: to scan around an excluded host, name the
+ranges on both sides of it.
+
+The entry itself decides how it matches, not its `type`: a network, a wildcard
+domain and a host work the same with any type. One exception: an `in_scope` URL
+counts only with type `auto` or `host`. In `out_of_scope` it counts with any type.
+
 ## Decisions and precedence
 
 For a gated call the middleware checks the `.abort` marker, configured rules,

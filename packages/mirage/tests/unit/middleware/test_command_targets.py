@@ -16,6 +16,8 @@ spurious blocks. Pure-logic only; no network / docker / LLM.
 
 from __future__ import annotations
 
+import pytest
+
 from mirage.middleware._command_targets import (
     _extract_generic,
     _extract_impacket_targets,
@@ -193,3 +195,14 @@ def test_impacket_unbalanced_quotes_returns_empty():
 def test_impacket_ignores_non_host_after_at():
     # token contains '@' but the right side is a local path, not a host.
     assert _extract_impacket_targets("psexec.py corp/admin:pw@/local/path") == set()
+
+
+@pytest.mark.parametrize("target", ["8.8.8.*", "8.8.8.1-50", "8.8.8.1,5", "8.8.8-9.1"])
+@pytest.mark.parametrize("command", ["nmap -sV {}", "sudo nmap {}", "nxc smb {}", "fping -g {}"])
+def test_octet_ranges_are_targets(command: str, target: str) -> None:
+    assert target in extract_targets(command.format(target))
+
+
+@pytest.mark.parametrize("command", ["ls *.log", "rm -f /tmp/*", "echo 1,2-3", "expr 2 * 3"])
+def test_wildcards_and_numbers_are_not_targets(command: str) -> None:
+    assert extract_targets(command) == set()

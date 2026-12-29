@@ -39,7 +39,7 @@ chain fields on append.
 | `risk` | `low` / `medium` / `high`. |
 | `matched_targets` | List of the rule patterns or destinations that matched. |
 | `mode` | The enforcement mode in effect (always enforced). |
-| `command_excerpt` | The command text, truncated to 512 characters. |
+| `command_excerpt` | The command text with recognized secret forms masked, truncated to 512 characters. Text typed at an interactive prompt is recorded only as its length (`<input:10>`). |
 
 The audit write is wrapped so an audit-sink failure logs an error but
 never breaks tool execution.

@@ -48,6 +48,8 @@ import socket
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
+from mirage_core.types.roe import parse_ip_range
+
 _IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 _CIDR_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}/\d{1,2}\b")
 # Capture the whole authority (up to the path/query/fragment/whitespace), NOT
@@ -156,6 +158,8 @@ def _is_valid_target(token: str) -> bool:
         pass
     if "." not in token:
         return False
+    if parse_ip_range(token) is not None:
+        return True
     if any(
         ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:"
         for ch in token

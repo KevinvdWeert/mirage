@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from langchain_core.messages import ToolMessage
+from langchain_core.tools import tool
 
 from mirage.middleware import roe as roe_mod
 from mirage.middleware._audit_sink import RoEAuditSink, verify_ledger
@@ -29,6 +30,8 @@ from mirage_core.types.roe import (
     evaluate_target,
     evaluate_time_window,
 )
+
+from .tool_requests import make_tool_request, run_through_graph
 
 
 class TestMachineEnforcementSchema:
@@ -376,29 +379,11 @@ class TestAuditSink:
 
 
 def _make_request(tool_name: str, command: str = "", state: dict | None = None):
-    request = MagicMock()
-    request.tool = MagicMock()
-    request.tool.name = tool_name
-    request.state = state or {}
-    request.tool_call = MagicMock()
-    request.tool_call.args = {"command": command}
-    request.tool_call.id = "tc-test"
-    request.tool_call_args = {"command": command}
-    request.tool_call_id = "tc-test"
-    return request
+    return make_tool_request(tool_name, {"command": command}, state=state)
 
 
 def _make_network_request(tool_name: str, args: dict, state: dict | None = None):
-    request = MagicMock()
-    request.tool = MagicMock()
-    request.tool.name = tool_name
-    request.state = state or {}
-    request.tool_call = MagicMock()
-    request.tool_call.args = args
-    request.tool_call.id = "tc-test"
-    request.tool_call_args = args
-    request.tool_call_id = "tc-test"
-    return request
+    return make_tool_request(tool_name, args, state=state)
 
 
 def _write_roe(workspace: Path, machine_enforcement: dict) -> None:
@@ -636,6 +621,32 @@ class TestRedactSecrets:
         assert "user:***@host.example" in out
         assert ":pass@" not in out
 
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "curl -d 'user=bob&password=HunterPass' http://10.0.0.5/login",
+            """curl -d '{"password":"HunterPass"}' http://10.0.0.5/login""",
+            r"""curl -d "{\"password\": \"HunterPass\"}" http://10.0.0.5/login""",
+            "curl 'http://10.0.0.5/?token=HunterPass'",
+            "API_KEY=HunterPass ./run.sh",
+            "export AWS_SECRET_ACCESS_KEY=HunterPass",
+            "curl -H 'Cookie: session=HunterPass' http://10.0.0.5/",
+            "curl -b 'session=HunterPass' http://10.0.0.5/",
+            "curl --cookie session=HunterPass http://10.0.0.5/",
+        ],
+    )
+    def test_common_secret_forms_redacted(self, command: str) -> None:
+        out = _redact_secrets(command)
+        assert "HunterPass" not in out
+        assert "***" in out
+
+    def test_pass_the_hash_redacted(self) -> None:
+        nt_hash = "31d6cfe0d16ae931b73c59d7e0c089c0"
+        assert _redact_secrets(f"nxc smb 10.0.0.5 -u bob -H {nt_hash}") == (
+            "nxc smb 10.0.0.5 -u bob -H ***"
+        )
+        assert nt_hash not in _redact_secrets(f"psexec.py -hashes :{nt_hash} bob@10.0.0.5")
+
     def test_plain_command_unchanged(self) -> None:
         assert _redact_secrets("nmap 10.0.0.10") == "nmap 10.0.0.10"
 
@@ -693,6 +704,45 @@ class TestAuditRecordRedaction:
         recs = [json.loads(line) for line in (tmp_path / "audit.jsonl").read_text().splitlines()]
         assert "HunterPass" not in recs[0]["command_excerpt"]
         assert "sshpass -p ***" in recs[0]["command_excerpt"]
+
+    def test_password_redacted_in_abort_record(self, tmp_path: Path) -> None:
+        _write_roe(tmp_path, {})
+        (tmp_path / ".abort").write_text("", encoding="utf-8")
+        mw = RoEGuardrailMiddleware(sink=RoEAuditSink(path=tmp_path / "audit.jsonl"))
+        req = _make_request(
+            "bash",
+            "sshpass -p HunterPass ssh user@10.0.0.5",
+            state={"workspace_path": str(tmp_path)},
+        )
+        mw.wrap_tool_call(req, MagicMock())
+        rec = json.loads((tmp_path / "audit.jsonl").read_text())
+        assert rec["command_excerpt"] == "sshpass -p *** ssh user@10.0.0.5"
+
+    def test_long_command_does_not_stall_the_guard(self, tmp_path: Path) -> None:
+        # The redaction patterns are quadratic: 200 kB of base64 took 100 seconds.
+        _write_roe(tmp_path, {})
+        mw = RoEGuardrailMiddleware(sink=RoEAuditSink(path=tmp_path / "audit.jsonl"))
+        command = "sshpass -p HunterPass ssh a@b; echo " + "QUJD" * 15_000
+        req = _make_request("bash", command, state={"workspace_path": str(tmp_path)})
+        started = time.monotonic()
+        mw.wrap_tool_call(req, MagicMock())
+        assert time.monotonic() - started < 2
+        rec = json.loads((tmp_path / "audit.jsonl").read_text())
+        assert rec["command_excerpt"].startswith("sshpass -p *** ssh a@b; echo QUJD")
+        assert len(rec["command_excerpt"]) == 512
+
+    def test_text_typed_at_a_prompt_is_not_recorded(self, tmp_path: Path) -> None:
+        # ``is_input`` answers an interactive prompt, which may ask for a password.
+        _write_roe(tmp_path, {})
+        mw = RoEGuardrailMiddleware(sink=RoEAuditSink(path=tmp_path / "audit.jsonl"))
+        req = make_tool_request(
+            "bash",
+            {"command": "HunterPass", "is_input": True},
+            state={"workspace_path": str(tmp_path)},
+        )
+        mw.wrap_tool_call(req, MagicMock())
+        rec = json.loads((tmp_path / "audit.jsonl").read_text())
+        assert rec["command_excerpt"] == "<input:10>"
 
 
 class TestNetworkToolGating:
@@ -987,18 +1037,87 @@ class TestRoEMiddlewareAsync:
         assert "scan output" not in result.content
 
 
-class TestTcidFallback:
-    def test_refused_carries_id_from_tool_call(self, tmp_path: Path) -> None:
+class TestRealToolCalls:
+    """LangGraph builds the request here, not the test."""
+
+    @staticmethod
+    def _bash(ran: list[str]):
+        @tool
+        def bash(command: str) -> str:
+            """Record the command."""
+            ran.append(command)
+            return "ran"
+
+        return bash
+
+    def _run(self, workspace: Path, command: str, ran: list[str]) -> ToolMessage:
+        return run_through_graph(
+            RoEGuardrailMiddleware(),
+            self._bash(ran),
+            {"name": "bash", "args": {"command": command}, "id": "call-7"},
+            {"workspace_path": str(workspace)},
+        )
+
+    def test_forbidden_command_is_refused(self, tmp_path: Path) -> None:
+        _write_roe(tmp_path, {"forbidden_command_patterns": [r"\brm\s+-rf\b"]})
+        ran: list[str] = []
+        result = self._run(tmp_path, "rm -rf /srv", ran)
+        assert ran == []
+        assert "code=FORBIDDEN_COMMAND" in result.content
+        assert result.status == "error"
+        assert result.tool_call_id == "call-7"
+
+    def test_target_outside_scope_is_refused(self, tmp_path: Path) -> None:
         _write_roe(tmp_path, {"in_scope": ["10.0.0.0/24"]})
-        mw = RoEGuardrailMiddleware()
-        req = _make_request("bash", "nmap 8.8.8.8", state={"workspace_path": str(tmp_path)})
-        del req.tool_call_id
-        req.tool_call.id = "fallback-id"
-        handler = MagicMock()
-        result = mw.wrap_tool_call(req, handler)
-        assert not handler.called
-        assert "[ROE_REFUSED]" in result.content
-        assert result.tool_call_id == "fallback-id"
+        ran: list[str] = []
+        result = self._run(tmp_path, "nmap 8.8.8.8", ran)
+        assert ran == []
+        assert "code=NOT_IN_SCOPE" in result.content
+        assert result.tool_call_id == "call-7"
+
+    def test_command_inside_scope_runs(self, tmp_path: Path) -> None:
+        _write_roe(tmp_path, {"in_scope": ["10.0.0.0/24"]})
+        ran: list[str] = []
+        result = self._run(tmp_path, "nmap 10.0.0.10", ran)
+        assert ran == ["nmap 10.0.0.10"]
+        assert result.content == "ran"
+
+    @pytest.mark.parametrize(
+        ("command", "code"),
+        [
+            ("nmap -sV 10.0.0.0/25", None),
+            ("nmap -sV 10.0.0.0/24", "OUT_OF_SCOPE"),
+            ("nmap -sV 10.0.0.0/16", "OUT_OF_SCOPE"),
+            ("nxc smb 10.0.1.0/24", "NOT_IN_SCOPE"),
+            ("nmap 8.8.8.*", "NOT_IN_SCOPE"),
+        ],
+    )
+    def test_range_scan(self, tmp_path: Path, command: str, code: str | None) -> None:
+        _write_roe(tmp_path, {"in_scope": ["10.0.0.0/24"], "out_of_scope": ["10.0.0.200"]})
+        ran: list[str] = []
+        result = self._run(tmp_path, command, ran)
+        assert ran == ([command] if code is None else [])
+        assert code is None or f"code={code}" in result.content
+
+    def test_url_outside_scope_is_refused(self, tmp_path: Path) -> None:
+        _write_roe(tmp_path, {"in_scope": ["*.acme.com"]})
+        ran: list[str] = []
+
+        @tool
+        def http_request(url: str) -> str:
+            """Record the url."""
+            ran.append(url)
+            return "ran"
+
+        result = run_through_graph(
+            RoEGuardrailMiddleware(),
+            http_request,
+            {"name": "http_request", "args": {"url": "https://evilcorp.com/"}, "id": "call-8"},
+            {"workspace_path": str(tmp_path)},
+        )
+        assert ran == []
+        assert "code=NOT_IN_SCOPE" in result.content
+        assert result.tool_call_id == "call-8"
 
 
 class TestBuildDefaultSink:
