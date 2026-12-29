@@ -555,24 +555,18 @@ def test_exploit_stack_shield_does_not_double_inject_policy(monkeypatch):
 @pytest.mark.parametrize("flag", ["1", "true", "yes", "on"])
 def test_exploit_stack_includes_hitl_when_env_enabled(monkeypatch, tmp_path, flag):
     monkeypatch.setenv("MIRAGE_HITL__ENABLED", flag)
-    monkeypatch.setenv("MIRAGE_ENGAGEMENT_ID", "eng-test")
-    # Workspace is no longer bound at build time — the transport is lazy.
-    monkeypatch.delenv("MIRAGE_WORKSPACE_PATH", raising=False)
+    monkeypatch.setenv("MIRAGE_APPROVALS_DIR", str(tmp_path))
+    monkeypatch.delenv("MIRAGE_RUNTIME_ENGAGEMENT", raising=False)
     stack = _build_exploit_stack()
     hitl = next(m for m in stack if isinstance(m, HITLApprovalMiddleware))
     # No build-time transport: nothing touches the filesystem until a
-    # request resolves a per-request transport from its workspace_path.
+    # request resolves one from its engagement.
     assert hitl._transport is None
-    # Resolve the transport from a fake request's workspace_path and assert
-    # the contract path shared with the web bridge — keep it exactly.
-    req = SimpleNamespace(state={"workspace_path": str(tmp_path)})
-    transport = hitl._resolve_transport(req)
-    approvals = tmp_path / "approvals"
-    assert approvals.is_dir()
-    assert transport._requests_path == approvals / "requests.jsonl"
-    assert transport._decisions_path == approvals / "decisions.jsonl"
-    # Cached: a second resolve for the same workspace returns the same object.
-    assert hitl._resolve_transport(req) is transport
+    assert not list(tmp_path.iterdir())
+    # The contract with the web dashboard — keep it exactly.
+    transport = hitl._resolve_transport(SimpleNamespace(state={"engagement_name": "eng-test"}))
+    assert transport._requests_path == tmp_path / "requests" / "eng-test.jsonl"
+    assert transport._decisions_path == tmp_path / "decisions" / "eng-test.jsonl"
 
 
 @pytest.mark.parametrize("flag", ["", "0", "false", "no", "off"])

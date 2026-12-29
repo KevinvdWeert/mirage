@@ -266,6 +266,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := os.MkdirAll(filepath.Join(home, "langgraph"), 0o700); err != nil {
 		return err
 	}
+	if err := prepareApprovals(home); err != nil {
+		return err
+	}
 
 	// Ensure MIRAGE_HOME is set in .env (Docker Compose needs absolute path)
 	if config.Get(env, "MIRAGE_HOME", "") == "" {
@@ -685,4 +688,15 @@ func threadOrPickerHint(thread string) string {
 		return thread
 	}
 	return "created on first attach"
+}
+
+// prepareApprovals makes the folders for approvals. Docker would make them as
+// root, and then nobody could answer a request from this computer.
+func prepareApprovals(home string) error {
+	for _, folder := range []string{"requests", "decisions"} {
+		if err := os.MkdirAll(filepath.Join(home, "approvals", folder), 0o700); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -372,6 +372,9 @@ services:
       # pytest where the skillogy container isn't running.
       - MIRAGE_USE_SKILLOGY=${MIRAGE_USE_SKILLOGY:-1}
       - MIRAGE_SKILLOGY_URL=http://skillogy:9100
+      # Ask the operator before risky actions; see docs/security/hitl-approval.md.
+      - MIRAGE_HITL__ENABLED=${MIRAGE_HITL__ENABLED:-}
+      - MIRAGE_APPROVALS_DIR=/approvals
       - BLUE_SENSOR_URL=http://blue-receiver:8082
       - BLUE_MONITOR_URL=http://blue-monitor:8085
       # Neo4j is the sole KG backend (no MIRAGE_KG_BACKEND needed)
@@ -395,6 +398,10 @@ services:
       # (measured: 95% of "installs" survived a single day). Persisting it here
       # also makes the agent and the host CLI agree on one id.
       - ${MIRAGE_HOME:-~/.mirage}/telemetry:/root/.mirage/telemetry
+      # Approvals stay out of the workspace, where the commands of the agent can
+      # write. Here the decisions are read-only: only the operator makes them.
+      - ${MIRAGE_HOME:-~/.mirage}/approvals/requests:/approvals/requests
+      - ${MIRAGE_HOME:-~/.mirage}/approvals/decisions:/approvals/decisions:ro
       - ${MIRAGE_ENGAGEMENT_WORKSPACE:-${MIRAGE_HOME:-~/.mirage}/workspace}:/workspace
     # Wait for litellm to be healthy: langgraph has retry logic but the launcher
     # uses `compose up --wait` and needs healthy as the single readiness signal.

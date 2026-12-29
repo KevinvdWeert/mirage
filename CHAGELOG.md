@@ -15,6 +15,32 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed remote control from a phone, first part (no PR yet): a separate gateway on 127.0.0.1:3100 that lets a paired phone
+  read engagements, conversations, the plan, findings and usage, send an instruction in an existing conversation, answer a
+  question, allow or deny an approval, and stop or resume a run. It refuses everything else. It is off by default. Turn it on,
+  and pair or remove phones, in the desktop settings or with `mirage remote`.
+  The Tailscale connection is not there yet, so it cannot be used from a phone so far. Needs Node.js 22.18 or newer. New package:
+  `qrcode-generator`, for the QR code.
+- Proposed page for the phone (no PR yet): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
+  the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
+  stores no data on the phone.
+- Proposed notifications on the phone (no PR yet): one when the agent needs an approval, asks a question, finishes or stops on an
+  error, without naming an engagement, target or finding. They are off until you turn them on in the phone app.
+- Proposed passkey on the phone (no PR yet): after you add one, sending an instruction, answering, resuming and allowing need a
+  face or fingerprint when the last check was over 15 minutes ago. Stop and Deny never do.
+- Proposed setting "Ask me before risky actions" (no PR yet), off by default, in the desktop settings. The agents then wait for
+  a yes before well-known commands and plan steps that steal credentials, destroy or encrypt data, or make an implant. The stack
+  now passes `MIRAGE_HITL__ENABLED` on to the agents, which it never did.
+- Proposed fixes for approvals (no PR yet): a request shows the arguments of the action, a refusal is linked to its action, a
+  changed action no longer fails, and a request disappears when its time is over or its run stops. No answer within 30 minutes is
+  always a no; before, every `bash` command was asked about and allowed after 2 minutes. Requests and decisions moved from
+  `<workspace>/approvals` to `~/.mirage/approvals`, where the commands of the agents cannot write. A program that reads the old
+  files must use the new place.
+- Proposed change while remote control is on (no PR yet): the workspace keeps running when the desktop app closes, starts with
+  remote control and comes back after a crash, and the computer does not go to sleep during a run.
+- Proposed change to the web pages (no PR yet): only the settings page still contains the addresses of the local services.
+- Proposed check on answers (no PR yet): a client can send the id of the question it shows. The workspace refuses the answer
+  when the agent has asked another question since.
 - Proposed Blue mode (no PR yet): Blue can be chosen in the workspace. It turns the findings of Red into detection and
   fixes, and can watch a web service on the same computer through a sensor that you start and stop there. The agent and its
   sensor are part of Mirage again; the separate AutoBot package, the `mirage[blue]` extra and `MIRAGE_ENABLE_BLUE` are gone.

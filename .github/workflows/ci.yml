@@ -87,6 +87,7 @@ jobs:
               - '.github/workflows/ci.yml'
             web:
               - 'clients/web/**'
+              - 'clients/remote/**'
               - 'clients/shared/**'
               - 'package.json'
               - 'package-lock.json'
@@ -461,6 +462,9 @@ jobs:
       - name: Web unit tests
         if: needs.changes.outputs.web == 'true'
         run: make web-test
+      - name: Phone gateway tests
+        if: needs.changes.outputs.web == 'true'
+        run: make remote-test
       - name: Build
         if: needs.changes.outputs.web == 'true'
         run: cd clients/web && npm run build

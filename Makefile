@@ -58,7 +58,7 @@ export CODEX_AUTH_VOLUME ?= $(shell test -f $(HOME)/.codex/auth.json && echo $(H
         dev cli-dev web-dev infra \
         quality quality-strict quality-cli test test-local lint lint-fix \
         ci-lint ci-test ci-test-coverage ci-test-coverage-report \
-        web-build web-hotswap web-lint web-test web-migrate \
+        web-build web-hotswap web-lint web-test web-migrate remote-test \
         status logs health clean clean-dev-images \
         node-install web-db-ensure \
         benchmark terminal-bench terminal-bench-full recreate-litellm
@@ -98,6 +98,7 @@ help:
 	@echo "  make web-build    Prisma generate + Next build"
 	@echo "  make web-hotswap  Build + inject into running container (~15s)"
 	@echo "  make web-lint     ESLint"
+	@echo "  make remote-test  Types and tests of the phone gateway"
 	@echo "  make web-migrate [NAME=]   Prisma migrate dev"
 	@echo ""
 	@echo "Ops:"
@@ -336,13 +337,13 @@ quality-telemetry: telemetry-check telemetry-build
 
 ## PR gate — mirrors CI PR lane (errors-only typecheck + fast pytest + CLI + Web).
 ## Use before opening a PR; passing this guarantees CI will pass.
-quality: ci-lint ci-test quality-cli quality-telemetry web-lint web-test web-build
+quality: ci-lint ci-test quality-cli quality-telemetry web-lint web-test remote-test web-build
 	@echo ""
 	@echo "OK — PR gates passed (mirrors CI PR lane)"
 
 ## Release gate — mirrors CI main-push lane (coverage 60%) + full basedpyright
 ## audit (warnings + info). Run before tagging a release.
-quality-strict: ci-lint ci-test-coverage quality-cli quality-telemetry web-lint web-test web-build
+quality-strict: ci-lint ci-test-coverage quality-cli quality-telemetry web-lint web-test remote-test web-build
 	@echo ""
 	@echo "==> basedpyright (full — warning + info audit, non-blocking)"
 	uv run basedpyright
@@ -369,6 +370,11 @@ web-lint: node-install
 
 web-test: node-install
 	npm run test --workspace=web
+
+## Gateway between a paired phone and the workspace: types and tests.
+remote-test: node-install
+	npm run typecheck --workspace=@mirage/remote
+	npm run test --workspace=@mirage/remote
 
 web-migrate: node-install
 	cd $(WEB_DIR) && npx prisma migrate dev --name $(or $(NAME),init)

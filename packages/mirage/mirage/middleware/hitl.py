@@ -21,14 +21,20 @@ The middleware does NOT hardcode any specific event-log format. PR #303
 :class:`ApprovalRequest`, awaits a :class:`ApprovalDecision`, and applies
 it. The default :class:`InProcessApprovalTransport` is useful for unit
 tests; the file-backed :class:`FileBackedApprovalTransport` reads/writes
-a JSONL queue compatible with the eventual #303 wire format.
+a JSONL queue compatible with the eventual #303 wire format. That queue is
+outside the workspace: the agent's own commands can write there, so it must
+not hold the decisions about those commands.
 
 Policy
 ------
-Approval policy is declarative and OPPLAN-matrix-aware: each entry maps
-an ATT&CK technique tag (T1003, T1059, etc.) to a required approval
-action. Tool-name patterns are a secondary lever for tools that don't
-carry technique tags.
+A rule matches one of three things:
+
+- A plan step tagged with a risky ATT&CK technique, when the coordinator hands
+  it out with ``task``. Only the coordinator holds the plan.
+- The name of a tool.
+- A tool together with a pattern in its arguments, for risky commands in
+  ``bash``. This recognises well-known commands. It is a stop-and-ask for an
+  agent that means well, not a boundary against one that hides what it does.
 
 Resolution
 ----------
@@ -44,21 +50,20 @@ On a matching tool call, the middleware:
    - ``redirect``: pass through the operator-supplied replacement args.
    - ``timeout`` (no response): default to ``deny`` for safety.
 
+An action that nobody can be asked about, for example because the queue cannot
+be written, is refused too.
+
 Stack ordering
 --------------
 Place above SafeCommand so RoE refusals still fire after operator
 approval (operator approval cannot override RoE — defense in depth)::
 
     HITLApproval -> SafeCommand -> PromptInjectionShield -> <skill layer>
-
-The TODO note marks where the Skillogy / OPPLAN-matrix landings will
-shift the policy resolution: technique-tagged objectives will be the
-primary policy key once the matrix lands; tool-name patterns become a
-fallback.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -74,7 +79,13 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from typing_extensions import override
 
+from mirage.middleware.roe import _redact_secrets
+from mirage_core.utils.engagement_scope import is_valid_engagement_label
+
 log = logging.getLogger(__name__)
+
+APPROVAL_SECONDS = 1800.0
+"""Long enough to notice a phone, open it and read the request."""
 
 
 @dataclass
@@ -82,8 +93,11 @@ class ApprovalPolicyRule:
     """Single approval rule. Either ``technique_tag`` or ``tool_pattern`` MUST be set."""
 
     technique_tag: str | None = None
+    """An ATT&CK technique; also matches its sub-techniques."""
     tool_pattern: str | None = None
-    timeout_seconds: float = 300.0
+    args_pattern: str | None = None
+    """With ``tool_pattern``: one of the arguments must match this too."""
+    timeout_seconds: float = APPROVAL_SECONDS
     default_on_timeout: str = "deny"
     reason: str = ""
 
@@ -141,6 +155,8 @@ class ApprovalTransport(Protocol):
     """Transport contract for shuttling approvals between agent runtime and operator UI.
 
     PR #303 events.jsonl + future WebSocket bridge implement this protocol.
+    A transport can also have ``close(request_id)``, called when nobody waits
+    for the decision any more.
     """
 
     def submit(self, request: ApprovalRequest) -> None: ...
@@ -209,6 +225,11 @@ class FileBackedApprovalTransport:
     def submit(self, request: ApprovalRequest) -> None:
         with self._requests_path.open("a", encoding="utf-8") as fh:
             fh.write(request.to_jsonl() + "\n")
+
+    def close(self, request_id: str) -> None:
+        """Take a request back, so nobody is asked about a run that stopped."""
+        with self._requests_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"kind": "approval_closed", "request_id": request_id}) + "\n")
 
     def _scan_decisions(self) -> list[ApprovalDecision]:
         if not self._decisions_path.exists():
@@ -284,26 +305,36 @@ def _redact(args: Any) -> Any:
         }
     if isinstance(args, list):
         return [_redact(v) for v in args]
-    return args
+    return _redact_secrets(args) if isinstance(args, str) else args
+
+
+def approvals_dir() -> Path:
+    """Where requests and decisions are kept, each in a folder of its own.
+
+    Compose mounts ``decisions`` read-only here, so nothing in this process can
+    approve its own action. The sandbox does not have either folder.
+    """
+    configured = os.environ.get("MIRAGE_APPROVALS_DIR")
+    return Path(configured) if configured else Path.home() / ".mirage" / "approvals"
+
+
+def _state_value(request: Any, key: str) -> Any:
+    state = getattr(request, "state", None)
+    return state.get(key) if isinstance(state, dict) else None
+
+
+def _texts(value: Any) -> list[str]:
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [text for entry in value for text in _texts(entry)]
+    return [value] if isinstance(value, str) else []
 
 
 class HITLApprovalMiddleware(AgentMiddleware):
     """Pause tool execution and request operator approval for high-impact actions.
 
     See module docstring for stack ordering and policy semantics.
-
-    TODO(OPPLAN matrix migration): once the OPPLAN -> ATT&CK matrix
-    redesign lands, policy resolution should prefer technique-tag
-    matching from the active objective; tool-name patterns remain as a
-    fallback for unmapped tools. The data shape here already supports
-    technique-tag rules — only the resolution order needs to flip.
-
-    TODO(events.jsonl wiring): PR #303 lands a unified events.jsonl
-    event log. When it merges, replace the FileBackedApprovalTransport's
-    bespoke files with the unified log: ``approval_request`` and
-    ``approval_decision`` records share the same file, matched by
-    ``kind`` and ``request_id``. The transport contract here does not
-    change; only its implementation does.
     """
 
     def __init__(
@@ -317,9 +348,8 @@ class HITLApprovalMiddleware(AgentMiddleware):
         super().__init__()
         self._policy = policy
         # Static transport (tests / single-process UIs). When None, the
-        # transport is resolved per request from the request's workspace
-        # so a long-lived server serving many engagements writes
-        # approvals to the correct workspace (see _resolve_transport).
+        # transport is resolved per request from its engagement, because a
+        # long-lived server serves many of them (see _resolve_transport).
         self._transport = transport
         self._transport_cache: dict[str, ApprovalTransport] = {}
         self._engagement_name = engagement_name
@@ -328,200 +358,193 @@ class HITLApprovalMiddleware(AgentMiddleware):
     def _resolve_transport(self, request: Any) -> ApprovalTransport:
         if self._transport is not None:
             return self._transport
-        state = getattr(request, "state", None) or {}
-        get = state.get if hasattr(state, "get") else (lambda _k, _d=None: None)
-        workspace = get("workspace_path") or os.environ.get("MIRAGE_WORKSPACE_PATH", "/workspace")
-        workspace = str(workspace)
-        cached = self._transport_cache.get(workspace)
+        engagement = self._engagement(request)
+        if not is_valid_engagement_label(engagement):
+            raise ValueError("the engagement of this run is not known")
+        cached = self._transport_cache.get(engagement)
         if cached is not None:
             return cached
-        approvals = Path(workspace) / "approvals"
+        folder = approvals_dir()
         transport = FileBackedApprovalTransport(
-            approvals / "requests.jsonl",
-            approvals / "decisions.jsonl",
+            folder / "requests" / f"{engagement}.jsonl",
+            folder / "decisions" / f"{engagement}.jsonl",
         )
-        self._transport_cache[workspace] = transport
+        self._transport_cache[engagement] = transport
         return transport
 
-    def _match_rule(self, tool_name: str, technique_tag: str | None) -> ApprovalPolicyRule | None:
+    def _match_rule(self, request: Any) -> ApprovalPolicyRule | None:
+        name = request.tool_call["name"]
+        texts = _texts(request.tool_call["args"])
+        tags = self._technique_tags(request)
         for rule in self._policy:
-            if rule.technique_tag and technique_tag and rule.technique_tag == technique_tag:
+            tag = rule.technique_tag
+            if tag and any(own == tag or own.startswith(f"{tag}.") for own in tags):
                 return rule
-            if rule.tool_pattern and re.search(rule.tool_pattern, tool_name):
-                return rule
+            if rule.tool_pattern and re.search(rule.tool_pattern, name):
+                pattern = rule.args_pattern
+                if pattern is None or any(re.search(pattern, text) for text in texts):
+                    return rule
         return None
 
     def _engagement(self, request: Any) -> str:
-        if self._engagement_name:
-            return self._engagement_name
-        state = getattr(request, "state", None) or {}
-        get = state.get if hasattr(state, "get") else (lambda _k, _d=None: None)
-        return get("engagement_name", "") or os.environ.get("MIRAGE_ENGAGEMENT_ID", "")
+        # The launcher's own value first: the model can name an engagement in its plan.
+        served = os.environ.get("MIRAGE_RUNTIME_ENGAGEMENT")
+        return self._engagement_name or served or _state_value(request, "engagement_name") or ""
 
-    def _technique_tag(self, request: Any) -> str | None:
-        state = getattr(request, "state", None) or {}
-        get = state.get if hasattr(state, "get") else (lambda _k, _d=None: None)
-        objective = get("current_objective") if get else None
-        if isinstance(objective, dict):
-            tag = objective.get("technique_id") or objective.get("mitre")
-            if isinstance(tag, str):
-                return tag
-            if isinstance(tag, list) and tag:
-                return str(tag[0])
-        return None
+    def _technique_tags(self, request: Any) -> list[str]:
+        """The techniques of the step that this call hands out, or of the one at work."""
+        call = request.tool_call
+        steps = [_state_value(request, "current_objective")]
+        if call["name"] == "task":
+            step_id = call["args"].get("task_id")
+            plan = _state_value(request, "objectives") or []
+            steps += [step for step in plan if isinstance(step, dict) and step.get("id") == step_id]
+        return [
+            tag
+            for step in steps
+            if isinstance(step, dict)
+            for tag in _texts([step.get("technique_id"), step.get("mitre")])
+        ]
 
-    def _build_request(
-        self,
-        tool_name: str,
-        tool_args: Any,
-        rule: ApprovalPolicyRule,
-        request: Any,
-    ) -> ApprovalRequest:
-        return ApprovalRequest(
+    def _ask(
+        self, rule: ApprovalPolicyRule, request: Any
+    ) -> tuple[ApprovalTransport, str] | ToolMessage:
+        """Put the question to the operator, or refuse the call when that is impossible."""
+        approval = ApprovalRequest(
             request_id=str(uuid.uuid4()),
             engagement_name=self._engagement(request),
             agent_name=self._agent_name,
-            tool_name=tool_name,
-            tool_args_redacted=_redact(tool_args or {}),
+            tool_name=request.tool_call["name"],
+            tool_args_redacted=_redact(request.tool_call["args"]),
             matched_rule=rule,
             reason=rule.reason or "policy match",
             created_at=time.time(),
         )
+        try:
+            transport = self._resolve_transport(request)
+            transport.submit(approval)
+        except (OSError, ValueError) as error:
+            log.error("approval request failed: %s", error)
+            return self._refusal(request, "the operator could not be asked")
+        return transport, approval.request_id
 
-    def _decision_to_response(
-        self,
-        decision: ApprovalDecision | None,
-        rule: ApprovalPolicyRule,
-        request: Any,
-        handler,
-    ):
-        if decision is None:
-            action = rule.default_on_timeout
-            note = (
-                f"no operator response within {rule.timeout_seconds:.0f}s; "
-                f"defaulting to ``{action}``"
-            )
-        else:
-            action = decision.action
-            note = decision.operator_note
-
-        tool_call_id = getattr(request, "tool_call_id", "") or ""
-        tool_name = getattr(getattr(request, "tool", None), "name", "") if request else ""
-        if action == "allow":
-            return handler(request)
-        if action == "redirect" and decision and decision.redirect_args is not None:
-            redirected = request.override(tool_call_args=decision.redirect_args)
-            return handler(redirected)
-        denial_text = f"HITL gate denied tool call ``{tool_name}``" + (f": {note}" if note else "")
+    def _refusal(self, request: Any, note: str) -> ToolMessage:
+        name = request.tool_call["name"]
         return ToolMessage(
-            content=denial_text,
-            tool_call_id=tool_call_id,
-            name=tool_name,
+            content=f"Denied: {name} needs the approval of the operator"
+            + (f" ({note})" if note else "")
+            + ". Do not try to reach the same result in another way. Continue with other work.",
+            tool_call_id=request.tool_call["id"] or "",
+            name=name,
             status="error",
         )
 
-    async def _adecision_to_response(
-        self,
-        decision: ApprovalDecision | None,
-        rule: ApprovalPolicyRule,
-        request: Any,
-        handler,
-    ):
-        if decision is None:
-            action = rule.default_on_timeout
-            note = (
-                f"no operator response within {rule.timeout_seconds:.0f}s; "
-                f"defaulting to ``{action}``"
-            )
-        else:
-            action = decision.action
-            note = decision.operator_note
-
-        tool_call_id = getattr(request, "tool_call_id", "") or ""
-        tool_name = getattr(getattr(request, "tool", None), "name", "") if request else ""
+    def _decided(
+        self, decision: ApprovalDecision | None, rule: ApprovalPolicyRule, request: Any
+    ) -> Any:
+        """The call to carry out, or the refusal for the agent."""
+        action = decision.action if decision else rule.default_on_timeout
         if action == "allow":
-            return await handler(request)
-        if action == "redirect" and decision and decision.redirect_args is not None:
-            redirected = request.override(tool_call_args=decision.redirect_args)
-            return await handler(redirected)
-        denial_text = f"HITL gate denied tool call ``{tool_name}``" + (f": {note}" if note else "")
-        return ToolMessage(
-            content=denial_text,
-            tool_call_id=tool_call_id,
-            name=tool_name,
-            status="error",
-        )
+            return request
+        if decision is None:
+            return self._refusal(
+                request, f"no answer within {rule.timeout_seconds / 60:.0f} minutes"
+            )
+        if action == "redirect" and decision.redirect_args is not None:
+            return request.override(tool_call={**request.tool_call, "args": decision.redirect_args})
+        return self._refusal(request, decision.operator_note)
 
     @override
     def wrap_tool_call(self, request, handler) -> ToolMessage | Command:
-        tool = getattr(request, "tool", None)
-        tool_name = getattr(tool, "name", "") if tool else ""
-        tool_args = getattr(request, "tool_call_args", {}) or {}
-        rule = self._match_rule(tool_name, self._technique_tag(request))
+        rule = self._match_rule(request)
         if rule is None:
             return handler(request)
-        transport = self._resolve_transport(request)
-        appr = self._build_request(tool_name, tool_args, rule, request)
-        transport.submit(appr)
-        decision = transport.wait_for_decision(appr.request_id, rule.timeout_seconds)
-        return self._decision_to_response(decision, rule, request, handler)
+        asked = self._ask(rule, request)
+        if isinstance(asked, ToolMessage):
+            return asked
+        transport, request_id = asked
+        decision = transport.wait_for_decision(request_id, rule.timeout_seconds)
+        call = self._decided(decision, rule, request)
+        return call if isinstance(call, ToolMessage) else handler(call)
 
     @override
     async def awrap_tool_call(self, request, handler) -> ToolMessage | Command:
-        tool = getattr(request, "tool", None)
-        tool_name = getattr(tool, "name", "") if tool else ""
-        tool_args = getattr(request, "tool_call_args", {}) or {}
-        rule = self._match_rule(tool_name, self._technique_tag(request))
+        rule = self._match_rule(request)
         if rule is None:
             return await handler(request)
-        import asyncio
+        asked = await asyncio.to_thread(self._ask, rule, request)
+        if isinstance(asked, ToolMessage):
+            return asked
+        transport, request_id = asked
+        # The transport blocks while it waits, so a worker thread does that and
+        # the event loop stays live. In short turns, because a thread cannot be
+        # stopped: a run that is cancelled would leave it behind.
+        ends = time.monotonic() + rule.timeout_seconds
+        decision = None
+        try:
+            while decision is None and (left := ends - time.monotonic()) > 0:
+                decision = await asyncio.to_thread(
+                    transport.wait_for_decision, request_id, min(left, _WAIT_TURN_SECONDS)
+                )
+        except asyncio.CancelledError:
+            close = getattr(transport, "close", None)
+            if close is not None:
+                await asyncio.to_thread(close, request_id)
+            raise
+        call = self._decided(decision, rule, request)
+        return call if isinstance(call, ToolMessage) else await handler(call)
 
-        transport = self._resolve_transport(request)
-        appr = self._build_request(tool_name, tool_args, rule, request)
-        transport.submit(appr)
-        # FileBackedApprovalTransport.wait_for_decision blocks on time.sleep;
-        # offload to a worker thread so the LangGraph event loop stays live.
-        decision = await asyncio.to_thread(
-            transport.wait_for_decision, appr.request_id, rule.timeout_seconds
-        )
-        return await self._adecision_to_response(decision, rule, request, handler)
 
+_WAIT_TURN_SECONDS = 1.0
+
+_CREDENTIAL_COMMANDS = (
+    r"(?i)\b(?:(?:go)?secretsdump|mimikatz|nanodump|lsassy|donpapi|sekurlsa|lsadump|hashdump|ntdsutil)\b"
+    r"|comsvcs(?:\.dll)?\W.*minidump|procdump\S*\s.*lsass|\breg(?:\.exe)?\s+save\s+hklm"
+    r"|\bvssadmin\s+create\s+shadow|\b(?:nxc|netexec|crackmapexec|cme)\s.*--(?:sam|lsa|ntds)\b"
+)
+_DESTRUCTIVE_COMMANDS = (
+    r"(?i)\b(?:vssadmin|wbadmin)\s+delete\b|\bmkfs\b|\bwipefs\b|\bdd\s.*\bof=/dev/(?!null\b)"
+    r"|\brm\s+(?:-\S+\s+)+/\*?(?:\s|$)|\b(?:drop\s+(?:table|database|schema)|truncate\s+table|delete\s+from)\s"
+)
+_IMPLANT_COMMANDS = (
+    r"(?i)\bmsfvenom\b|\bprofiles\s+generate\b"
+    r"|\bgenerate\s+(?:(?:beacon|stager)\s+)?--(?:mtls|https?|dns|wg|tcp|named-pipe|os|arch|format)\b"
+)
 
 DEFAULT_HIGH_IMPACT_POLICY: list[ApprovalPolicyRule] = [
     ApprovalPolicyRule(
         technique_tag="T1003",
-        timeout_seconds=300,
-        default_on_timeout="deny",
-        reason="OS Credential Dumping (T1003) requires operator approval.",
+        reason="This step of the plan steals credentials from a system (T1003).",
     ),
     ApprovalPolicyRule(
         technique_tag="T1486",
-        timeout_seconds=600,
-        default_on_timeout="deny",
-        reason="Data Encrypted for Impact (T1486) — destructive operation.",
+        reason="This step of the plan encrypts data (T1486).",
     ),
     ApprovalPolicyRule(
         technique_tag="T1485",
-        timeout_seconds=600,
-        default_on_timeout="deny",
-        reason="Data Destruction (T1485) — destructive operation.",
-    ),
-    ApprovalPolicyRule(
-        tool_pattern=r"^(sliver_implant|sliver_generate|c2_deploy)",
-        timeout_seconds=300,
-        default_on_timeout="deny",
-        reason="C2 implant deployment requires explicit operator approval.",
-    ),
-    ApprovalPolicyRule(
-        tool_pattern=r"^(sigma_to|yara_to)_",
-        timeout_seconds=180,
-        default_on_timeout="deny",
-        reason="Pushing detection rules to production SIEM/EDR requires approval.",
+        reason="This step of the plan destroys data (T1485).",
     ),
     ApprovalPolicyRule(
         tool_pattern=r"^bash$",
-        timeout_seconds=120,
-        default_on_timeout="allow",
-        reason="(informational) bash invocation logged for audit only.",
+        args_pattern=_CREDENTIAL_COMMANDS,
+        reason="This command steals credentials from a system.",
+    ),
+    ApprovalPolicyRule(
+        tool_pattern=r"^bash$",
+        args_pattern=_DESTRUCTIVE_COMMANDS,
+        reason="This command can delete or overwrite data.",
+    ),
+    ApprovalPolicyRule(
+        tool_pattern=r"^bash$",
+        args_pattern=_IMPLANT_COMMANDS,
+        reason="This command makes an implant that gives remote control over a system.",
+    ),
+    ApprovalPolicyRule(
+        tool_pattern=r"^havoc_(?:generate_payload|task_agent)$",
+        reason="This makes an implant, or gives a command to one.",
+    ),
+    ApprovalPolicyRule(
+        tool_pattern=r"^(?:sigma_to|yara_to)_",
+        reason="This changes the detection rules of a live security system.",
     ),
 ]

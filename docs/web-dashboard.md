@@ -24,6 +24,7 @@ mirage --browser          # use the browser instead
 | `mirage restart` | Restart the workspace, rebuilding when the code changed. The backend and its runs continue |
 | `mirage status`, `mirage logs` | Show what runs, or follow the workspace log |
 | `mirage cli settings` | Print the accounts and model choice as JSON, without secrets; `--apply` stores a change, `--check` compares the Claude token with the Claude Code login |
+| `mirage remote` | Control runs from a phone; see [Remote control](#remote-control) |
 | `mirage cli stop` | Stop the whole backend, including active runs |
 
 The backend works on one engagement at a time. In the app, use **Mirage > Switch engagement** (Ctrl+E) or the button in
@@ -37,7 +38,8 @@ The plan, the engagement overview and the Markdown export list what was not test
 the request; ask for it in the conversation to reopen it. When it is not clear which objective was declined, or nothing
 else can go on, the turn ends.
 
-Closing the window never stops a run. The app stops the workspace server only when it started that server itself.
+Closing the window never stops a run. The app stops the workspace server only when it started that server itself and remote
+control is off.
 
 ### How it is protected
 
@@ -49,6 +51,74 @@ Closing the window never stops a run. The app stops the workspace server only wh
 - Only the app's own settings page can change accounts. It never shows a stored secret again, and secrets do not pass
   through the web server. They are stored in `~/.mirage/.env`, readable by your user only.
 - Pages have no access to Node.js, the camera or the microphone.
+
+### Remote control
+
+> In development. The gateway, pairing, rights, the page for the phone, notifications, approvals and passkeys work. The
+> connection through Tailscale follows, so do not share the port yet.
+
+A small separate service, the gateway, stands between a phone and the workspace. It is off by default. Turn it on under
+**Mirage > Settings > Phone**, or with the command. While it is off, nothing listens on its port.
+
+| Command | Effect |
+|---|---|
+| `mirage remote on`, `off` | Turn it on, also after the next login, or off. Paired phones stay paired |
+| `mirage remote status` | Show the address and the paired phones |
+| `mirage remote address URL` | Set the address that phones open, such as `https://NAME.TAILNET.ts.net` |
+| `mirage remote pair` | Show a QR code and a one-time code, and ask whether to allow the phone |
+| `mirage remote confirm NAME`, `refuse NAME` | Answer for a waiting phone |
+| `mirage remote remove NAME` | Remove a phone. Its open connection closes at once |
+| `mirage remote log` | Show what phones did and when, without the content |
+
+- A phone can read engagements, conversations, the plan, findings and usage. It can send an instruction in an existing
+  conversation, answer a question, allow or deny an approval, and stop or resume a run.
+- It cannot create engagements or conversations, change the scope, settings or accounts, start the Blue sensor, browse files,
+  export, or change the arguments of an action. The gateway has no request for these.
+- The code works once, for 2 minutes and 5 attempts. After that you still have to allow the phone by name on the computer.
+- A phone that is not used for 30 days has to be paired again.
+- The gateway listens on 127.0.0.1:3100 and answers only to the address you set. A network address or a Tailscale name never
+  counts as a login.
+- Its files are in `~/.local/state/mirage-remote`, readable by your user only. They hold hashes, not the sessions themselves.
+- When the connection drops while an instruction is sent, it is never sent a second time. If it is not certain that it
+  arrived, the phone says so.
+- An answer or decision counts only for the question or request on the screen. When another one is open by now, the phone shows
+  that one instead.
+- While remote control is on, the workspace keeps running when you close the app. It is started with remote control, also after
+  a login, and again after a crash. `mirage stop` still stops it. After turning remote control off it runs until you stop it.
+- The computer does not go to sleep during a run, or while a question waits for your answer, for at most 8 hours. On mains power
+  that also holds with the lid closed. On battery, closing the lid still puts a laptop to sleep, and below 10% nothing is held.
+- On a server without a desktop, run `loginctl enable-linger` once, so the service also runs while you are not logged in.
+
+The phone opens the address and ends with `/m`. On an iPhone, first add it to the home screen, open it there and enter the code
+in that app: it does not share its login with Safari.
+
+- **Chat**, **Plan** and **Findings** are at the bottom. The name at the top opens the conversations, engagements and usage.
+- The top always shows whether the agent works, and **Stop**, which asks once more.
+- A question or an approval covers the rest until you answer it or put it aside to read the conversation first.
+- The latest messages load first, and the output of a step only when you open it.
+- Without a connection the page says from when its content is. It reloads by itself when the connection or the app comes back.
+- The phone stores no conversations, findings or other answers. They are gone when the app closes.
+
+Turn on notifications under the name at the top. You get one when the agent needs an approval, asks a question, finishes, or stops
+on an error, each once, also with every window closed. A run that somebody stopped gives none. The text is general and never names
+an engagement, target or finding. Notifications go through the push service of the phone (Apple, Google or Mozilla), encrypted so
+that this service cannot read them. It does see when one is sent, and the internet address of the computer.
+
+Add a passkey in the same place. Sending an instruction, answering a question, resuming a run and allowing an action then need your
+face or fingerprint when the last check was over 15 minutes ago, or when the gateway was started again since. **Stop** and
+**Deny** never need it. A phone keeps its passkey until you remove the phone on the computer. If you lose the passkey, remove the
+phone there and pair it again.
+
+### Risky actions
+
+Turn on **Ask me before risky actions** in the desktop settings and restart the agents. An agent then waits for your yes in
+the workspace or on your phone before it steals credentials, deletes or encrypts data, or makes an implant. Without an answer within 30 minutes
+the answer is no, and the agent goes on with other work. The terminal client and the workspace in a container (`/web`) do not
+show these requests: the container runs as another user, which cannot open the folder with the decisions.
+
+The agents recognise such an action by its place in the plan and by well-known commands, so an unusual command can go through
+without a question. A risky step can ask twice: once for the step, and once for the command. See
+[HITL Approval](security/hitl-approval.md).
 
 ### Memory
 

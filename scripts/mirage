@@ -5,6 +5,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 UNIT=mirage
+REMOTE_UNIT="${MIRAGE_REMOTE_UNIT:-mirage-remote}"
 
 usage() {
   cat <<'TEXT'
@@ -24,6 +25,7 @@ Mirage: agent workspace on Linux
   mirage backend NAME Let the agents work on this engagement (--force stops
                       a run that is still active)
   mirage cli [...]    Use the terminal client, for example to create an engagement
+  mirage remote [...] Follow and steer runs from a phone; see mirage remote help
 
 `mirage cli --help` lists everything the terminal client can do.
 TEXT
@@ -31,6 +33,7 @@ TEXT
 
 die() { printf 'mirage: %s\n' "$*" >&2; exit 1; }
 running() { systemctl --user is-active --quiet "$UNIT"; }
+remote_enabled() { systemctl --user is-enabled --quiet "$REMOTE_UNIT" 2>/dev/null; }
 need_backend() { command -v mirage-launcher >/dev/null || die "the backend is not installed; run: make install"; }
 journal() { journalctl --user _SYSTEMD_INVOCATION_ID="$1" -o cat --no-pager 2>/dev/null; }
 invocation() { systemctl --user show "$UNIT" -p InvocationID --value; }
@@ -120,6 +123,93 @@ backend() {
   mirage-launcher serve --no-update --engagement "$name"
 }
 
+remote_usage() {
+  cat <<'TEXT'
+Remote control: follow and steer runs from a paired phone. Off by default.
+While it is on, the workspace keeps running and the computer stays awake during
+a run.
+
+  mirage remote on             Turn on, also after the next login
+  mirage remote off            Turn off; paired phones stay paired
+  mirage remote status         Show the address and the paired phones
+  mirage remote address URL    Set the address phones use, https://NAME.TAILNET.ts.net
+  mirage remote pair           Show a QR code and a one-time code, then allow the phone
+  mirage remote confirm NAME   Allow a waiting phone; refuse NAME turns it down
+  mirage remote remove NAME    Remove a phone and close its connection at once
+  mirage remote log            Show what phones did
+TEXT
+}
+
+remote_node() {
+  node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null || die "remote control needs Node.js 22.18 or newer"
+  node "$REPO_ROOT/clients/remote/src/$1" "${@:2}"
+}
+remote_running() { remote_node cli.ts status --json 2>/dev/null | grep -q '"running":true'; }
+
+remote_on() {
+  local units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" name extra=""
+  [[ -d "$REPO_ROOT/node_modules/qrcode-generator" ]] || (cd "$REPO_ROOT" && npm ci --no-audit --no-fund)
+  for name in MIRAGE_HOME WEB_PORT XDG_STATE_HOME REMOTE_PORT; do
+    [[ -n "${!name:-}" ]] && extra+="Environment=\"$name=${!name}\""$'\n'
+  done
+  mkdir -p "$units"
+  cat > "$units/$REMOTE_UNIT.service" <<UNIT_FILE
+[Unit]
+Description=Mirage remote control
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Environment="PATH=$PATH"
+${extra}ExecStart="$REPO_ROOT/scripts/mirage" remote serve
+Restart=on-failure
+RestartSec=2
+RestartPreventExitStatus=2
+UMask=0077
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=512M
+
+[Install]
+WantedBy=default.target
+UNIT_FILE
+  systemctl --user daemon-reload
+  systemctl --user reset-failed "$REMOTE_UNIT" 2>/dev/null || true
+  systemctl --user enable --quiet "$REMOTE_UNIT"
+  systemctl --user restart "$REMOTE_UNIT"
+  for _ in {1..40}; do
+    if remote_running; then remote_node cli.ts status; return; fi
+    systemctl --user is-failed --quiet "$REMOTE_UNIT" && break
+    sleep 0.25
+  done
+  journal "$(systemctl --user show "$REMOTE_UNIT" -p InvocationID --value)" | tail -n 5 >&2
+  remote_off >/dev/null
+  die "remote control did not start"
+}
+
+remote_off() {
+  systemctl --user disable --quiet --now "$REMOTE_UNIT" 2>/dev/null || true
+  rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$REMOTE_UNIT.service"
+  systemctl --user daemon-reload
+  systemctl --user reset-failed "$REMOTE_UNIT" 2>/dev/null || true
+  echo "Remote control is off."
+}
+
+remote() {
+  case "${1:-status}" in
+    on) remote_on ;;
+    off) remote_off ;;
+    # Started by the service. Only the port is passed on, never a setting with a secret.
+    serve)
+      export WORKSPACE_PORT="${WEB_PORT:-$(read_setting WEB_PORT 3000)}"
+      export MIRAGE_COMMAND="$REPO_ROOT/scripts/mirage"
+      exec node "$REPO_ROOT/clients/remote/src/main.ts"
+      ;;
+    -h | --help | help) remote_usage ;;
+    *) remote_node cli.ts "$@" ;;
+  esac
+}
+
 port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 # The launcher prints its list on stderr, padded with status columns.
 engagements() { mirage-launcher engagements 2>&1 | awk '$1 ~ /^[a-z0-9][a-z0-9-]*[a-z0-9]$/ {print $1}'; }
@@ -136,6 +226,11 @@ stop_workspace() {
 stop() {
   case "${1:-}" in
     --workspace) stop_workspace; return ;;
+    # From the desktop app. A phone still needs the workspace then.
+    --app-closed)
+      if remote_enabled; then echo "Remote control is on, so the workspace keeps running."; else stop_workspace; fi
+      return
+      ;;
     "" | --force) ;;
     *) die "usage: mirage stop [--force | --workspace]" ;;
   esac
@@ -155,11 +250,18 @@ case "${1:-}" in
   start) start "${2:-}" ;;
   --browser) start ;;
   running) running ;;
+  # Asked by the gateway: it restarts a workspace that failed, not one that was stopped.
+  crashed) systemctl --user is-failed --quiet "$UNIT" ;;
   engagements) need_backend; engagements ;;
   backend) backend "${2:-}" "${3:-}" ;;
   --no-open) start --no-open ;;
   stop) stop "${2:-}" ;;
-  restart) stop_workspace; start "${2:-}" ;;
+  restart)
+    stop_workspace
+    start "${2:-}"
+    # The gateway comes from the same code as the workspace.
+    systemctl --user try-restart "$REMOTE_UNIT" 2>/dev/null || true
+    ;;
   status)
     if running; then echo "Workspace: running at $(url_of "$(invocation)")"; else echo "Workspace: not running"; fi
     command -v mirage-launcher >/dev/null && exec mirage-launcher status
@@ -170,6 +272,7 @@ case "${1:-}" in
     shift
     exec mirage-launcher "$@"
     ;;
+  remote) shift; remote "$@" ;;
   -h | --help | help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

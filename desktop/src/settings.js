@@ -151,6 +151,7 @@ function accept(next) {
   priority = view.accounts.filter((account) => account.enabled).map((account) => account.id);
   values = {};
   element("profile").value = view.profile;
+  element("approvals").checked = view.approvals;
   element("loading").hidden = true;
   element("content").hidden = false;
   renderBackend();
@@ -185,6 +186,7 @@ element("force").addEventListener("click", () => void stop(true));
 element("start").addEventListener("click", () => void window.mirage.chooseEngagement());
 element("back").addEventListener("click", () => void window.mirage.closeSettings());
 element("profile").addEventListener("change", changed);
+element("approvals").addEventListener("change", changed);
 element("add").addEventListener("change", () => {
   const id = element("add").value;
   if (!id) return;
@@ -196,7 +198,7 @@ element("add").addEventListener("change", () => {
 element("form").addEventListener("submit", (event) => {
   event.preventDefault();
   void perform(async () => {
-    const result = await window.mirage.saveSettings({ profile: element("profile").value, priority, values });
+    const result = await window.mirage.saveSettings({ profile: element("profile").value, approvals: element("approvals").checked, priority, values });
     if (result.error) { showError(result.error); return; }
     accept(result.settings);
     element("saved").textContent = view.backendRunning ? "Saved. Restart the agents to use the change." : "Saved.";

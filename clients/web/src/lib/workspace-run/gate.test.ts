@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "./gate";
+import { assertOpenQuestion, assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "./gate";
 
 const refused = (status: number) => (error: unknown) => error instanceof GateError && error.status === status;
 
@@ -70,4 +70,14 @@ test("scope is ready only with an enforced machine block in a regular file", asy
   await mkdir(path.join(root, "linked-dir"));
   await symlink(path.join(good, "plan"), path.join(root, "linked-dir", "plan"));
   assert.equal((await readScope(path.join(root, "linked-dir"))).ready, false);
+});
+
+test("an answer is refused when another question is open", () => {
+  const question = { id: "call-2", header: "", question: "Which port?", options: [], multiSelect: false, allowOther: true };
+  assertOpenQuestion(question, "call-2");
+  assertOpenQuestion(question, undefined);
+  assert.throws(() => assertOpenQuestion(question, "call-1"), (error) => error instanceof GateError && error.status === 409);
+  assert.throws(() => assertOpenQuestion(question, 5), GateError);
+  assert.throws(() => assertOpenQuestion(null, "call-2"), GateError);
+  assert.throws(() => assertOpenQuestion(null, undefined), GateError);
 });

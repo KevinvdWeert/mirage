@@ -121,6 +121,7 @@ export NEO4J_USER=neo4j
 export MIRAGE_LANGGRAPH_CONTAINER="mirage${STACK_NAME:+-$STACK_NAME}-langgraph"
 export WORKSPACE_PATH="$STATE_HOME/workspace"
 export MIRAGE_USAGE_DIR="$STATE_HOME/usage"
+export MIRAGE_APPROVALS_DIR="$STATE_HOME/approvals"
 # The Blue sensor is started from these files, on the network of this stack.
 export MIRAGE_BLUE_SENSOR_DIR="$REPO_ROOT/containers/blue-sensor"
 export MIRAGE_CORE_NETWORK="$(docker inspect "$MIRAGE_LANGGRAPH_CONTAINER" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' | grep -m1 mirage-net || true)"

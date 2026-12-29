@@ -86,7 +86,11 @@ export interface ConversationView {
   failure: string | null;
   running: boolean;
   runId: string | null;
+  /** The run that started last, also when it has ended. */
+  lastRun: LastRun | null;
 }
+
+export interface LastRun { id: string; status: string; endedAt: string | null }
 
 /** One server-sent update: changed items plus the full order of item ids. */
 export interface ConversationUpdate {

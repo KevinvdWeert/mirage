@@ -1,0 +1,16 @@
+{
+  "id": "/m",
+  "name": "Mirage",
+  "short_name": "Mirage",
+  "description": "Follow and steer a run on your computer.",
+  "start_url": "/m",
+  "scope": "/m",
+  "display": "standalone",
+  "background_color": "#0a1215",
+  "theme_color": "#0a1215",
+  "icons": [
+    { "src": "/m/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/m/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/m/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

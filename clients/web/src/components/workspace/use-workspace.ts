@@ -5,7 +5,7 @@ import { notify } from "@/lib/notify";
 import type { ConversationUpdate, ConversationView, Item, RunMode, WorkspaceStatus } from "@/lib/workspace-run/types";
 
 const POLL_MS = 5000;
-const EMPTY: ConversationView = { items: [], objectives: [], question: null, canResume: false, failure: null, running: false, runId: null };
+const EMPTY: ConversationView = { items: [], objectives: [], question: null, canResume: false, failure: null, running: false, runId: null, lastRun: null };
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
