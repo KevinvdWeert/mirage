@@ -27,7 +27,7 @@ and
 | **RoE egress guardrail** (network) | Separate network policy; provisioning is best-effort, not proof of confinement. | The middleware attempts sandbox nftables/DNS provisioning from the machine rules; opt out with `MIRAGE_EGRESS_DISABLE=1`. | Inspect the daemon policy result and test the actual boundary. Provisioning errors are logged and execution continues; a parser refusal does not prove network policy was applied. |
 | **Untrusted-output quarantine** (`untrusted-output`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`; only a plugin with `MIRAGE_ALLOW_SAFETY_OVERRIDES=1` can replace it. | Read a hostile banner; tool output is wrapped in the `<UNTRUSTED_TOOL_OUTPUT>` envelope. See [prompt-injection-defense](./prompt-injection-defense.md). |
 | **Prompt-injection shield** (`prompt-injection-shield`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`; same override gate as above. | Deny-listed payloads in tool output are wrapped before reaching the next model call. |
-| **HITL approval** (`hitl-approval`) | Off by default — opt-in. Safety-critical when enabled. | `MIRAGE_HITL__ENABLED` (truthy enables) | Enable it, trigger a `T1003` objective or a `sliver_*` tool; the run pauses for an approval written to `<workspace>/approvals/requests.jsonl`. See [hitl-approval](./hitl-approval.md). |
+| **HITL approval** (`hitl-approval`) | Off by default — opt-in. Safety-critical when enabled. | `MIRAGE_HITL__ENABLED` (truthy enables) | Enable it, hand out a `T1003` objective or run `mkfs` in a test engagement; the run pauses for an approval written to `~/.mirage/approvals/requests/<engagement>.jsonl`. See [hitl-approval](./hitl-approval.md). |
 | **Budget enforcement** (`budget`) | No-op unless a cap is set. In `_BASE_SLOTS`. | `MIRAGE_BUDGET__ENGAGEMENT_USD` / `MIRAGE_BUDGET__PER_AGENT_USD` (a positive cap enables it) | Set a low cap; expect a `budget_warning` stream event at the soft threshold and `BudgetExceeded` (run terminates) at 100%. |
 
 ### What "safety-critical" means
@@ -80,7 +80,8 @@ verification.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `MIRAGE_HITL__ENABLED` | unset (disabled) | Truthy enables the approval gate. Falsy spellings (`""`, `0`, `false`, `no`, `off`) keep it off. |
+| `MIRAGE_HITL__ENABLED` | unset (disabled) | Truthy enables the approval gate. Falsy spellings (`""`, `0`, `false`, `no`, `off`) keep it off. In the desktop settings: "Ask me before risky actions". |
+| `MIRAGE_APPROVALS_DIR` | `~/.mirage/approvals` | Where requests and decisions are kept. Never put it in a place that the sandbox can write to. |
 
 See [hitl-approval](./hitl-approval.md) for the policy and approval flow.
 

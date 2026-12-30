@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyEvent, createProjection, diffItems, openQuestion, projectItems, runFailure, unwrapOutput, TEXT_LIMIT } from "./projection";
+import { applyEvent, createProjection, diffItems, lastRun, openQuestion, projectItems, runFailure, unwrapOutput, TEXT_LIMIT } from "./projection";
 import type { SpecialistItem } from "./types";
 
 const human = (id: string, content: string) => ({ id, type: "human", content });
@@ -161,4 +161,11 @@ test("a failed run says why, without quoting the error", () => {
   assert.doesNotMatch(other, /secret-value/);
   assert.equal(runFailure({ tasks: [{ name: "model", error: null }] }), null);
   assert.equal(runFailure(null), null);
+});
+
+test("the last run says how it ended, and nothing else about it", () => {
+  const run = (run_id: string, status: string, minute: number) => ({ run_id, status, created_at: `2026-12-29T10:0${minute}:00Z`, updated_at: `2026-12-29T10:0${minute}:30Z`, kwargs: { proxy_api_key: "secret" } });
+  assert.equal(lastRun([]), null);
+  assert.deepEqual(lastRun([run("a", "success", 1), run("b", "error", 2)]), { id: "b", status: "error", endedAt: "2026-12-29T10:02:30Z" });
+  assert.deepEqual(lastRun([run("b", "running", 2), run("a", "success", 1)]), { id: "b", status: "running", endedAt: null });
 });

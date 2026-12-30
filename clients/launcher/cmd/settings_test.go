@@ -146,3 +146,50 @@ func TestSettingsKeepMethodsSetByHandAndSpecialCharacters(t *testing.T) {
 		t.Fatalf("stored %v, err %v", stored, err)
 	}
 }
+
+func TestSettingsAskBeforeRiskyActions(t *testing.T) {
+	env := settingsEnv()
+	if readSettings(env, t.TempDir()).Approvals {
+		t.Fatal("asking first is off until somebody turns it on")
+	}
+	on, off := true, false
+	for _, step := range []struct {
+		choice *bool
+		stored string
+		shown  bool
+	}{{&on, "true", true}, {nil, "true", true}, {&off, "false", false}} {
+		updates, err := applySettings(env, t.TempDir(), settingsChange{Profile: "eco", Priority: []string{methodAnthropicOAuth}, Approvals: step.choice})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, written := updates[approvalsEnv]; written != (step.choice != nil) {
+			t.Fatal("a change without this setting must leave it alone")
+		}
+		for key, value := range updates {
+			env[key] = value
+		}
+		if env[approvalsEnv] != step.stored || readSettings(env, t.TempDir()).Approvals != step.shown {
+			t.Fatalf("stored %q, shown %v", env[approvalsEnv], readSettings(env, t.TempDir()).Approvals)
+		}
+	}
+	// The agents read the same words; see _make_hitl.
+	for value, want := range map[string]bool{"1": true, "yes": true, " ON ": true, "": false, "0": false, "No": false, "off": false, "False": false} {
+		env[approvalsEnv] = value
+		if readSettings(env, t.TempDir()).Approvals != want {
+			t.Fatalf("%q should mean %v", value, want)
+		}
+	}
+}
+
+func TestApprovalFoldersBelongToTheUser(t *testing.T) {
+	home := t.TempDir()
+	if err := prepareApprovals(home); err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range []string{"approvals", "approvals/requests", "approvals/decisions"} {
+		info, err := os.Stat(filepath.Join(home, folder))
+		if err != nil || info.Mode().Perm() != 0o700 {
+			t.Fatalf("%s: %v", folder, err)
+		}
+	}
+}

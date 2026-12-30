@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { STREAM_OPTIONS } from "@mirage/streaming";
-import { assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "@/lib/workspace-run/gate";
+import { assertOpenQuestion, assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "@/lib/workspace-run/gate";
 import { hasBlue, langGraph, MODE_ASSISTANT, readConversation, requireEngagement, requireThread, respond } from "@/lib/workspace-run/server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -15,7 +15,7 @@ async function readBody(req: NextRequest): Promise<Record<string, unknown>> {
 export async function POST(req: NextRequest, { params }: Params) {
   return respond(async () => {
     assertWriteRequest(req.headers);
-    const { threadId, mode, action, value } = await readBody(req);
+    const { threadId, mode, action, value, questionId } = await readBody(req);
     if (mode !== "plan" && mode !== "red" && mode !== "blue") throw new GateError(400, "Unknown mode.");
     if (action !== "message" && action !== "answer" && action !== "resume") throw new GateError(400, "Unknown action.");
 
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
       const conversation = await readConversation(client, thread.id);
       if (conversation.running) throw new GateError(409, "The agent is still working. Stop it first or wait.");
-      if (action === "answer" && !conversation.question) throw new GateError(409, "This question was already answered.");
+      if (action === "answer") assertOpenQuestion(conversation.question, questionId);
       if (action === "resume" && !conversation.canResume) throw new GateError(409, "There is nothing to resume.");
       const { values } = conversation.state as { values?: { model_override?: unknown } };
       modelOverride = values?.model_override ?? "";

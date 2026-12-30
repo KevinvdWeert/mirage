@@ -480,25 +480,17 @@ def _make_hitl(*, role: str, **_: Any):
 
     Returns None (slot skipped) unless the env flag is truthy, so default
     engagements never freeze waiting on a human. The transport is left
-    unset (``transport=None``) so HITLApprovalMiddleware resolves it
-    per request from ``request.state['workspace_path']`` — standard graphs
-    are built once at import but a long-lived server serves many
-    engagements, so the workspace can't be bound at build time. The
-    resolved transport writes ``<workspace>/approvals/{requests,
-    decisions}.jsonl`` — a contract shared with the web bridge.
+    unset (``transport=None``) so HITLApprovalMiddleware resolves it per
+    request from the engagement — standard graphs are built once at import but
+    a long-lived server serves many engagements. It writes in
+    ``MIRAGE_APPROVALS_DIR``, a contract shared with the web dashboard.
     """
     import os
 
     if os.environ.get("MIRAGE_HITL__ENABLED", "").strip().lower() in _HITL_FALSY:
         return None
 
-    eid = os.environ.get("MIRAGE_ENGAGEMENT_ID", "default-engagement")
-    return HITLApprovalMiddleware(
-        DEFAULT_HIGH_IMPACT_POLICY,
-        transport=None,
-        engagement_name=eid,
-        agent_name=role,
-    )
+    return HITLApprovalMiddleware(DEFAULT_HIGH_IMPACT_POLICY, transport=None, agent_name=role)
 
 
 SlotFactory = Callable[..., Any]

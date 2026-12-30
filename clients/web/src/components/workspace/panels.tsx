@@ -8,7 +8,7 @@ import { DECLINED_REASON, isDeclined } from "@/lib/objectives";
 import type { Objective, SpecialistItem } from "@/lib/workspace-run/types";
 import { ReportButton } from "@/components/report-button";
 import { AgentAvatar } from "./agent-avatar";
-import { Prose, SpecialistCard, ToolRow } from "./chat-lane";
+import { Prose, SpecialistCard, ToolRow, type LoadStep } from "./chat-lane";
 import { ObjectiveNav, ObjectiveState } from "./plan";
 
 export interface Finding {
@@ -107,7 +107,7 @@ export function Specialists({ items, onOpen }: { items: SpecialistItem[]; onOpen
   );
 }
 
-export function SpecialistView({ item }: { item: SpecialistItem }) {
+export function SpecialistView({ item, load }: { item: SpecialistItem; load?: LoadStep }) {
   const [brief, setBrief] = useState(false);
   return (
     <article className="ws-doc">
@@ -121,7 +121,7 @@ export function SpecialistView({ item }: { item: SpecialistItem }) {
       {item.brief && <><button type="button" className="ws-group" aria-expanded={brief} onClick={() => setBrief(!brief)}><span>Instructions from the coordinator</span><ChevronRight size={14} aria-hidden className="ws-turn" /></button>{brief && <div className="ws-nested"><Prose>{item.brief}</Prose></div>}</>}
       <div className="ws-steps">
         {item.steps.length === 0 && <Empty>No steps recorded</Empty>}
-        {item.steps.map((step) => step.kind === "tool" ? <ToolRow key={step.id} step={step} /> : <Prose key={step.id}>{step.text}</Prose>)}
+        {item.steps.map((step) => step.kind === "tool" ? <ToolRow key={step.id} step={step} load={load} /> : <Prose key={step.id}>{step.text}</Prose>)}
       </div>
     </article>
   );

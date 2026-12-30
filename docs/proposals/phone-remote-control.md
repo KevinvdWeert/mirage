@@ -1,6 +1,7 @@
 # Proposal: control Mirage from a phone
 
-**Status**: idea, not started. Recorded on 2026-12-28.
+**Status**: in development since 2026-12-29. Everything is built, but not used with a phone yet. The design below was decided on
+2026-12-29 and replaces the first idea of 2026-12-28.
 
 ## Goal
 
@@ -15,28 +16,77 @@ Not a goal: running agents or keeping engagement data on the phone, or creating 
 - A run belongs to the backend, not to a window. Closing the phone browser does not stop it.
 - All windows share one connection per run, so a phone hardly adds load to the backend.
 
-## What blocks it today
+## Design
 
-| Today | Needed |
-| --- | --- |
-| The server listens on 127.0.0.1 only | A private route from the phone to the computer |
-| There is no login: `requireAuth()` accepts every request as the local user | A real login, with a session per device that can be revoked |
-| Notifications come from the open app window | Push notifications that arrive when nothing is open |
-| Pages were checked down to 600 px wide | A layout for about 390 px, with the plan and terminal behind tabs |
-| The computer may sleep | A setting that keeps it awake while a run is active |
+Phone -> Tailscale Serve (HTTPS) -> gateway on 127.0.0.1:3100 -> workspace on 127.0.0.1:3000
 
-## Proposed approach
+1. **A separate gateway** in `clients/remote`, with its own systemd user service, off by default. Only its port is ever
+   shared. The ports of the workspace, agents, model gateway and databases stay local. No Tailscale Funnel, no router port.
+2. **Refuse by default.** The gateway has its own narrow API. It builds each request to the workspace itself from checked
+   fields, and builds each answer field by field. It never passes on a path, header or body of the phone.
+3. **The phone pages** are part of the workspace app under `/m`. The gateway passes on only that page and its static files.
+4. **Tailscale is an extra layer, not the login.** A network address or Tailscale header never proves who is asking.
+5. **No desktop needed.** Everything the desktop settings do for remote control also works with `mirage remote`.
 
-1. **Private network, not the public internet.** Put the phone and computer in one private network, for example with
-   Tailscale, and let it forward HTTPS to the server on 127.0.0.1. The server keeps listening on 127.0.0.1. Never open
-   a port on the router: whoever reaches this page can direct offensive tools and read findings.
-2. **Pairing.** The desktop app shows a one-time QR code that expires quickly. The phone receives a session in a secure
-   cookie. The app lists paired phones and can remove each one.
-3. **Limited rights.** A phone may read, answer, approve, stop and resume. The server refuses everything else for a
-   phone session; hiding buttons is not enough.
-4. **Installable web app.** Add a manifest and web push instead of building a native app. Push needs HTTPS. The message
-   says only that Mirage needs attention, without target names or findings, because it passes through an outside
-   service.
+### Pairing and sessions
+
+The desktop shows a QR code with the address and a one-time code: 8 characters, 2 minutes, 5 attempts. An app on the home
+screen of an iPhone may not share cookies with Safari, so the code is entered in the app and not carried by the QR code. The
+phone gets access after a yes on the computer. The session is a `__Host-` cookie that expires after 30 days without use. Only
+its hash is stored. Removing a phone closes its live connections.
+
+### Sending once
+
+Every write has an id that the gateway saves before it sends and completes after the answer. A repeated id gets the first
+answer. When the answer was lost, the gateway does not send again but says that the result is not certain. An answer names its
+question and a decision names its request; both are refused when that is no longer the one that is open.
+
+### Phone page
+
+The page is one shell without data, so an unpaired phone learns nothing from it. All data comes from the gateway afterwards. The
+gateway allows the inline scripts of that shell by their hash and no others. The service worker stores nothing at all: it
+shows notifications, and a clear page when the computer is out of reach.
+
+The live stream can die without a sign on a mobile network. A small request every 5 seconds proves that the connection works,
+and brings approvals. When it fails, the page says how old its content is. In the background the page asks nothing.
+
+New buttons for a question or approval work after a short moment, so a tap meant for something else cannot answer them.
+
+### Notifications
+
+The gateway looks at the engagement that the agents work on every 10 seconds, or 30 without a run. The workspace says how the last
+run of a conversation ended. The gateway keeps the ids of what it told in a file, so a restart repeats nothing, and a run that
+ended while the gateway was off is still told for an hour. It saves an event before sending it: a crash at that moment loses one
+notification rather than sending it twice. Without internet it tries again for an hour.
+
+The message holds the kind of event and ids, encrypted for the phone (RFC 8291), written with the cryptography of Node.js instead of
+a package. The service worker holds the words. The phone chooses the address that the gateway calls, so only the push services
+of Google, Apple and Mozilla are accepted.
+
+### Passkey
+
+A passkey protects against someone who holds the unlocked phone. The phone signs a challenge of the gateway after a look at a face
+or finger. The gateway checks the signature, the address, and that the phone knew its owner, with the cryptography of Node.js. A
+challenge works once and for 5 minutes. The time of the last check is only in memory, so a restart asks again.
+
+An answer to a question also needs the check, because it is free text for the agent. A second passkey is refused, or a thief could
+replace the first. A repeat of something that was already sent needs no check, so a lost answer never leads to sending twice.
+
+### Approvals
+
+Requests and decisions are files in `~/.mirage/approvals`. The sandbox, where the commands of the agent run, does not have them. The
+agent process sees the decisions read-only, so only the operator can make one. An action that nobody can be asked about is refused.
+
+The rules are the steps of the plan with a risky technique, a few tools, and patterns for well-known commands. They are a stop for
+an agent that means well, not a boundary. An agent that hides a command in a script is not noticed.
+
+### Staying available
+
+The gateway holds a systemd lock against sleep during a run and releases it when the run ends. An open question counts as a run for
+8 hours, because a sleeping computer cannot take the answer. On mains power the lock covers the lid too. The lock belongs to the
+gateway process, so it ends with it. A system without this lock, such as a VPS, works the same otherwise.
+
+The gateway starts the workspace when it starts itself, and again when it failed. One that was stopped by hand stays off.
 
 ## Where Mirage runs
 
@@ -61,26 +111,18 @@ a private network such as Tailscale.
 The private network, login, pairing and phone rights stay necessary on a VPS. Mirage keeps listening on 127.0.0.1
 there too, and the firewall allows no public access to it. Encrypt the backups, as they contain findings.
 
-The steps below are the same for each option, so the choice can wait until step 3.
+For now Mirage stays at home. The gateway and phone page need nothing that ties them to a desktop.
 
 ## Order of work
 
-1. Done: every write in the workspace checks the origin, and the agent API refuses requests from websites.
-2. Add the login, pairing and phone rights, with tests for refused requests.
-3. Choose where Mirage runs. Add the private network route, with the phone's address in `WEB_ALLOWED_ORIGINS`.
-4. Make the workspace fit a phone screen.
-5. Add push notifications, and the keep-awake setting when Mirage runs at home.
-6. For the VPS: let the desktop app connect to a remote Mirage, move the data over and set up backups.
+1. Built: gateway, pairing, sessions and phone rights, with tests.
+2. Built: phone page.
+3. Built: notifications, keeping the computer awake, and a workspace that keeps running.
+4. Built: the setting "Ask me before risky actions", and a passkey for sending, answering, resuming and allowing.
+5. Built: the steps for Tailscale, and a guard that keeps containers off the Tailscale network. Still to do: a test on a real
+   phone.
 
-Do not start step 3 before steps 1 and 2 are finished.
-
-## Open questions
-
-- How much memory and disk space does the VPS have, what else runs on it, and what does the provider allow?
-- iPhone, Android or both? On an iPhone, web push works only after the page is added to the home screen.
-- Is Tailscale acceptable, or should it be a self-hosted WireGuard network?
-- Should approving a risky action on the phone ask for a fingerprint or face check (a passkey)?
-- Should Mirage be reachable all the time, or only while a run is active?
+No phone is connected and Tailscale Serve does not run before steps 1 to 4 are finished. Moving Mirage to the VPS comes later.
 
 ## Done when
 

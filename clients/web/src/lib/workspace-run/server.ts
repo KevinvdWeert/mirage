@@ -6,7 +6,7 @@ import { isValidEngagementSlug } from "@/lib/engagement-slug";
 import { prisma } from "@/lib/prisma";
 import { resolveEngagementDir } from "@/lib/workspace";
 import { GateError } from "./gate";
-import { createProjection, openQuestion, projectItems, runFailure } from "./projection";
+import { createProjection, isActive, lastRun, openQuestion, projectItems, runFailure } from "./projection";
 import type { ConversationView, RunMode } from "./types";
 
 export const MODE_ASSISTANT = { plan: "soundwave", red: "mirage", blue: "blue_cell" } as const;
@@ -61,9 +61,10 @@ export async function requireThread(client: Client, engagement: EngagementRef, t
   return { id: thread.thread_id, metadata, mode: threadMode(metadata) };
 }
 
+const latestRuns = (client: Client, threadId: string) => client.runs.list(threadId, { limit: 5 });
+
 export async function activeRunId(client: Client, threadId: string): Promise<string | null> {
-  const runs = await client.runs.list(threadId, { limit: 5 });
-  return runs.find((run) => run.status === "running" || run.status === "pending")?.run_id ?? null;
+  return (await latestRuns(client, threadId)).find(isActive)?.run_id ?? null;
 }
 
 /** A backend that crashed during a run leaves its thread marked busy forever. */
@@ -73,7 +74,8 @@ export async function settledStatus<T extends string>(client: Client, threadId: 
 }
 
 export async function readConversation(client: Client, threadId: string): Promise<ConversationView & { state: unknown }> {
-  const [state, runId] = await Promise.all([client.threads.getState(threadId), activeRunId(client, threadId)]);
+  const [state, runs] = await Promise.all([client.threads.getState(threadId), latestRuns(client, threadId)]);
+  const runId = runs.find(isActive)?.run_id ?? null;
   const running = runId !== null;
   const projection = createProjection(state, Date.now());
   const question = running ? null : openQuestion(state);
@@ -86,6 +88,7 @@ export async function readConversation(client: Client, threadId: string): Promis
     failure: running ? null : runFailure(state),
     running,
     runId,
+    lastRun: lastRun(runs),
   };
 }
 

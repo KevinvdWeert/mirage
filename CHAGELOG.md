@@ -15,6 +15,34 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed remote control from a phone, first part ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): a separate gateway on 127.0.0.1:3100 that lets a paired phone
+  read engagements, conversations, the plan, findings and usage, send an instruction in an existing conversation, answer a
+  question, allow or deny an approval, and stop or resume a run. It refuses everything else. It is off by default. Turn it on,
+  and pair or remove phones, in the desktop settings or with `mirage remote`.
+  The phone connects through Tailscale, which you install yourself. It has not been used with a real phone yet. Needs Node.js
+  22.18 or newer. New package: `qrcode-generator`, for the QR code.
+- Proposed guard for Tailscale ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `sudo scripts/tailnet-guard.sh install` keeps all containers off your Tailscale
+  network, which Tailscale lets them use by default, and lets your other devices reach only port 443 of this computer.
+- Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
+  the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
+  stores no data on the phone.
+- Proposed notifications on the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): one when the agent needs an approval, asks a question, finishes or stops on an
+  error, without naming an engagement, target or finding. They are off until you turn them on in the phone app.
+- Proposed passkey on the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): after you add one, sending an instruction, answering, resuming and allowing need a
+  face or fingerprint when the last check was over 15 minutes ago. Stop and Deny never do.
+- Proposed setting "Ask me before risky actions" ([#2](https://github.com/KevinvdWeert/mirage/pull/2)), off by default, in the desktop settings. The agents then wait for
+  a yes before well-known commands and plan steps that steal credentials, destroy or encrypt data, or make an implant. The stack
+  now passes `MIRAGE_HITL__ENABLED` on to the agents, which it never did.
+- Proposed fixes for approvals ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): a request shows the arguments of the action, a refusal is linked to its action, a
+  changed action no longer fails, and a request disappears when its time is over or its run stops. No answer within 30 minutes is
+  always a no; before, every `bash` command was asked about and allowed after 2 minutes. Requests and decisions moved from
+  `<workspace>/approvals` to `~/.mirage/approvals`, where the commands of the agents cannot write. A program that reads the old
+  files must use the new place.
+- Proposed change while remote control is on ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): the workspace keeps running when the desktop app closes, starts with
+  remote control and comes back after a crash, and the computer does not go to sleep during a run.
+- Proposed change to the web pages ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): only the settings page still contains the addresses of the local services.
+- Proposed check on answers ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): a client can send the id of the question it shows. The workspace refuses the answer
+  when the agent has asked another question since.
 - Proposed fix for the rules-of-engagement guard ([#1](https://github.com/KevinvdWeert/mirage/pull/1)), **security**: the guard received no command, target or call
   id from the installed LangGraph version, so it checked none of them. Forbidden commands and targets outside the scope are
   now refused. The separate network boundary of the sandbox was not affected. Upgrade note: running engagements get

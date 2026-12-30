@@ -42,16 +42,22 @@ type settingsAccount struct {
 }
 
 type settingsView struct {
-	Profile        string            `json:"profile"`
+	Profile string `json:"profile"`
+	// Approvals reports whether the agents ask before a risky action.
+	Approvals      bool              `json:"approvals"`
 	BackendRunning bool              `json:"backendRunning"`
 	Accounts       []settingsAccount `json:"accounts"`
 }
 
 type settingsChange struct {
-	Profile  string            `json:"profile"`
-	Priority []string          `json:"priority"`
-	Values   map[string]string `json:"values"`
+	Profile string `json:"profile"`
+	// Approvals is left as it is when missing.
+	Approvals *bool             `json:"approvals"`
+	Priority  []string          `json:"priority"`
+	Values    map[string]string `json:"values"`
 }
+
+const approvalsEnv = "MIRAGE_HITL__ENABLED"
 
 var modelProfiles = []string{"eco", "max", "test"}
 
@@ -188,7 +194,8 @@ func readSettings(env map[string]string, home string) settingsView {
 		return len(priority)
 	}
 	slices.SortStableFunc(accounts, func(a, b settingsAccount) int { return rank(a) - rank(b) })
-	return settingsView{Profile: config.Get(env, "MIRAGE_MODEL_PROFILE", "eco"), Accounts: accounts}
+	approvals := !slices.Contains([]string{"", "0", "false", "no", "off"}, strings.ToLower(strings.TrimSpace(env[approvalsEnv])))
+	return settingsView{Profile: config.Get(env, "MIRAGE_MODEL_PROFILE", "eco"), Approvals: approvals, Accounts: accounts}
 }
 
 // checkValue refuses values that would not survive the settings file intact.
@@ -241,6 +248,9 @@ func applySettings(env map[string]string, home string, change settingsChange) (m
 		next[key] = value
 	}
 	updates := map[string]string{"MIRAGE_MODEL_PROFILE": change.Profile}
+	if change.Approvals != nil {
+		updates[approvalsEnv] = boolStr(*change.Approvals)
+	}
 	set := func(key, value string) {
 		next[key] = value
 		updates[key] = quoteValue(value)
@@ -322,8 +332,9 @@ func backendRunning() bool {
 
 var settingsCmd = &cobra.Command{
 	Use:   "settings",
-	Short: "Show or change accounts and the model profile, for the desktop app",
-	Long: `Print the accounts and the model profile as JSON. Secrets are not printed;
+	Short: "Show or change accounts, the model profile and approvals, for the desktop app",
+	Long: `Print the accounts, the model profile and whether the agents ask before a
+risky action, as JSON. Secrets are not printed;
 the output only says whether one is stored.
 
 With --apply, read a change as JSON from standard input and store it. A change

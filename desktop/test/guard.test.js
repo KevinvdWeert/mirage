@@ -1,7 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { failureMessage, isBackendOff, isEngagementId, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("../src/guard.js");
+const { failureMessage, isBackendOff, isEngagementId, isEngagementName, isExternalUrl, isWorkspaceUrl, remoteCommand, workspaceOrigin } = require("../src/guard.js");
 
 test("only the workspace itself may load inside the window", () => {
   const origin = "http://localhost:3000";
@@ -41,4 +41,16 @@ test("a failed start shows its reason", () => {
 test("a backend that is turned off is not reported as a failure", () => {
   assert.equal(isBackendOff("[web-local] ERROR: mirage-postgres is not ready. Start the agents with: mirage backend NAME"), true);
   assert.equal(isBackendOff("[web-local] ERROR: port 3000 is already in use"), false);
+});
+
+test("the settings page can only ask for known remote control commands", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.deepEqual(remoteCommand("status", null), ["remote", "status", "--json"]);
+  assert.deepEqual(remoteCommand("pair", null), ["remote", "pair", "--json"]);
+  assert.deepEqual(remoteCommand("on", null), ["remote", "on"]);
+  assert.deepEqual(remoteCommand("off", undefined), ["remote", "off"]);
+  assert.deepEqual(remoteCommand("remove", id), ["remote", "remove", id, "--json"]);
+  for (const [command, value] of [["remove", "--json"], ["remove", null], ["confirm", "Pixel; rm"], ["status", id], ["serve", null], ["address", "https://x.test"], ["constructor", null], [null, null]]) {
+    assert.equal(remoteCommand(command, value), null, `${command} ${value}`);
+  }
 });

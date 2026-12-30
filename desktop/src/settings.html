@@ -25,6 +25,19 @@
         <button id="start" type="button">Start agents</button>
       </div>
     </section>
+    <section aria-labelledby="remote-title">
+      <h2 id="remote-title">Phone</h2>
+      <p>Follow and steer a run from your phone. It cannot create engagements or change the scope.
+        While this is on, the workspace keeps running when you close the app, and the computer stays awake during a run.</p>
+      <p id="remote-status" role="status">Checking remote control</p>
+      <div class="actions">
+        <button id="remote-toggle" type="button" hidden>Turn on</button>
+        <button id="remote-pair" type="button" hidden>Pair a phone</button>
+      </div>
+      <div id="remote-code" class="account" hidden></div>
+      <div id="remote-waiting" role="alert"></div>
+      <div id="remote-phones"></div>
+    </section>
     <form id="form">
       <section aria-labelledby="profile-title">
         <h2 id="profile-title">Model choice</h2>
@@ -33,6 +46,13 @@
           <option value="max">Strongest: the best model for every agent, costs more</option>
           <option value="test">Cheapest: the smallest model for every agent</option>
         </select>
+      </section>
+      <section aria-labelledby="approvals-title">
+        <h2 id="approvals-title">Risky actions</h2>
+        <label class="check"><input id="approvals" type="checkbox" aria-describedby="approvals-help"> Ask me before risky actions</label>
+        <p id="approvals-help">The agents then wait for your yes before they steal credentials, delete or encrypt data, or make an implant.
+          You can answer in the workspace or on your phone. Without an answer within 30 minutes, it is a no.
+          They recognise such an action by its place in the plan and by well-known commands, so do not count on it as your only protection.</p>
       </section>
       <section aria-labelledby="used-title">
         <h2 id="used-title">Accounts in use</h2>
@@ -51,5 +71,6 @@
   </div>
 </main>
 <script src="settings.js"></script>
+<script src="remote.js"></script>
 </body>
 </html>

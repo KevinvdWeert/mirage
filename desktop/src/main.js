@@ -3,7 +3,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require("electron");
-const { failureMessage, isBackendOff, isEngagementId, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin } = require("./guard.js");
+const { failureMessage, isBackendOff, isEngagementId, isEngagementName, isExternalUrl, isWorkspaceUrl, remoteCommand, workspaceOrigin } = require("./guard.js");
 
 const COMMAND = path.join(__dirname, "..", "..", "scripts", "mirage");
 const START_PAGE = path.join(__dirname, "start.html");
@@ -100,6 +100,21 @@ async function settings(change, flag = change ? "--apply" : null) {
     return { settings: JSON.parse(stdout) };
   } catch {
     return { error: "The settings could not be read." };
+  }
+}
+
+/** Turn remote control on or off, pair a phone or remove one. */
+async function remote(command, value) {
+  const args = remoteCommand(command, value);
+  if (!args) return { error: "This is not possible." };
+  let answer = await run(args);
+  // Turning on or off prints text; what the page needs is the state after it.
+  if (answer.code === 0 && !args.includes("--json")) answer = await run(remoteCommand("status", null));
+  if (answer.code !== 0) return { error: failureMessage(answer.output) };
+  try {
+    return { result: JSON.parse(answer.stdout) };
+  } catch {
+    return { error: "Remote control did not answer." };
   }
 }
 
@@ -263,6 +278,7 @@ ipcMain.handle("mirage:close-settings", (event) => { if (fromSettingsPage(event)
 ipcMain.handle("mirage:settings", (event) => (fromSettingsPage(event) ? settings(null) : null));
 ipcMain.handle("mirage:check-claude", (event) => (fromSettingsPage(event) ? settings(null, "--check") : null));
 ipcMain.handle("mirage:save-settings", (event, change) => (fromSettingsPage(event) && change ? settings(change) : null));
+ipcMain.handle("mirage:remote", (event, command, value) => (fromSettingsPage(event) ? remote(command, value) : null));
 ipcMain.handle("mirage:stop-backend", (event, force) => (fromSettingsPage(event) ? stopBackend(force === true) : null));
 
 // ── Lifecycle ───────────────────────────────────────────────────
@@ -286,7 +302,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("window-all-closed", () => app.quit());
   app.on("will-quit", () => {
-    // The agents run in the backend and continue; only our own server stops.
-    if (startedHere) spawn(COMMAND, ["stop", "--workspace"], { detached: true, stdio: "ignore" }).unref();
+    // The agents run in the backend and continue; only our own server stops,
+    // and not while a phone can use it.
+    if (startedHere) spawn(COMMAND, ["stop", "--app-closed"], { detached: true, stdio: "ignore" }).unref();
   });
 }

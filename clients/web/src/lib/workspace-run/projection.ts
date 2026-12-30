@@ -1,5 +1,5 @@
 import { extractText, stripResultTags } from "@mirage/streaming";
-import type { Item, Objective, Question, SpecialistItem, StepStatus, TextStep, ToolStep } from "./types";
+import type { Item, LastRun, Objective, Question, SpecialistItem, StepStatus, TextStep, ToolStep } from "./types";
 
 /**
  * Turns LangGraph thread state and its run stream into display items.
@@ -373,6 +373,14 @@ export function runFailure(state: unknown): string | null {
   if (/rate.?limit|\b429\b|overloaded|\b529\b/i.test(error)) return "The run stopped because the model provider is limiting requests. Wait a moment and resume it.";
   if (/authentication|\b401\b/i.test(error)) return "The run stopped because the model provider did not accept the account. Check it in the settings.";
   return "The run stopped on an error in the agent backend. The log shows more: mirage cli logs langgraph";
+}
+
+interface RunRecord { run_id: string; status: string; created_at: string; updated_at: string }
+export const isActive = ({ status }: { status: string }): boolean => status === "running" || status === "pending";
+
+export function lastRun(runs: RunRecord[]): LastRun | null {
+  const [run] = [...runs].sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at));
+  return run ? { id: run.run_id, status: run.status, endedAt: isActive(run) ? null : run.updated_at } : null;
 }
 
 /** Return items that changed since the last call and remember what was sent. */

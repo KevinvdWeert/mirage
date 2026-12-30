@@ -41,6 +41,7 @@ mkdir -p "$BIN_DIR"
   -ldflags '-X github.com/KevinvdWeert/mirage/clients/launcher/cmd.version=dev' -o "$BIN_DIR/mirage-launcher" .)
 
 install -d -m 0755 "$MIRAGE_HOME" "$MIRAGE_HOME/config" "$MIRAGE_HOME/workspace" "$MIRAGE_HOME/usage"
+install -d -m 0700 "$MIRAGE_HOME/approvals" "$MIRAGE_HOME/approvals/requests" "$MIRAGE_HOME/approvals/decisions"
 install -m 0644 docker-compose.yml .env.example "$MIRAGE_HOME/"
 install -m 0644 config/litellm.yaml "$MIRAGE_HOME/config/"
 if [[ -w "$MIRAGE_HOME" ]] && { [[ ! -e "$MIRAGE_HOME/containers" ]] || [[ -w "$MIRAGE_HOME/containers/postgres-init" ]]; }; then

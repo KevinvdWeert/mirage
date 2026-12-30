@@ -47,4 +47,14 @@ function isEngagementId(value) {
   return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 }
 
-module.exports = { failureMessage, isEngagementId, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, workspaceOrigin };
+const REMOTE = new Map([["on", []], ["off", []], ["status", ["--json"]], ["pair", ["--json"]]]);
+const REMOTE_PHONE = ["confirm", "refuse", "remove"];
+
+/** The arguments for one remote control command of the settings page, or null. */
+function remoteCommand(command, value) {
+  if (REMOTE_PHONE.includes(command)) return typeof value === "string" && /^[0-9a-f-]{36}$/.test(value) ? ["remote", command, value, "--json"] : null;
+  const options = REMOTE.get(command);
+  return options && value == null ? ["remote", command, ...options] : null;
+}
+
+module.exports = { failureMessage, isEngagementId, isBackendOff, isEngagementName, isExternalUrl, isWorkspaceUrl, remoteCommand, workspaceOrigin };

@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { browserConfig } from "@/lib/browser-config";
-import { BrowserConfigProvider } from "@/lib/browser-config-context";
 import { Geist, Geist_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -28,7 +26,6 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>): Promise<React.ReactNode> {
   await connection();
-  const config = browserConfig(process.env);
 
   return (
     <html
@@ -42,9 +39,7 @@ export default async function RootLayout({
           forcedTheme="dark"
           disableTransitionOnChange
         >
-          <BrowserConfigProvider config={config}>
-            <TooltipProvider>{children}</TooltipProvider>
-          </BrowserConfigProvider>
+          <TooltipProvider>{children}</TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

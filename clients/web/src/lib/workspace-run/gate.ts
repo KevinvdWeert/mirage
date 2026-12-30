@@ -3,6 +3,7 @@ import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { machineScopeTargets } from "@mirage/streaming";
+import type { Question } from "./types";
 
 /** A refusal the operator can act on; `status` is the HTTP status to return. */
 export class GateError extends Error {
@@ -102,6 +103,12 @@ export function refuseWrite(headers: Headers): Response | null {
     if (error instanceof GateError) return Response.json({ error: error.message }, { status: error.status });
     throw error;
   }
+}
+
+/** A client can name the question it shows, so a late answer never reaches the next one. */
+export function assertOpenQuestion(open: Question | null, shown: unknown): void {
+  if (!open) throw new GateError(409, "This question was already answered.");
+  if (shown !== undefined && shown !== open.id) throw new GateError(409, "The agent has asked another question since.");
 }
 
 export interface Scope {
