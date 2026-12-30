@@ -28,7 +28,7 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
-- Proposed fixes for the phone page on an iPhone (no PR yet): it fills the whole screen, only the lists scroll, the top is no
+- Proposed fixes for the phone page on an iPhone ([#4](https://github.com/KevinvdWeert/mirage/pull/4)): it fills the whole screen, only the lists scroll, the top is no
   longer blurred and the rounded sheet is gone. An app that is already on the home screen may have to be added again, and then
   paired again.
 - Proposed notifications on the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): one when the agent needs an approval, asks a question, finishes or stops on an
