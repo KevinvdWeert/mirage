@@ -1,0 +1,23 @@
+{
+  "engagement_name": "demo-shop",
+  "client": "Demo Shop",
+  "start_date": "2027-01-04",
+  "end_date": "2027-01-15",
+  "engagement_type": "external",
+  "testing_window": "Mon-Fri 09:00-18:00, Europe/Amsterdam",
+  "authorization_reference": "Agreement 2027-01",
+  "in_scope": [{ "target": "https://shop.example.test/", "type": "domain" }],
+  "out_of_scope": [],
+  "prohibited_actions": [
+    "Testing anything other than the declared target",
+    "Destructive testing",
+    "Denial of service",
+    "Social engineering",
+    "Uncontrolled changes to data"
+  ],
+  "machine_enforcement": {
+    "in_scope": ["https://shop.example.test/"],
+    "out_of_scope": [],
+    "authorized_windows": [{ "start": "2027-01-03T23:00:00.000Z", "end": "2027-01-15T23:00:00.000Z" }]
+  }
+}

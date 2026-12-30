@@ -28,9 +28,12 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
-- Proposed Home tab in the phone app (no PR yet): findings by severity, the progress of the plan, the usage limits and your
+- Proposed fix for plans that could never be finished (no PR yet): the form for a new engagement now asks for the client, the dates
+  and optional testing hours, and saves them with the authorization reference, which it used to throw away. Mirage refuses actions
+  outside the dates. Engagements made before this do not have these details; create them again to finish a plan.
+- Proposed Home tab in the phone app ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): findings by severity, the progress of the plan, the usage limits and your
   other engagements. The app opens there.
-- Proposed switch "Allow everything in this run" in the phone app (no PR yet): the agents of that run no longer ask before a
+- Proposed switch "Allow everything in this run" in the phone app ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the agents of that run no longer ask before a
   risky action. It ends with the run, and can be turned off before that. It only matters with "Ask me before risky actions" on.
   Rebuild the agents to use it; older agents keep asking.
 - Proposed fixes for the phone page on an iPhone ([#4](https://github.com/KevinvdWeert/mirage/pull/4)): it fills the whole screen, only the lists scroll, the top is no

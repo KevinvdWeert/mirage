@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 from mirage.tools.interaction.complete_planning import validate_planning_bundle
+from mirage_core.types.roe import MachineEnforcement, evaluate_time_window
 
 
 def _write_bundle(root: Path, *, target: str = "https://target.example") -> None:
@@ -122,3 +124,32 @@ def test_complete_planning_does_not_mark_invalid_bundle_ready(tmp_path: Path) ->
     assert "plan/conops.json" in response.content
     assert "plan/contact.json" in response.content
     assert not (tmp_path / ".planning-draft-ready").exists()
+
+
+def test_a_plan_can_be_finished_with_the_roe_of_the_web_form(tmp_path: Path) -> None:
+    """The form test of the web client (direct-scope.test.ts) writes the same file."""
+    _write_bundle(tmp_path)
+    form = json.loads((Path(__file__).parent / "form_roe.json").read_text(encoding="utf-8"))
+    for path in (tmp_path / "plan").iterdir():
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["engagement_name"] = form["engagement_name"]
+        path.write_text(json.dumps(form if path.name == "roe.json" else document), encoding="utf-8")
+
+    failure = validate_planning_bundle(
+        tmp_path, target_value="https://shop.example.test/", authorization_confirmed=True
+    )
+
+    assert failure is None
+
+
+def test_the_dates_of_the_web_form_are_enforced() -> None:
+    form = json.loads((Path(__file__).parent / "form_roe.json").read_text(encoding="utf-8"))
+    rules = MachineEnforcement.from_dict(form["machine_enforcement"])
+
+    def allowed(*moment: int) -> bool:
+        return evaluate_time_window(datetime(*moment, tzinfo=UTC), rules).allow
+
+    assert not allowed(2027, 1, 3, 22, 59)
+    assert allowed(2027, 1, 3, 23, 0)
+    assert allowed(2027, 1, 15, 22, 59)
+    assert not allowed(2027, 1, 15, 23, 1)
