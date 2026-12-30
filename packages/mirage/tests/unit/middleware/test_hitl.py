@@ -9,6 +9,7 @@ import re
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 from langchain_core.messages import ToolMessage
@@ -549,6 +550,7 @@ async def test_stopping_the_run_withdraws_the_question(tmp_path: Path, monkeypat
     with pytest.raises(asyncio.CancelledError):
         await call
     assert time.monotonic() - started < 1
+    lines: list[dict[str, Any]] = []
     for _ in range(100):
         lines = [json.loads(line) for line in file.read_text().splitlines()]
         if len(lines) == 2:

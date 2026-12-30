@@ -102,7 +102,8 @@ test("the running gateway watches the runs, and says which phones get notificati
   await json("address", ADDRESS);
   const store = new Store(path.join(home, "mirage-remote"));
   store.add("Tablet", newToken().hash);
-  store.setPush(store.add("Pixel", newToken().hash).id, subscription().subscription);
+  // The gateway runs for real here, so its notifications go to a closed port and never leave this computer.
+  store.setPush(store.add("Pixel", newToken().hash).id, subscription("https://127.0.0.1:1/push").subscription);
   await serve();
   for (let left = 50; left > 0 && !workspace.seen.some(({ url }) => url.endsWith("/approvals")); left--) await new Promise((next) => setTimeout(next, 100));
   assert.ok(workspace.seen.some(({ url }) => url.endsWith("/approvals")));
