@@ -28,7 +28,7 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
-- Proposed fix for plans that could never be finished (no PR yet): the form for a new engagement now asks for the client, the dates
+- Proposed fix for plans that could never be finished ([#6](https://github.com/KevinvdWeert/mirage/pull/6)): the form for a new engagement now asks for the client, the dates
   and optional testing hours, and saves them with the authorization reference, which it used to throw away. Mirage refuses actions
   outside the dates. Engagements made before this do not have these details; create them again to finish a plan.
 - Proposed Home tab in the phone app ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): findings by severity, the progress of the plan, the usage limits and your
