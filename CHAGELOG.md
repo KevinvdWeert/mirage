@@ -23,6 +23,8 @@ Keep proposed and unmerged changes out of released sections.
   22.18 or newer. New package: `qrcode-generator`, for the QR code.
 - Proposed guard for Tailscale ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `sudo scripts/tailnet-guard.sh install` keeps all containers off your Tailscale
   network, which Tailscale lets them use by default, and lets your other devices reach only port 443 of this computer.
+- Proposed fix for `mirage remote` (no PR yet): it failed after an update until its packages were installed. `make install` and
+  the command itself now install them.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.

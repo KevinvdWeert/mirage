@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { folder } from "./helpers.ts";
@@ -43,4 +43,18 @@ test("a crash is told apart from a stop", (t) => {
   assert.equal(mirage(t, { workspace: "failed", remote: true })("crashed").status, 0);
   assert.notEqual(mirage(t, { workspace: "gone", remote: true })("crashed").status, 0);
   assert.notEqual(mirage(t, { workspace: "active", remote: true })("crashed").status, 0);
+});
+
+test("every remote command works right after an update, before its packages are installed", (t) => {
+  const root = folder(t);
+  const log = path.join(root, "log");
+  for (const dir of ["scripts", "bin", "clients/remote/src"]) mkdirSync(path.join(root, dir), { recursive: true });
+  copyFileSync(COMMAND, path.join(root, "scripts/mirage"));
+  writeFileSync(path.join(root, "clients/remote/src/cli.ts"), `console.log(process.argv[2]);\n`);
+  writeFileSync(path.join(root, "bin/npm"), `#!/bin/sh\necho installing\necho "$PWD $*" >> ${log}\nmkdir -p node_modules/qrcode-generator\n`);
+  chmodSync(path.join(root, "bin/npm"), 0o755);
+  const run = () => spawnSync(path.join(root, "scripts/mirage"), ["remote", "status"], { env: { PATH: `${root}/bin:${process.env.PATH}`, HOME: root }, encoding: "utf8" });
+  assert.equal(run().stdout, "status\n", "programs read this output");
+  assert.equal(run().stdout, "status\n");
+  assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), [`${root} ci --no-audit --no-fund`]);
 });
