@@ -123,10 +123,14 @@ after an update, remove it from the home screen, add it again and pair it again.
 - **Home** shows the findings by severity, the progress of the plan, the usage limits and your other engagements.
 - **Home**, **Chat**, **Plan** and **Findings** are at the bottom. The name at the top opens the conversations, engagements and usage.
 - The top always shows whether the agent works, and **Stop**, which asks once more.
+- While the agent works you can write your next messages. They wait on the computer, and go out together when the run ends or you
+  stop it, also with the phone locked. Until then you can change or delete them. They stay when the run stopped by an error or asks
+  a question, and after more than a day. A message is sent once; when that is not certain, the phone says so and does not repeat it.
 - A question or an approval covers the rest until you answer it or put it aside to read the conversation first.
 - The latest messages load first, and the output of a step only when you open it.
 - Without a connection the page says from when its content is. It reloads by itself when the connection or the app comes back.
-- The phone stores no conversations, findings or other answers. They are gone when the app closes.
+- The phone stores no conversations, findings or other answers. They are gone when the app closes. Waiting messages are in
+  `~/.mirage/remote` on the computer, readable only by you, until they are sent, deleted or their phone is removed.
 
 Turn on notifications under the name at the top. You get one when the agent needs an approval, asks a question, finishes, or stops
 on an error, each once, also with every window closed. A run that somebody stopped gives none. The text is general and never names

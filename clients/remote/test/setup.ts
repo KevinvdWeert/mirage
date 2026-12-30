@@ -5,6 +5,7 @@ import { Gateway } from "../src/gateway.ts";
 import { Journal } from "../src/journal.ts";
 import { Pairing } from "../src/pairing.ts";
 import { Push } from "../src/push.ts";
+import { Queue } from "../src/queue.ts";
 import { newToken, Store } from "../src/store.ts";
 import { Workspace } from "../src/workspace.ts";
 import { clock, closedOrigin, folder } from "./helpers.ts";
@@ -25,7 +26,8 @@ export async function setup(t: TestContext, { workspaceOff = false } = {}) {
   const pairing = new Pairing(now);
   const push = new Push(dir, { now, fetch: async () => { throw new Error("a test never calls a push service"); } });
   const client = new Workspace(workspaceOff ? await closedOrigin() : workspace.origin);
-  const gateway = new Gateway({ store, pairing, journal: new Journal(path.join(dir, "writes.jsonl"), now), workspace: client, pushKey: push.publicKey, now });
+  const queue = new Queue({ store, workspace: client, file: path.join(dir, "queue.json"), now });
+  const gateway = new Gateway({ store, pairing, queue, journal: new Journal(path.join(dir, "writes.jsonl"), now), workspace: client, pushKey: push.publicKey, now });
   const port = await gateway.listen(0);
   t.after(() => gateway.close());
   const token = newToken();
@@ -42,7 +44,7 @@ export async function setup(t: TestContext, { workspaceOff = false } = {}) {
     if (text) head.push(`content-length: ${Buffer.byteLength(text)}`);
     return raw(port, `${method} ${url} HTTP/1.1\r\n${head.join("\r\n")}\r\n\r\n${text}`);
   }
-  return { workspace, client, push, now, store, pairing, gateway, port, phone, cookie, send, dir };
+  return { workspace, client, push, now, store, pairing, queue, gateway, port, phone, cookie, send, dir };
 }
 
 export interface Answer { status: number; headers: Record<string, string>; text: string; json: Record<string, unknown> }

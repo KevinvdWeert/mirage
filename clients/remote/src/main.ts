@@ -7,6 +7,7 @@ import { Journal } from "./journal.ts";
 import { Keeper } from "./keeper.ts";
 import { Pairing } from "./pairing.ts";
 import { Push } from "./push.ts";
+import { Queue } from "./queue.ts";
 import { Store } from "./store.ts";
 import { Watch } from "./watch.ts";
 import { Workspace } from "./workspace.ts";
@@ -14,6 +15,8 @@ import { Workspace } from "./workspace.ts";
 const LOOK_MS = 10_000;
 /** Without a run nothing is urgent. */
 const IDLE_MS = 30_000;
+/** A phone waits 8 seconds and then blames the connection. */
+const PHONE_READ_MS = 7000;
 /** The workspace may need to be built first. */
 const START_MS = 15 * 60_000;
 
@@ -28,9 +31,11 @@ async function main(): Promise<void> {
   const port = Number(process.env.REMOTE_PORT || 3100);
   const store = new Store(stateDir());
   const pairing = new Pairing();
-  const workspace = new Workspace(`http://127.0.0.1:${Number(process.env.WORKSPACE_PORT || 3000)}`);
+  const origin = `http://127.0.0.1:${Number(process.env.WORKSPACE_PORT || 3000)}`;
+  const workspace = new Workspace(origin);
   const push = new Push(store.dir);
-  const gateway = new Gateway({ store, pairing, journal: new Journal(path.join(store.dir, "writes.jsonl")), workspace, pushKey: push.publicKey });
+  const queue = new Queue({ store, workspace, file: path.join(store.dir, "queue.json") });
+  const gateway = new Gateway({ store, pairing, queue, journal: new Journal(path.join(store.dir, "writes.jsonl")), workspace: new Workspace(origin, PHONE_READ_MS), pushKey: push.publicKey });
   await gateway.listen(port);
   const control = await listenControl(store, pairing, gateway);
   const watch = new Watch({ store, workspace, push, file: path.join(store.dir, "events.json") });
@@ -41,13 +46,14 @@ async function main(): Promise<void> {
     let active = false;
     try {
       const seen = await watch.look();
-      active = seen.active;
+      // First the news about the run that ended, then the message that waited for it.
+      active = await queue.flush() || seen.active;
       awake.set(active);
       void keeper.check(seen.on);
     } catch (error) {
       console.error("watching failed:", error instanceof Error ? error.name : "unknown"); // The message can quote data.
     }
-    timer = setTimeout(() => void look(), active ? LOOK_MS : IDLE_MS);
+    timer = setTimeout(() => void look(), active || queue.waits ? LOOK_MS : IDLE_MS);
   };
   const stop = async () => {
     clearTimeout(timer);

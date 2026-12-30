@@ -21,7 +21,10 @@ export interface Update extends Page { order: string[]; objectives?: Objective[]
 
 /** `runId` is null when its agents do not know the switch for a whole run. */
 export interface Approval { id: string; runId: string | null; tool: string; agent: string; reason: string; createdAt: number; expiresAt: number; args: Array<{ name: string; value: string }> }
-export interface EngagementStatus { conversations: ConversationSummary[]; scopeReady: boolean; blocked: string | null; activeEngagement: string | null; asks: boolean }
+/** Written while the agent worked. `problem` says why it does not go out by itself. */
+export interface WaitingMessage { id: string; conversation: string; text: string; at: number; problem: string | null }
+/** `waiting` is missing when the gateway is older than this page. */
+export interface EngagementStatus { conversations: ConversationSummary[]; scopeReady: boolean; blocked: string | null; activeEngagement: string | null; asks: boolean; waiting?: WaitingMessage[] }
 export interface EngagementRow { id: string; name: string; status: string; target: string; updatedAt: string }
 export type Session = { state: "none" | "waiting" } | { state: "paired"; name: string };
 

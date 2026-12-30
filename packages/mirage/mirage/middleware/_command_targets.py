@@ -41,6 +41,7 @@ posture the RoE evaluator already assumes.
 
 from __future__ import annotations
 
+import ast
 import ipaddress
 import re
 import shlex
@@ -140,11 +141,48 @@ _NON_TARGET_EXTENSIONS: frozenset[str] = frozenset(
         "tgz",
         "7z",
         "rar",
+        "js",
+        "mjs",
+        "cjs",
+        "jsx",
+        "tsx",
+        "css",
+        "scss",
+        "svg",
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "ico",
+        "woff",
+        "woff2",
+        "ttf",
+        "pdf",
+        "php",
+        "jsonl",
+        "sql",
+        "har",
+        "wasm",
     }
 )
 
+# The number after ``sleep``. Elsewhere ``1.1`` is a short form of 1.0.0.1, so
+# only a whole ``sleep N`` command is read as a duration.
+_SLEEP_RE = re.compile(
+    r"(?:^|(?<=[;&|(\n])|(?<=\bdo)|(?<=\bthen)|(?<=\belse))[ \t]*sleep[ \t]+"
+    r"\d*\.?\d+[smhd]?(?=[ \t]*(?:$|[;&|)\n]))"
+)
+_SHELL_SIGNS_RE = re.compile(r"[;&|<>`]+")
+# Code that this same command hands to Python: a quoted heredoc or ``-c '...'``.
+_PYTHON_RE = re.compile(
+    r"\bpython3?(?:[ \t]+-)?[ \t]*<<-?[ \t]*(['\"])(?P<end>\w+)\1[^\n]*\n(?P<body>.*?)\n[ \t]*(?P=end)[ \t]*(?=\n|$)"
+    r"|\bpython3?[ \t]+-c[ \t]+'(?P<inline>[^']*)'",
+    re.DOTALL,
+)
 
-def _is_valid_target(token: str) -> bool:
+
+def _is_valid_target(token: str, *, may_be_file: bool = True) -> bool:
     if not token or len(token) < 3 or len(token) > 253:
         return False
     if token.startswith("-") or token.startswith("/"):
@@ -156,7 +194,8 @@ def _is_valid_target(token: str) -> bool:
         # Not a valid IP/CIDR literal - fall through to hostname validation
         # below. Bare strings like 'example.com' are legitimate targets.
         pass
-    if "." not in token:
+    # ``.map`` and the last word of a sentence have a dot, but no domain.
+    if "." not in token.strip("."):
         return False
     if parse_ip_range(token) is not None:
         return True
@@ -165,7 +204,11 @@ def _is_valid_target(token: str) -> bool:
         for ch in token
     ):
         return False
-    if token.rsplit(".", 1)[-1].lower() in _NON_TARGET_EXTENSIONS:
+    last = token.rsplit(".", 1)[-1].lower()
+    if last == "invalid":
+        # Reserved for made-up names (RFC 2606): it never resolves.
+        return False
+    if may_be_file and last in _NON_TARGET_EXTENSIONS:
         # A token whose last label is a common file extension is a local file
         # argument (e.g. ``-i key.pem``, ``-oA scan.txt``), not a network
         # target — exclude it so RoE ENFORCE mode does not refuse the command.
@@ -187,6 +230,8 @@ def _canon_host(token: str) -> str:
     """
     raw = token.strip()
     bare = raw[1:-1] if raw.startswith("[") and raw.endswith("]") else raw
+    # ``evil.com.`` is ``evil.com``, written in full.
+    bare = bare.removesuffix(".")
     if not bare:
         return raw.lower()
     if ":" not in bare and "." not in bare:
@@ -235,10 +280,12 @@ def _extract_generic(command: str) -> set[str]:
     found.update(_IP_RE.findall(command))
     for cidr in _CIDR_RE.findall(command):
         found.add(cidr)
-    for authority in _URL_AUTHORITY_RE.findall(command):
-        host = _host_from_authority(authority)
-        if host:
-            found.add(host)
+    # Nothing in a URL is a file name, whatever its host ends with.
+    linked = {
+        c
+        for authority in _URL_AUTHORITY_RE.findall(command)
+        if (host := _host_from_authority(authority)) and (c := _canon_host(host))
+    }
     for m in _HOSTNAME_AFTER_VERB_RE.finditer(command):
         candidate = m.group(1).rstrip(":,;\"'").lstrip("@")
         if candidate.startswith("http"):
@@ -250,7 +297,9 @@ def _extract_generic(command: str) -> set[str]:
             found.update(candidate.split(":"))
         else:
             found.add(candidate)
-    return {c for t in found if (c := _canon_host(t)) and _is_valid_target(c)}
+    return {c for c in linked if _is_valid_target(c, may_be_file=False)} | {
+        c for t in found if (c := _canon_host(t)) and _is_valid_target(c)
+    }
 
 
 def _extract_nmap_targets(command: str) -> set[str]:
@@ -333,7 +382,40 @@ def _host_candidates(token: str) -> list[str]:
     return pieces
 
 
+def _python_names(code: str) -> set[str]:
+    """The dotted names in Python code, such as ``r.headers`` and ``os.path``.
+
+    Code reaches a host through a string. A name that also occurs in one still
+    counts as a possible host, and so does everything in code that does not parse.
+    """
+    try:
+        nodes = list(ast.walk(ast.parse(code)))
+    except (SyntaxError, ValueError, RecursionError):
+        return set()
+    names: set[str] = set()
+    texts: list[str] = []
+    for node in nodes:
+        if isinstance(node, ast.Attribute):
+            names.add(ast.unparse(node).lower())
+        elif isinstance(node, ast.Import):
+            names.update(alias.name.lower() for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module.lower())
+        elif isinstance(node, ast.Constant):
+            texts.append(str(node.value).lower())
+    return {name for name in names if not any(name in text for text in texts)}
+
+
 def _extract_token_hosts(command: str) -> set[str]:
+    """The host-shaped tokens of a command, and of the Python code inside it."""
+    found: set[str] = set()
+    for match in _PYTHON_RE.finditer(command):
+        code = match["body"] if match["body"] is not None else match["inline"]
+        found |= _scan_tokens(code) - _python_names(code)
+    return found | _scan_tokens(_PYTHON_RE.sub(" ", command))
+
+
+def _scan_tokens(command: str) -> set[str]:
     """Verb-agnostic, fail-closed scrape of host/IP/CIDR-shaped tokens.
 
     The legacy generic extractor only recognised a host argument when it
@@ -358,7 +440,8 @@ def _extract_token_hosts(command: str) -> set[str]:
         # whitespace split rather than returning nothing (fail-closed).
         tokens = command.split()
     found: set[str] = set()
-    for tok in tokens:
+    # shlex leaves shell signs on a word, as in ``ping evil.com;`` and ``$(ping evil.com)``.
+    for tok in (piece.strip("()") for token in tokens for piece in _SHELL_SIGNS_RE.split(token)):
         if not tok or tok.startswith("-"):
             continue
         if "@" in tok:  # strip userinfo: user@host / cred@host → host
@@ -422,6 +505,7 @@ def extract_targets(command: str) -> set[str]:
     """
     if not command or not command.strip():
         return set()
+    command = _SLEEP_RE.sub(" ", command)
     targets: set[str] = set()
     matched_tool = False
     for pattern, extractor in _TOOL_EXTRACTORS:

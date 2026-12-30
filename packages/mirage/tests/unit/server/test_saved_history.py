@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -66,8 +67,7 @@ print("every", _persistence._flush_interval)
 """
 
 
-@pytest.fixture(scope="module")
-def output(tmp_path_factory: pytest.TempPathFactory) -> str:
+def python(script: str, cwd: Path) -> subprocess.CompletedProcess[str]:
     env = {
         **os.environ,
         "DATABASE_URI": ":memory:",
@@ -75,15 +75,20 @@ def output(tmp_path_factory: pytest.TempPathFactory) -> str:
         "LANGGRAPH_RUNTIME_EDITION": "inmem",
         "LANGSMITH_TRACING": "false",
     }
-    done = subprocess.run(
-        [sys.executable, "-c", SCRIPT],
-        cwd=tmp_path_factory.mktemp("server"),
+    return subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=cwd,
         env=env,
         capture_output=True,
         text=True,
         timeout=60,
         check=False,
     )
+
+
+@pytest.fixture(scope="module")
+def output(tmp_path_factory: pytest.TempPathFactory) -> str:
+    done = python(SCRIPT, tmp_path_factory.mktemp("server"))
     assert done.returncode == 0, done.stderr[-2000:]
     return done.stdout
 
@@ -106,3 +111,47 @@ def test_only_what_changed_is_written(output: str) -> None:
 
 def test_a_failed_write_is_tried_again(output: str) -> None:
     assert "after a failed write True" in output
+
+
+# The first process is killed during a run, the second one starts with what it saved.
+CRASHED = """
+import asyncio, os, uuid
+from datetime import UTC, datetime
+import mirage.server.plugins_api
+from langgraph_runtime_inmem import database
+
+busy, queued, done = (uuid.UUID(int=n) for n in (1, 2, 3))
+old = datetime(2026, 1, 1, tzinfo=UTC)
+if not os.path.exists(database.OPS_FILENAME):
+    os.makedirs(".langgraph_api", exist_ok=True)
+    store = database.GLOBAL_STORE
+    run = lambda thread, status: {"run_id": uuid.uuid4(), "thread_id": thread, "status": status, "updated_at": old}
+    store["threads"] = [{"thread_id": t, "status": s, "updated_at": old} for t, s in ((busy, "busy"), (queued, "busy"), (done, "idle"))]
+    store["runs"] = [run(busy, "success"), run(busy, "running"), run(queued, "running"), run(queued, "pending"), run(done, "success")]
+    store.sync()
+    os._exit(9)
+asyncio.run(database.start_pool())
+name = {busy: "busy", queued: "queued", done: "done"}
+for r in database.GLOBAL_STORE["runs"]:
+    print("run", name[r["thread_id"]], r["status"], "now" if r["updated_at"] > old else "old")
+for t in database.GLOBAL_STORE["threads"]:
+    print("thread", name[t["thread_id"]], t["status"], flush=True)
+os._exit(0)
+"""
+
+
+def test_a_run_that_a_crash_cut_off_does_not_stay_busy(tmp_path: Path) -> None:
+    assert python(CRASHED, tmp_path).returncode == 9
+    second = python(CRASHED, tmp_path)
+    assert second.returncode == 0, second.stderr[-2000:]
+    lines = [line for line in second.stdout.splitlines() if line.split(" ")[0] in ("run", "thread")]
+    assert lines == [
+        "run busy success old",
+        "run busy error now",
+        "run queued error now",
+        "run queued pending old",
+        "run done success old",
+        "thread busy interrupted",
+        "thread queued busy",
+        "thread done idle",
+    ]

@@ -15,6 +15,18 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed waiting messages in the phone app: what you write while the agent works is now kept on the computer and sent when the run
+  ends, also with the phone locked. Until then you can change or delete it. It stays when the run stopped by an error, after more
+  than a day, or when it is not certain that it was sent; the phone says why. Removing a phone deletes its waiting messages. Run
+  `mirage restart` to use this.
+- Proposed fix for the scope guard, which refused commands without any other host: `sleep 1.1`, file names such as `main.js`, the
+  last word of a sentence, names in Python code and `.invalid` addresses. It also missed hosts next to a shell sign, such as
+  `ping other.host; ls`, and now refuses them. Rebuild the agents to use it.
+- Proposed fix for runs that stopped with an unclear error when the usage limit of a Claude account was reached: the backup model got
+  the output limit of the larger first model and refused the request. The phone and the workspace now name the usage limit. Rebuild
+  the backend to use it.
+- Proposed fix for conversations that stayed busy forever after the agent server crashed during a run: the run now counts as
+  failed, so you are told and can resume it. The phone no longer blames its own connection when Mirage or its agents are silent.
 - Proposed remote control from a phone, first part ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): a separate gateway on 127.0.0.1:3100 that lets a paired phone
   read engagements, conversations, the plan, findings and usage, send an instruction in an existing conversation, answer a
   question, allow or deny an approval, and stop or resume a run. It refuses everything else. It is off by default. Turn it on,
