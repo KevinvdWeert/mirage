@@ -55,8 +55,12 @@ from mirage.graph_registry import _BUNDLE_TO_GRAPHS  # private, but stable: bund
 from mirage.server.desktop_settings import router as desktop_settings_router
 from mirage.server.operator_contracts import router as operator_contract_router
 from mirage.server.origin_guard import OriginGuardMiddleware
+from mirage.server.saved_history import load_history_once
 
 logger = logging.getLogger(__name__)
+
+# The server loads this module before it answers its first request.
+load_history_once()
 
 
 # ── Wire models ──────────────────────────────────────────────────────────────
