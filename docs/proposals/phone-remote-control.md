@@ -1,6 +1,6 @@
 # Proposal: control Mirage from a phone
 
-**Status**: in development since 2026-12-29. Steps 1 to 4 are built, but not used with a phone yet. The design below was decided on
+**Status**: in development since 2026-12-29. Everything is built, but not used with a phone yet. The design below was decided on
 2026-12-29 and replaces the first idea of 2026-12-28.
 
 ## Goal
@@ -119,7 +119,8 @@ For now Mirage stays at home. The gateway and phone page need nothing that ties 
 2. Built: phone page.
 3. Built: notifications, keeping the computer awake, and a workspace that keeps running.
 4. Built: the setting "Ask me before risky actions", and a passkey for sending, answering, resuming and allowing.
-5. Tailscale, and a test on a real phone.
+5. Built: the steps for Tailscale, and a guard that keeps containers off the Tailscale network. Still to do: a test on a real
+   phone.
 
 No phone is connected and Tailscale Serve does not run before steps 1 to 4 are finished. Moving Mirage to the VPS comes later.
 

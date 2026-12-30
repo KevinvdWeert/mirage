@@ -54,8 +54,7 @@ control is off.
 
 ### Remote control
 
-> In development. The gateway, pairing, rights, the page for the phone, notifications, approvals and passkeys work. The
-> connection through Tailscale follows, so do not share the port yet.
+> In development. Everything below is built, but it has not been used with a real phone yet.
 
 A small separate service, the gateway, stands between a phone and the workspace. It is off by default. Turn it on under
 **Mirage > Settings > Phone**, or with the command. While it is off, nothing listens on its port.
@@ -88,6 +87,29 @@ A small separate service, the gateway, stands between a phone and the workspace.
 - The computer does not go to sleep during a run, or while a question waits for your answer, for at most 8 hours. On mains power
   that also holds with the lid closed. On battery, closing the lid still puts a laptop to sleep, and below 10% nothing is held.
 - On a server without a desktop, run `loginctl enable-linger` once, so the service also runs while you are not logged in.
+
+#### Connect a phone with Tailscale
+
+[Tailscale](https://tailscale.com) is a private network between your own devices. Do these steps once, in this order:
+
+1. Keep containers and the Tailscale network apart. Tailscale accepts traffic of Docker containers by default, so without this
+   the agents could reach your phone. The guard is tested in a simulated network:
+   `sudo scripts/tailnet-guard.sh install`.
+2. [Install Tailscale](https://tailscale.com/docs/install/linux) on the computer.
+3. Log in with a neutral name for the computer, because the certificate in step 4 makes this name public:
+   `sudo tailscale up --hostname=desk --accept-dns=false`. The second option leaves the DNS settings of the computer and its
+   containers as they are.
+4. Turn on **MagicDNS** and **HTTPS Certificates** on the [DNS page](https://console.tailscale.com/admin/dns) of Tailscale.
+5. Install the Tailscale app on the phone and log in with the same account.
+6. Share the gateway, and nothing else: `sudo tailscale serve --bg 3100`. It shows the address, such as
+   `https://desk.tail1234.ts.net`. Never use `tailscale funnel`, which opens it to the whole internet.
+7. Run `mirage remote address` with that address, then `mirage remote on` and `mirage remote pair`.
+
+With the guard on, devices in your Tailscale network reach only port 443 of the computer. Tailscale does not start when the
+guard cannot be loaded. To undo everything: `mirage remote off`, `sudo tailscale serve reset`, and
+`sudo scripts/tailnet-guard.sh remove`.
+
+#### On the phone
 
 The phone opens the address and ends with `/m`. On an iPhone, first add it to the home screen, open it there and enter the code
 in that app: it does not share its login with Safari.

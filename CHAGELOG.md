@@ -19,8 +19,10 @@ Keep proposed and unmerged changes out of released sections.
   read engagements, conversations, the plan, findings and usage, send an instruction in an existing conversation, answer a
   question, allow or deny an approval, and stop or resume a run. It refuses everything else. It is off by default. Turn it on,
   and pair or remove phones, in the desktop settings or with `mirage remote`.
-  The Tailscale connection is not there yet, so it cannot be used from a phone so far. Needs Node.js 22.18 or newer. New package:
-  `qrcode-generator`, for the QR code.
+  The phone connects through Tailscale, which you install yourself. It has not been used with a real phone yet. Needs Node.js
+  22.18 or newer. New package: `qrcode-generator`, for the QR code.
+- Proposed guard for Tailscale (no PR yet): `sudo scripts/tailnet-guard.sh install` keeps all containers off your Tailscale
+  network, which Tailscale lets them use by default, and lets your other devices reach only port 443 of this computer.
 - Proposed page for the phone (no PR yet): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
