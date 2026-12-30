@@ -9,7 +9,7 @@ from langgraph.config import get_config
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 
-from mirage.artifacts import ArtifactError, ArtifactKind, get_artifact
+from mirage.artifacts import Artifact, ArtifactError, ArtifactKind, get_artifact
 from mirage.middleware.artifact_tools import registry_from_state
 from mirage.middleware.search_evidence import (
     ProofContext,
@@ -27,6 +27,7 @@ from mirage.middleware.search_policy import (
     review_plan,
 )
 
+_CLOSED = ("refuted", "blocked", "independently_verified")
 _OBJECTIVES = TypeAdapter(tuple[SearchObjective, ...])
 
 
@@ -61,6 +62,14 @@ def search_error(
             ]
         }
     )
+
+
+def _still_open(item: Artifact) -> str | None:
+    """What keeps this hypothesis or attack plan open."""
+    if not item.revisions or item.draft != item.revisions[-1].draft:
+        return f"{item.label} has edits that are not committed"
+    status = item.draft.metadata.get("status")
+    return None if status in _CLOSED else f"{item.label} has metadata.status {status or 'unset'}"
 
 
 def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
@@ -106,7 +115,7 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
         )
 
     @tool(
-        description="Finalize a search with an explicit disposition and committed assessment-report UUID. Requires reconciled OPPLAN, reviewed specialist returns, matching revision and preserved report snapshot. goal_met requires independently verified High/Critical; negatives or report existence never satisfy it."
+        description="Finalize a search with an explicit disposition and committed assessment-report UUID. Requires reconciled OPPLAN, reviewed specialist returns, matching revision and preserved report snapshot. goal_met requires independently verified High/Critical; negatives or report existence never satisfy it. search_exhausted requires a returned specialist, at least one committed HYP document, and metadata.status refuted, blocked or independently_verified on every committed HYP and AP document."
     )
     def finalize_search(request: FinalizeSearchRequest, runtime: ToolRuntime) -> Command[str]:
         disposition, report_document_uuid, plan_revision, reason = (
@@ -187,19 +196,18 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
                         for item in registry.artifacts.values()
                         if item.draft.kind in {ArtifactKind.HYPOTHESIS, ArtifactKind.ATTACK_PLAN}
                     ]
-                    if (
-                        not events
-                        or not hypotheses
-                        or any(
-                            not item.revisions
-                            or item.draft != item.revisions[-1].draft
-                            or item.revisions[-1].draft.metadata.get("status")
-                            not in {"refuted", "blocked", "independently_verified"}
-                            for item in candidates
-                        )
-                    ):
+                    still_open = [
+                        problem for item in candidates if (problem := _still_open(item)) is not None
+                    ]
+                    if not events:
+                        still_open.append("no specialist has returned a result in this run")
+                    if not hypotheses:
+                        still_open.append("no HYP document records what was tested")
+                    if still_open:
                         raise SearchContractError(
-                            "Resolve registered hypotheses and document alternative-path review before declaring search exhausted"
+                            f"The search is not exhausted yet: {'; '.join(still_open)}. Every HYP and AP "
+                            f"document needs metadata.status {', '.join(_CLOSED[:-1])} or {_CLOSED[-1]}, "
+                            "supported by its evidence, in a committed revision."
                         )
                 case "blocked":
                     if not any(row.status == "blocked" for row in objectives):

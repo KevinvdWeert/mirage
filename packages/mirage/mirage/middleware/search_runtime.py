@@ -36,6 +36,7 @@ from mirage.middleware.artifact_tools import (
     persist_artifacts,
     registry_from_state,
 )
+from mirage.middleware.opplan_dispatch import NOT_STARTED, never_started
 from mirage.middleware.provider_refusal import (
     has_declined,
     is_declined_result,
@@ -146,6 +147,10 @@ coverage/mission completion, or a supported budget/scope/infrastructure/search s
 Do not repeat identical failed payloads as new hypotheses or inflate severity.
 Publish one assessment_report at report/security-assessment-report.md with summary,
 scope/limits, vulnerability links, observed paths, Info/coverage and remediation.
+A step with nothing to test is completed as no-finding with its evidence, not
+cancelled: steps that wait for a cancelled one can never complete.
+Before search_exhausted, set metadata.status of every HYP and AP document to
+refuted, blocked or independently_verified and commit it.
 Reconcile OPPLAN and review_search before finalize_search. File existence alone
 never closes the run. All target activity remains bounded by the approved RoE.
 </artifact-search-v2>"""
@@ -420,7 +425,7 @@ class SearchRuntimeMiddleware(AgentMiddleware):
             events = current_events(session, request.state.get("search_task_events", {}))
             if set(events) - set(session.reviewed_task_ids):
                 return ToolMessage(
-                    content="Review returned results and revise OPPLAN through review_search before the next task.",
+                    content=f"{NOT_STARTED}: an earlier result has not been reviewed yet. Read it, revise OPPLAN if needed, call review_search, then send this task again.",
                     tool_call_id=request.tool_call["id"],
                     status="error",
                 )
@@ -473,7 +478,7 @@ class SearchRuntimeMiddleware(AgentMiddleware):
                     if cleared:
                         return Command(update={**update, "search_recovery_events": cleared})
             return result
-        if request.tool_call["name"] != "task":
+        if request.tool_call["name"] != "task" or never_started(result):
             return result
         session = SearchSession.model_validate_json(request.state["search_state"])
         call_id = request.tool_call["id"]
