@@ -26,12 +26,19 @@ export function Limits({ usage, failed }: { usage: Usage | null; failed: boolean
   ));
 }
 
-/** The switch that lets a run do everything, and why it cannot be used now. */
-function AllowRun({ asks, running, on, busy, onChange }: { asks: boolean; running: boolean; on: boolean; busy: boolean; onChange: (allow: boolean) => void }) {
+/** The switch that lets a run do everything. Agents that never ask get a line instead, because there is nothing to switch. */
+export function AllowRun({ asks, running, on, busy, onChange }: { asks: boolean | null; running: boolean; on: boolean; busy: boolean; onChange: (allow: boolean) => void }) {
+  if (asks === null) return null;
+  if (!asks) return (
+    <div className="ws-card m-allowed-line">
+      <span className="ws-line-text"><strong>Everything is allowed</strong>
+        <span>The agents don’t ask for approval. The scope still counts. To approve risky actions yourself, turn on “Ask me before risky actions” in the settings on the computer.</span></span>
+    </div>
+  );
   return (
-    <button type="button" role="switch" aria-checked={on} className="ws-card m-switch" disabled={busy || !asks || !running} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" aria-checked={on} className="ws-card m-switch" disabled={busy || !running} onClick={() => onChange(!on)}>
       <span className="ws-line-text"><strong>Allow everything in this run</strong>
-        <span>{!asks ? "The agents never ask now. Turn on “Ask me before risky actions” in the settings on the computer." : on ? "The agent no longer asks. This ends with the run." : running ? "The agent asks before a risky action." : "You can use this while the agent works."}</span></span>
+        <span>{on ? "The agent no longer asks. This ends with the run." : running ? "The agent asks before a risky action." : "You can use this while the agent works."}</span></span>
       <i aria-hidden />
     </button>
   );
@@ -49,7 +56,7 @@ export function Home({ engagement, engagements, active, asks, running, allowed, 
   const others = engagements.filter(({ id }) => id !== engagement);
   return (
     <div className="ws-doc m-home">
-      {asks !== null && <AllowRun asks={asks} running={running} on={allowed} busy={busy} onChange={onAllow} />}
+      <AllowRun asks={asks} running={running} on={allowed} busy={busy} onChange={onAllow} />
 
       <section aria-labelledby="m-home-findings">
         <h2 id="m-home-findings">Findings</h2>
