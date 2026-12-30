@@ -28,7 +28,7 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
-- Proposed fix for an agent server that ran out of memory and lost the latest conversation (no PR yet): every look at a
+- Proposed fix for an agent server that ran out of memory and lost the latest conversation ([#9](https://github.com/KevinvdWeert/mirage/pull/9)): every look at a
   conversation loaded the whole history again, and from the first look on nothing was saved any more. The history is now
   loaded once and saved every minute, only when something changed. Rebuild the agents to use it.
 - Proposed clearer Home tab in the phone app ([#8](https://github.com/KevinvdWeert/mirage/pull/8)): when the agents never ask for approval, it says that everything is
