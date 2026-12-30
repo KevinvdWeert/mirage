@@ -14,7 +14,7 @@ import { ObjectiveNav, ObjectiveState } from "./plan";
 export interface Finding {
   id: string; title: string; severity: string; description: string; evidence: string; attackVector: string;
   affectedAssets: string[]; cvssScore?: number; cvssVector?: string; cwe?: string[]; mitre?: string[]; remediation?: string;
-  verificationStatus?: string;
+  verificationStatus?: string; discoveredAt?: string;
 }
 export interface WorkspaceFile { name: string; folder: string; path: string; size: number }
 

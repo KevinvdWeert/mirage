@@ -52,11 +52,13 @@ test("what steers the agent needs the check; stopping and denying never do", asy
     await send("POST", `${CONVERSATION}/answer`, { id: uuid(), questionId: QUESTION.id, answer: "Web" }),
     await send("POST", `${CONVERSATION}/resume`, { id: uuid() }),
     await send("POST", DECISION, { id: uuid(), decision: "allow" }),
+    await send("POST", `${CONVERSATION}/allow-run`, { id: uuid(), runId: RUN, allow: true }),
   ];
   assert.deepEqual(refused.map(({ status, json }) => [status, json.check]), refused.map(() => [403, true]));
   assert.equal(workspace.writes().length, 0);
   workspace.approvals = [{ ...workspace.approvals[0] as object, created_at: now.at / 1000 }];
   assert.equal((await send("POST", DECISION, { id: uuid(), decision: "deny" })).status, 200);
+  assert.equal((await send("POST", `${CONVERSATION}/allow-run`, { id: uuid(), runId: RUN, allow: false })).status, 200);
   assert.equal((await send("POST", `${CONVERSATION}/stop`, { id: uuid(), runId: RUN })).status, 200);
   assert.equal((await send("GET", CONVERSATION)).status, 200);
 });

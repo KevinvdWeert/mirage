@@ -36,6 +36,8 @@ html { --m-base: #0e1518; --m-screen: 100dvh; }
 .m-stop { display: flex; align-items: center; gap: 7px; flex: none; padding: 0 16px; border: 1px solid rgb(242 160 151 / 0.55); border-radius: 22px; background: rgb(74 42 40 / 0.85); color: var(--ws-red); font-weight: 550; }
 .m .m-stop:disabled { border-color: var(--ws-line); background: none; color: var(--ws-soft); }
 .m-old { padding: 7px var(--m-right) 7px var(--m-left); background: rgb(64 50 30 / 0.94); color: var(--ws-amber); font-size: 14px; }
+.m-allowed { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--m-right) 0 var(--m-left); background: rgb(64 50 30 / 0.94); color: var(--ws-amber); font-size: 14px; }
+.m-allowed button { flex: none; padding: 0 2px 0 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .m .m-error { margin: 6px var(--m-right) 6px var(--m-left); padding: 2px 2px 2px 14px; }
 
 .m-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; background: rgb(27 32 34 / 0.92); }
@@ -67,7 +69,7 @@ html { --m-base: #0e1518; --m-screen: 100dvh; }
 .m-back { display: flex; align-items: center; gap: 8px; align-self: flex-start; margin: 6px 0 0 var(--m-left); padding: 0 14px 0 4px; font-weight: 550; }
 .m-detail > .m-scroll > .ws-doc { padding-top: 8px; }
 
-.m-tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px var(--m-right) max(6px, var(--m-bottom) - 8px) var(--m-left); border-top: 1px solid var(--ws-line); background: var(--m-base); }
+.m-tabs { display: grid; grid-template-columns: repeat(4, 1fr); padding: 5px var(--m-right) max(6px, var(--m-bottom) - 8px) var(--m-left); border-top: 1px solid var(--ws-line); background: var(--m-base); }
 .m-tabs button { display: grid; justify-items: center; gap: 2px; padding: 6px 0; border-radius: 14px; color: var(--ws-soft); font-size: 13px; line-height: 1.3; }
 .m-tabs button[aria-current] { background: rgb(255 255 255 / 0.12); color: var(--ws-text); }
 .m[data-keyboard] .m-tabs { display: none; }
@@ -95,6 +97,8 @@ html { --m-base: #0e1518; --m-screen: 100dvh; }
 .m-request > .m-request-actions { padding: 12px var(--m-right) max(14px, var(--m-bottom)) var(--m-left); border-top: 1px solid var(--ws-line); }
 .m .m-big { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 54px; padding: 0 18px; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 18px; background: rgb(255 255 255 / 0.1); font-size: 17px; font-weight: 600; }
 .m .m-big:is([data-strong], [data-allow]) { border-color: transparent; background: var(--ws-mint); color: #14201f; }
+.m .m-big[data-warn] { border-color: transparent; background: var(--ws-amber); color: #2a1f10; }
+.m-all { grid-column: 1 / span 2; grid-row: 2; border-radius: 14px; color: var(--ws-amber); font-size: 15px; font-weight: 550; }
 .m .m-big[data-deny] { border-color: transparent; background: var(--ws-red); color: #2b1210; }
 .m-tool { display: flex; align-items: center; gap: 9px; color: var(--ws-amber); } .m-tool code { font-size: 16px; overflow-wrap: anywhere; } .m-tool svg { flex: none; }
 .m-args { display: grid; gap: 10px; } .m-args dt { color: var(--ws-soft); font-size: 13.5px; }
@@ -109,6 +113,18 @@ html { --m-base: #0e1518; --m-screen: 100dvh; }
 .m-notify { justify-self: start; margin-bottom: 18px; align-self: start; padding-inline: 18px; border-radius: 22px; }
 .m-limit { display: grid; gap: 6px; } .m-limit > div:first-child { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; } .m-limit span + span { color: var(--ws-soft); }
 .m .ws-conversations button { min-height: 52px; } .m-foot { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--ws-line); }
+
+.m .m-home { gap: 28px; } .m-home > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; } .m-home .ws-pill { justify-self: start; padding-inline: 18px; border-radius: 22px; }
+.m-switch { justify-content: space-between; } .m-switch:disabled { opacity: 1; } .m-switch:disabled strong { color: var(--ws-soft); }
+.m-switch i { position: relative; flex: none; width: 50px; height: 30px; border-radius: 15px; background: rgb(255 255 255 / 0.2); transition: background 0.15s; }
+.m-switch i::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 24px; border-radius: 50%; background: #fff; transition: translate 0.15s; }
+.m-switch[aria-checked="true"] i { background: var(--ws-amber); } .m-switch[aria-checked="true"] i::after { translate: 20px 0; background: #2a1f10; }
+.m-switch:disabled i { opacity: 0.45; }
+.m-counts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .m-counts > div { display: flex; flex-direction: column-reverse; gap: 1px; }
+.m-counts dt { display: flex; align-items: center; gap: 6px; color: var(--ws-soft); font-size: 13px; } .m-counts dd { font-size: 27px; font-weight: 600; line-height: 1.2; } .m-counts dd[data-none] { color: var(--ws-faint); font-weight: 500; }
+.m-progress { display: grid; gap: 9px; width: 100%; text-align: left; } .m-progress > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; } .m-progress strong { font-weight: 600; } .m-progress strong + span { color: var(--ws-soft); font-size: 14px; }
+.m-steps-bar { display: flex; gap: 2px; height: 8px; } .m-steps-bar i { flex: 1; border-radius: 3px; background: rgb(255 255 255 / 0.2); }
+.m-steps-bar i[data-status="completed"] { background: var(--ws-mint); } .m-steps-bar i[data-status="in-progress"] { background: var(--ws-amber); } .m-steps-bar i[data-status="blocked"] { background: var(--ws-red); } .m-steps-bar i[data-status="declined"] { background: none; box-shadow: inset 0 0 0 1.5px var(--ws-amber); }
 
 .m-start { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 440px); margin: auto; max-height: 100%; overflow-y: auto; padding: 24px 22px calc(24px + env(safe-area-inset-bottom)); text-align: center; }
 .m-start > * { flex: none; } .m-start img { border-radius: 16px; } .m-start h1 { font-size: 25px; font-weight: 600; line-height: 1.25; text-wrap: balance; }

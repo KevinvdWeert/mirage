@@ -10,6 +10,8 @@ import path from "node:path";
 interface ApprovalRequest {
   kind: "approval_request";
   request_id: string;
+  /** Agents from before the switch do not send it. */
+  run_id?: string | null;
   engagement_name: string;
   agent_name: string;
   tool_name: string;
@@ -36,16 +38,28 @@ function readLines(file: string): Record<string, unknown>[] {
   });
 }
 
+/** The last choice for a run counts. */
+function runsIn(lines: Record<string, unknown>[]): Set<string> {
+  const runs = new Set<string>();
+  for (const { kind, run_id: run, allow } of lines) {
+    if (kind !== "approval_run" || typeof run !== "string") continue;
+    if (allow === true) runs.add(run); else runs.delete(run);
+  }
+  return runs;
+}
+
 /** `name` is joined into a path, so callers check first that it is a slug. */
 function read(name: string, dir: string) {
   const lines = readLines(path.join(dir, "requests", `${name}.jsonl`));
   const file = path.join(dir, "decisions", `${name}.jsonl`);
+  const answers = readLines(file);
   const idsOf = (entries: Record<string, unknown>[], kind: string) => new Set(entries.filter((entry) => entry.kind === kind).map((entry) => entry.request_id));
   return {
     file,
     requests: lines.filter((line) => line.kind === "approval_request" && typeof line.request_id === "string") as unknown as ApprovalRequest[],
     closed: idsOf(lines, "approval_closed"),
-    decided: idsOf(readLines(file), "approval_decision"),
+    decided: idsOf(answers, "approval_decision"),
+    allowed: runsIn(answers),
   };
 }
 
@@ -53,9 +67,23 @@ function read(name: string, dir: string) {
 const isLate = ({ created_at: asked, matched_rule: rule }: ApprovalRequest, now: number) => !(now < (asked + rule?.timeout_seconds) * 1000);
 
 export function openRequests(name: string, now = Date.now(), dir = folder()): ApprovalRequest[] {
-  const { requests, closed, decided } = read(name, dir);
-  return requests.filter((request) => !closed.has(request.request_id) && !decided.has(request.request_id) && !isLate(request, now))
+  const { requests, closed, decided, allowed } = read(name, dir);
+  // The agent takes a moment to notice that its run is allowed.
+  return requests.filter((request) => !(request.run_id && allowed.has(request.run_id)) && !closed.has(request.request_id) && !decided.has(request.request_id) && !isLate(request, now))
     .sort((a, b) => b.created_at - a.created_at);
+}
+
+export const allowedRuns = (name: string, dir = folder()): string[] => [...read(name, dir).allowed];
+
+/** Allow everything that this run still wants to do, or ask again. It ends with the run, because the next one has another id. */
+export function allowRun(name: string, runId: string, allow: boolean, now = Date.now(), dir = folder()): void {
+  const { file, allowed } = read(name, dir);
+  if (allowed.has(runId) !== allow) append(file, { kind: "approval_run", run_id: runId, allow, decided_at: now / 1000 });
+}
+
+function append(file: string, line: object): void {
+  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  appendFileSync(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
 }
 
 /** Reads and writes in one go, so that two answers at the same moment do not both count. */
@@ -65,8 +93,6 @@ export function decide(name: string, { requestId, action, note, redirectArgs }: 
   if (!request) return "unknown";
   if (decided.has(requestId)) return "decided";
   if (closed.has(requestId) || isLate(request, now)) return "ended";
-  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const line = { kind: "approval_decision", request_id: requestId, action, operator_note: note, redirect_args: redirectArgs, decided_at: now / 1000 };
-  appendFileSync(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+  append(file, { kind: "approval_decision", request_id: requestId, action, operator_note: note, redirect_args: redirectArgs, decided_at: now / 1000 });
   return "ok";
 }

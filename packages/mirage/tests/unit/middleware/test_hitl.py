@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
-from langgraph.prebuilt.tool_node import ToolCallRequest
+from langgraph.prebuilt.tool_node import ToolCallRequest, ToolRuntime
 
 from mirage.middleware.hitl import (
     DEFAULT_HIGH_IMPACT_POLICY,
@@ -560,3 +560,98 @@ async def test_stopping_the_run_withdraws_the_question(tmp_path: Path, monkeypat
     assert lines[0]["request_id"] == lines[1]["request_id"]
     # Threads that keep waiting would hold up the end of the process.
     await asyncio.wait_for(asyncio.get_running_loop().shutdown_default_executor(), 3)
+
+
+RUN, NEXT_RUN = "run-1", "run-2"
+
+
+def _in_run(run_id: str | None, tool: str = "x") -> ToolCallRequest:
+    config: Any = {"configurable": {"run_id": run_id} if run_id else {}}
+    runtime = ToolRuntime(
+        state={}, context=None, config=config, stream_writer=lambda _: None, tool_call_id="tc_1",
+        store=None,
+    )  # fmt: skip
+    return dataclasses.replace(_Req(tool, {}, {"engagement_name": "noctua"}), runtime=runtime)
+
+
+def _switch(folder: Path, run_id: str, allow: object) -> None:
+    """What the workspace writes when the operator turns the switch."""
+    file = folder / "decisions" / "noctua.jsonl"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with file.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"kind": "approval_run", "run_id": run_id, "allow": allow}) + "\n")
+
+
+def _requests(folder: Path) -> list[dict[str, Any]]:
+    file = folder / "requests" / "noctua.jsonl"
+    return [json.loads(line) for line in file.read_text().splitlines()]
+
+
+def test_the_switch_allows_every_action_of_its_run_and_of_no_other(tmp_path: Path, monkeypatch):
+    mw = _file_backed(monkeypatch, tmp_path, 0.3)
+    _switch(tmp_path, RUN, True)
+    for _ in range(2):
+        assert mw.wrap_tool_call(_in_run(RUN), _allow_handler).content == "executed"
+    for other in (NEXT_RUN, None):
+        assert mw.wrap_tool_call(_in_run(other), _allow_handler).status == "error"
+
+
+def test_a_switch_without_a_run_allows_nothing(tmp_path: Path, monkeypatch):
+    mw = _file_backed(monkeypatch, tmp_path, 0.3)
+    _switch(tmp_path, None, True)  # type: ignore[arg-type]
+    assert mw.wrap_tool_call(_in_run(None), _allow_handler).status == "error"
+
+
+def test_the_switch_can_be_turned_off_again(tmp_path: Path, monkeypatch):
+    mw = _file_backed(monkeypatch, tmp_path, 0.3)
+    _switch(tmp_path, RUN, True)
+    assert mw.wrap_tool_call(_in_run(RUN), _allow_handler).content == "executed"
+    _switch(tmp_path, RUN, False)
+    assert mw.wrap_tool_call(_in_run(RUN), _allow_handler).status == "error"
+
+
+@pytest.mark.parametrize("allow", ["true", 1, None])
+def test_only_a_plain_yes_turns_the_switch_on(tmp_path: Path, monkeypatch, allow: object):
+    mw = _file_backed(monkeypatch, tmp_path, 0.3)
+    _switch(tmp_path, RUN, allow)
+    assert mw.wrap_tool_call(_in_run(RUN), _allow_handler).status == "error"
+
+
+@pytest.mark.asyncio
+async def test_the_switch_also_answers_what_already_waits(tmp_path: Path, monkeypatch):
+    mw = _file_backed(monkeypatch, tmp_path)
+
+    async def _handler(req):
+        return _allow_handler(req)
+
+    calls = [asyncio.create_task(mw.awrap_tool_call(_in_run(RUN), _handler)) for _ in range(2)]
+    while not (tmp_path / "requests" / "noctua.jsonl").exists() or len(_requests(tmp_path)) < 2:
+        await asyncio.sleep(0.01)
+    _switch(tmp_path, RUN, True)
+    results = await asyncio.wait_for(asyncio.gather(*calls), 3)
+    assert [result.content for result in results] == ["executed", "executed"]
+
+
+def test_what_the_switch_allowed_is_on_record_and_not_open(tmp_path: Path, monkeypatch):
+    mw = _file_backed(monkeypatch, tmp_path)
+    _switch(tmp_path, RUN, True)
+    mw.wrap_tool_call(_in_run(RUN), _allow_handler)
+    asked, closed = _requests(tmp_path)
+    assert (asked["kind"], asked["run_id"]) == ("approval_request", RUN)
+    assert (closed["kind"], closed["request_id"]) == ("approval_closed", asked["request_id"])
+
+
+def test_a_no_for_one_action_wins_over_the_switch(tmp_path: Path, monkeypatch):
+    _file_backed(monkeypatch, tmp_path)
+    transport = FileBackedApprovalTransport(
+        tmp_path / "requests" / "noctua.jsonl", tmp_path / "decisions" / "noctua.jsonl"
+    )
+    rule = ApprovalPolicyRule(tool_pattern="^x$")
+    transport.submit(
+        ApprovalRequest("r1", "noctua", "a", "x", {}, rule, "", time.time(), run_id=RUN)
+    )
+    line = {"kind": "approval_decision", "request_id": "r1", "action": "deny"}
+    (tmp_path / "decisions" / "noctua.jsonl").write_text(json.dumps(line) + "\n")
+    _switch(tmp_path, RUN, True)
+    decision = transport.wait_for_decision("r1", 1)
+    assert decision is not None and decision.action == "deny"

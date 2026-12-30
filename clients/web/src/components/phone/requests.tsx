@@ -53,13 +53,14 @@ export function QuestionPanel({ question, busy, onAnswer, onLater }: { question:
   );
 }
 
-export function ApprovalPanel({ approval, waiting, busy, onDecide, onLater }: { approval: Approval; waiting: number; busy: boolean; onDecide: (decision: "allow" | "deny") => void; onLater: () => void }) {
+export function ApprovalPanel({ approval, waiting, busy, onDecide, onAllowRun, onLater }: { approval: Approval; waiting: number; busy: boolean; onDecide: (decision: "allow" | "deny") => void; /** Missing when the switch cannot cover this request. */ onAllowRun?: () => void; onLater: () => void }) {
   const settled = useSettled();
   const disabled = !settled || busy;
   return (
     <Panel eyebrow={waiting > 1 ? `Approval needed, 1 of ${waiting}` : "Approval needed"} title={approval.reason || "The agent wants to do this"} onLater={onLater} actions={<>
       <button type="button" className="m-big" data-deny disabled={disabled} onClick={() => onDecide("deny")}>Deny</button>
       <button type="button" className="m-big" data-allow disabled={disabled} onClick={() => onDecide("allow")}>Allow</button>
+      {onAllowRun && <button type="button" className="m-all" disabled={disabled} onClick={onAllowRun}>Allow everything in this run</button>}
     </>}>
       <p className="m-tool"><ShieldAlert size={18} aria-hidden /><code>{approval.tool}</code></p>
       <p className="ws-empty">Asked by {agentName(approval.agent)}. You can answer until {clockTime(approval.expiresAt)}.</p>

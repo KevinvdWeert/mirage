@@ -42,10 +42,12 @@ export class Workspace {
   plan = (engagement: string) => this.#read(`/api/engagements/${engagement}/opplan`);
   findings = (engagement: string) => this.#read(`/api/engagements/${engagement}/findings`);
   approvals = (engagement: string) => this.#read(`/api/engagements/${engagement}/approvals`);
+  allowedRuns = (engagement: string) => this.#read(`/api/engagements/${engagement}/approvals/run`);
 
   run = (engagement: string, threadId: string, mode: string, action: RunAction) => this.#write("POST", `/api/engagements/${engagement}/runs`, { threadId, mode, ...action });
   stop = (engagement: string, threadId: string, runId: string) => this.#write("DELETE", `/api/engagements/${engagement}/runs`, { threadId, runId });
   decide = (engagement: string, requestId: string, action: "allow" | "deny") => this.#write("POST", `/api/engagements/${engagement}/approvals`, { request_id: requestId, action });
+  allowRun = (engagement: string, threadId: string, runId: string, allow: boolean) => this.#write("POST", `/api/engagements/${engagement}/approvals/run`, { threadId, runId, allow });
 
   page = () => this.#file("/m", "text/html; charset=utf-8");
   appFile = (file: AppFile) => this.#file(`/m/${file}`, APP_FILES[file]);

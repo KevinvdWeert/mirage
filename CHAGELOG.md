@@ -19,8 +19,8 @@ Keep proposed and unmerged changes out of released sections.
   read engagements, conversations, the plan, findings and usage, send an instruction in an existing conversation, answer a
   question, allow or deny an approval, and stop or resume a run. It refuses everything else. It is off by default. Turn it on,
   and pair or remove phones, in the desktop settings or with `mirage remote`.
-  The phone connects through Tailscale, which you install yourself. It has been opened and paired on one iPhone; steering a run from a
-  real phone has not been tested yet. Needs Node.js 22.18 or newer. New package: `qrcode-generator`, for the QR code.
+  The phone connects through Tailscale, which you install yourself. On one iPhone, sending an
+  instruction, answering, allowing and stopping worked against a stand-in; denying, resuming and the passkey have not been tried there yet. Needs Node.js 22.18 or newer. New package: `qrcode-generator`, for the QR code.
 - Proposed guard for Tailscale ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `sudo scripts/tailnet-guard.sh install` keeps all containers off your Tailscale
   network, which Tailscale lets them use by default, and lets your other devices reach only port 443 of this computer.
 - Proposed fix for `mirage remote` ([#3](https://github.com/KevinvdWeert/mirage/pull/3)): it failed after an update until its packages were installed. `make install` and
@@ -28,6 +28,11 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
+- Proposed Home tab in the phone app (no PR yet): findings by severity, the progress of the plan, the usage limits and your
+  other engagements. The app opens there.
+- Proposed switch "Allow everything in this run" in the phone app (no PR yet): the agents of that run no longer ask before a
+  risky action. It ends with the run, and can be turned off before that. It only matters with "Ask me before risky actions" on.
+  Rebuild the agents to use it; older agents keep asking.
 - Proposed fixes for the phone page on an iPhone ([#4](https://github.com/KevinvdWeert/mirage/pull/4)): it fills the whole screen, only the lists scroll, the top is no
   longer blurred and the rounded sheet is gone. An app that is already on the home screen may have to be added again, and then
   paired again.

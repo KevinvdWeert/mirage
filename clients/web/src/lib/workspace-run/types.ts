@@ -106,4 +106,6 @@ export interface WorkspaceStatus {
   /** Why new instructions are refused for this engagement, or null. */
   blocked: string | null;
   activeEngagement: string | null;
+  /** Whether the agents ask before a risky action. */
+  asks: boolean;
 }

@@ -13,7 +13,8 @@ function setup(t: TestContext) {
     fail: null as Error | null,
     listed: "busy", updatedAt: "1",
     snapshot: { items: [{ kind: "agent", id: "a", text: "Hello" }], more: false, objectives: [], question: null, canResume: false, failure: null, running: true, runId: "r1" } as Snapshot,
-    approvals: [] as Array<{ id: string }>,
+    approvals: [] as Array<{ id: string; runId?: string }>,
+    allowedRuns: [] as string[],
     asked: [] as string[],
     writes: [] as Array<{ path: string; body: Record<string, unknown> }>,
     refuse: null as Error | null,
@@ -29,9 +30,9 @@ function setup(t: TestContext) {
     get: async (path) => {
       server.asked.push(path);
       if (server.fail) throw server.fail;
-      if (path.endsWith("/approvals")) return { approvals: server.approvals };
+      if (path.endsWith("/approvals")) return { approvals: server.approvals, allowedRuns: server.allowedRuns };
       if (path.endsWith(THREAD)) return server.snapshot;
-      return { conversations: [{ id: THREAD, title: "x", mode: "red", status: server.listed, updatedAt: server.updatedAt }], scopeReady: true, blocked: null, activeEngagement: null };
+      return { conversations: [{ id: THREAD, title: "x", mode: "red", status: server.listed, updatedAt: server.updatedAt }], scopeReady: true, blocked: null, activeEngagement: null, asks: true };
     },
     send: async (path, body) => { server.writes.push({ path, body }); if (server.refuse) throw server.refuse; return { ok: true, runId: "r2" }; },
     stream: (url) => new FakeStream(url),
@@ -244,4 +245,35 @@ test("a removed phone forgets everything", async (t) => {
   assert.equal(open().length, 0);
   await wait(60_000);
   assert.equal(removed, 1, "and stops asking");
+});
+
+test("the switch closes what its run asked, and leaves the requests of another run", async (t) => {
+  const { live, settle, server } = setup(t);
+  server.approvals = [{ id: "a1", runId: "r1" }, { id: "a2", runId: "r9" }];
+  live.start();
+  await settle();
+  assert.deepEqual(live.state.allowedRuns, []);
+  assert.equal(await live.allowRun("r1", true), true);
+  assert.deepEqual(server.writes, [{ path: `/m/api/engagements/e1/conversations/${THREAD}/allow-run`, body: { runId: "r1", allow: true } }]);
+  assert.deepEqual([live.state.allowedRuns, live.state.approvals.map(({ id }) => id)], [["r1"], ["a2"]]);
+  assert.equal(await live.allowRun("r1", false), true);
+  assert.deepEqual(live.state.allowedRuns, []);
+});
+
+test("a switch that was refused stays off", async (t) => {
+  const { live, settle, server } = setup(t);
+  live.start();
+  await settle();
+  server.refuse = new Refused("This run is over.", 409);
+  assert.equal(await live.allowRun("r1", true), false);
+  assert.deepEqual([live.state.allowedRuns, live.state.error], [[], "This run is over."]);
+});
+
+test("a switch turned on elsewhere shows up by itself", async (t) => {
+  const { live, settle, wait, server } = setup(t);
+  live.start();
+  await settle();
+  server.allowedRuns = ["r1"];
+  await wait(5000);
+  assert.deepEqual(live.state.allowedRuns, ["r1"]);
 });

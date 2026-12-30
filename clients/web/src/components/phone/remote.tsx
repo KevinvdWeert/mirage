@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, ChevronDown, FileSearch, ListChecks, MessageSquare, Play, ScanFace, Square, X, type LucideIcon } from "lucide-react";
-import { severityRank } from "@/lib/finding-links";
+import { ArrowLeft, ArrowUp, ChevronDown, FileSearch, House, ListChecks, MessageSquare, Play, ScanFace, Square, X, type LucideIcon } from "lucide-react";
+import { worstFirst } from "@/lib/phone/home";
 import { itemsOf } from "@/lib/phone/feed";
 import type { Live, LiveState } from "@/lib/phone/live";
 import { firstConversation, parsePlace, type Place, type Tab } from "@/lib/phone/place";
@@ -14,12 +14,13 @@ import { ChatLane, type LoadStep } from "../workspace/chat-lane";
 import { Empty, FindingCard, FindingView, ObjectiveView, SpecialistView, type Finding } from "../workspace/panels";
 import { Plan } from "../workspace/plan";
 import { clockTime, type Notifications, useLive, useNotify, usePasskey, usePlace, useRead } from "./hooks";
+import { Home } from "./home";
 import { Menu } from "./menu";
 import { ApprovalPanel, QuestionPanel } from "./requests";
 
 const REFRESH_MS = 15_000;
 const TABS: Array<{ tab: Tab; name: string; icon: LucideIcon }> = [
-  { tab: "chat", name: "Chat", icon: MessageSquare }, { tab: "plan", name: "Plan", icon: ListChecks }, { tab: "findings", name: "Findings", icon: FileSearch },
+  { tab: "home", name: "Home", icon: House }, { tab: "chat", name: "Chat", icon: MessageSquare }, { tab: "plan", name: "Plan", icon: ListChecks }, { tab: "findings", name: "Findings", icon: FileSearch },
 ];
 
 /** Find the engagement to open, then follow it. */
@@ -59,10 +60,12 @@ interface EngagementProps extends ReturnType<typeof usePlace> { phone: string; n
 function Engagement({ phone, notifications, engagement, engagements, place, go, back, onUnpaired }: EngagementProps) {
   const { conversation, tab, open } = place;
   const { live, state } = useLive(engagement, conversation, onUnpaired);
-  const { status, feed, approvals, fresh, seenAt, problem, error, busy, confirming } = state;
+  const { status, feed, approvals, allowedRuns, fresh, seenAt, problem, error, busy, confirming } = state;
   /** The question or request that was put aside to read first. */
   const [later, setLater] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);
+  /** The run that the operator is about to allow everything. */
+  const [allowing, setAllowing] = useState<string | null>(null);
 
   useEffect(() => {
     const first = !conversation && status ? firstConversation(status.conversations) : null;
@@ -71,13 +74,15 @@ function Engagement({ phone, notifications, engagement, engagements, place, go, 
 
   const items = useMemo(() => itemsOf(feed?.items ?? []), [feed?.items]);
   const running = feed?.running ?? false;
+  const run = running ? feed?.runId ?? null : null;
+  const allowed = run !== null && allowedRuns.includes(run);
   const looksAtWork = tab !== "chat" || open !== null;
   const base = `/m/api/engagements/${engagement}`;
   const { data: found, failed: findingsFailed } = useRead<{ findings: Finding[] }>(looksAtWork ? `${base}/findings` : null, onUnpaired, REFRESH_MS);
   // A conversation has the live plan; without one the plan comes from its file.
   const { data: saved } = useRead<{ objectives: Objective[] }>(looksAtWork && !feed?.objectives.length ? `${base}/plan` : null, onUnpaired, REFRESH_MS);
   const objectives = feed?.objectives.length ? feed.objectives : saved?.objectives ?? [];
-  const findings = useMemo(() => [...found?.findings ?? []].sort((a, b) => severityRank(a.severity) - severityRank(b.severity)), [found]);
+  const findings = useMemo(() => worstFirst(found?.findings ?? []), [found]);
 
   const request = approvals[0] ?? feed?.question ?? null;
   const asks = request !== null;
@@ -100,11 +105,20 @@ function Engagement({ phone, notifications, engagement, engagements, place, go, 
       {!fresh && <p className="m-old" role="status">{problem ?? "Updating."} {seenAt !== null && `What you see is from ${clockTime(seenAt)}.`}</p>}
       {error && <div className="ws-notice m-error" role="alert"><span>{error}</span><button type="button" className="ws-icon" aria-label="Dismiss" onClick={live.dismissError}><X size={18} aria-hidden /></button></div>}
 
+      {allowed && <p className="m-allowed"><span>Everything is allowed until this run ends.</span><button type="button" disabled={busy} onClick={() => void live.allowRun(run, false)}>Ask again</button></p>}
+
       <div className="m-body">
         <main className="m-sheet">
           <div className="m-tab" data-hidden={looksAtWork || undefined} inert={looksAtWork}>
             <Chat key={conversation ?? "none"} live={live} state={state} items={shown} objectives={objectives} onSpecialist={(id) => show("specialist", id)} />
           </div>
+          {!open && tab === "home" && <div className="m-tab m-scroll">
+            <Home engagement={engagement} engagements={engagements} active={status?.activeEngagement ?? null} asks={status?.asks ?? null} running={run !== null} allowed={allowed} busy={busy}
+              objectives={objectives} planKnown={feed !== null || saved !== null} findings={findings} findingsState={found ? "known" : findingsFailed ? "failed" : "loading"}
+              onAllow={(allow) => { if (allow) setAllowing(run); else if (run) void live.allowRun(run, false); }} onUnpaired={onUnpaired}
+              onFinding={(id) => show("finding", id)} onObjective={(id) => show("objective", id)} onFindings={() => go({ tab: "findings" })} onPlan={() => go({ tab: "plan" })}
+              onEngagement={(next) => go({ engagement: next, conversation: null, tab: "home", open: null })} />
+          </div>}
           {!open && tab === "plan" && <div className="m-tab m-scroll">
             {objectives.length ? <Plan objectives={objectives} findings={findings} times={null} running={running} onSelect={(id) => show("objective", id)} /> : <div className="ws-doc"><Empty>{!feed && !saved ? "Loading" : "There is no plan yet."}</Empty></div>}
           </div>}
@@ -127,10 +141,11 @@ function Engagement({ phone, notifications, engagement, engagements, place, go, 
 
         {request && (later === request.id
           ? <button type="button" className="m-waiting" onClick={() => setLater(null)}>{approvals.length ? "The agent needs your approval" : "The agent has a question"}<strong>Open</strong></button>
-          : approvals[0] ? <ApprovalPanel key={approvals[0].id} approval={approvals[0]} waiting={approvals.length} busy={busy} onLater={() => setLater(request.id)} onDecide={(decision) => void live.decide(request.id, decision)} />
+          : approvals[0] ? <ApprovalPanel key={approvals[0].id} approval={approvals[0]} waiting={approvals.length} busy={busy} onLater={() => setLater(request.id)} onDecide={(decision) => void live.decide(request.id, decision)} onAllowRun={run !== null && approvals[0].runId === run ? () => setAllowing(run) : undefined} />
             : feed?.question && <QuestionPanel key={feed.question.id} question={feed.question} busy={busy} onLater={() => setLater(request.id)} onAnswer={(answer) => void live.answer(request.id, answer)} />)}
       </div>
       {stopping && <StopDialog onClose={() => setStopping(false)} onStop={() => { setStopping(false); void live.halt(); }} />}
+      {allowing !== null && <AllowDialog onClose={() => setAllowing(null)} onAllow={() => { setAllowing(null); void live.allowRun(allowing, true); }} />}
       {confirming && <ConfirmDialog onUnpaired={onUnpaired} onClose={live.confirmed} />}
     </>
   );
@@ -226,6 +241,21 @@ function StopDialog({ onStop, onClose }: { onStop: () => void; onClose: () => vo
       <div className="m-request-actions">
         <button type="button" className="m-big" onClick={onClose}>Keep running</button>
         <button type="button" className="m-big" data-deny onClick={onStop}>Stop run</button>
+      </div>
+    </dialog>
+  );
+}
+
+function AllowDialog({ onAllow, onClose }: { onAllow: () => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  return (
+    <dialog ref={dialog} className="m-dialog" aria-labelledby="m-allow-title" onClose={onClose}>
+      <h2 id="m-allow-title">Allow everything in this run?</h2>
+      <p>The agent no longer asks before it steals credentials, deletes data or makes an implant. The scope still counts. This ends with the run, and you can turn it off at any time.</p>
+      <div className="m-request-actions">
+        <button type="button" className="m-big" onClick={onClose}>Keep asking</button>
+        <button type="button" className="m-big" data-warn onClick={onAllow}>Allow all</button>
       </div>
     </dialog>
   );

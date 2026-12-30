@@ -20,6 +20,8 @@ export interface LiveState {
   status: EngagementStatus | null;
   feed: Feed | null;
   approvals: Approval[];
+  /** The runs that may do everything without asking. */
+  allowedRuns: string[];
   /** When the computer last answered. */
   seenAt: number | null;
   /** False when the screen may show something old. */
@@ -33,7 +35,7 @@ export interface LiveState {
   confirming: boolean;
 }
 
-const EMPTY: LiveState = { status: null, feed: null, approvals: [], seenAt: null, fresh: true, problem: null, error: null, busy: false, confirming: false };
+const EMPTY: LiveState = { status: null, feed: null, approvals: [], allowedRuns: [], seenAt: null, fresh: true, problem: null, error: null, busy: false, confirming: false };
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong.");
 
 function browser(): Connection {
@@ -119,9 +121,9 @@ export class Live {
   async #refresh(): Promise<void> {
     const turn = ++this.#turn;
     try {
-      const [status, { approvals }] = await Promise.all([
+      const [status, { approvals, allowedRuns }] = await Promise.all([
         this.#net.get(this.#engagement) as Promise<EngagementStatus>,
-        this.#net.get(`${this.#engagement}/approvals`) as Promise<{ approvals: Approval[] }>,
+        this.#net.get(`${this.#engagement}/approvals`) as Promise<{ approvals: Approval[]; allowedRuns: string[] }>,
       ]);
       const listed = status.conversations.find(({ id }) => this.follows(id));
       const { feed, fresh } = this.state;
@@ -129,7 +131,7 @@ export class Live {
       const current = feed && fresh && (this.#stream !== null || (!feed.running && listed?.status !== "busy" && listed?.updatedAt === this.#version));
       const snapshot = this.#conversation && !current ? await this.#net.get(this.#conversation) as Snapshot : null;
       if (turn !== this.#turn) return;
-      this.#set({ status, approvals, seenAt: Date.now(), fresh: true, problem: null, ...(snapshot && { feed: applySnapshot(this.state.feed, snapshot) }) });
+      this.#set({ status, approvals, allowedRuns, seenAt: Date.now(), fresh: true, problem: null, ...(snapshot && { feed: applySnapshot(this.state.feed, snapshot) }) });
       if (snapshot) this.#version = listed?.updatedAt ?? null;
       if (this.state.feed?.running) this.#follow();
       this.#later(POLL_MS);
@@ -250,6 +252,16 @@ export class Live {
     await this.#net.send(`${this.#engagement}/approvals/${id}`, { decision });
     this.#turn++;
     this.#set({ approvals: this.state.approvals.filter((entry) => entry.id !== id) });
+    this.#later(POLL_MS);
+  });
+
+  /** Allow everything for the rest of this run, or ask again. */
+  allowRun = (runId: string, allow: boolean) => this.#act(async () => {
+    await this.#net.send(`${this.#conversation}/allow-run`, { runId, allow });
+    this.#turn++;
+    const { approvals, allowedRuns } = this.state;
+    const others = allowedRuns.filter((entry) => entry !== runId);
+    this.#set(allow ? { allowedRuns: [...others, runId], approvals: approvals.filter((entry) => entry.runId !== runId) } : { allowedRuns: others });
     this.#later(POLL_MS);
   });
 

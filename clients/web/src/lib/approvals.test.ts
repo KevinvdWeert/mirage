@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { decide, openRequests } from "./approvals";
+import { allowedRuns, allowRun, decide, openRequests } from "./approvals";
 
 const NOW = 1_800_000_000_000;
 const request = (id: string, change: Record<string, unknown> = {}) => ({
@@ -46,5 +46,24 @@ test("only an open request can be decided, and only once", (t) => {
   const { dir, decisions } = setup(t, [request("a"), request("late", { created_at: 1 }), request("stopped"), { kind: "approval_closed", request_id: "stopped" }]);
   const allow = (requestId: string) => decide("noctua", { requestId, action: "allow", note: "", redirectArgs: null }, NOW, dir);
   assert.deepEqual([allow("a"), allow("a"), allow("late"), allow("stopped"), allow("unknown")], ["ok", "decided", "ended", "ended", "unknown"]);
+  assert.equal(readFileSync(decisions, "utf8").trim().split("\n").length, 1);
+});
+
+test("the switch closes the requests of its run and no others, until it is off again", (t) => {
+  const { open, dir, decisions } = setup(t, [request("a", { run_id: "r1" }), request("b", { run_id: "r2" }), request("old agent")]);
+  allowRun("noctua", "r1", true, NOW, dir);
+  assert.deepEqual(open().sort(), ["b", "old agent"]);
+  assert.deepEqual(allowedRuns("noctua", dir), ["r1"]);
+  assert.deepEqual(JSON.parse(readFileSync(decisions, "utf8")), { kind: "approval_run", run_id: "r1", allow: true, decided_at: NOW / 1000 });
+  assert.equal(statSync(decisions).mode & 0o777, 0o600);
+  allowRun("noctua", "r1", false, NOW, dir);
+  assert.deepEqual(open().sort(), ["a", "b", "old agent"]);
+  assert.deepEqual(allowedRuns("noctua", dir), []);
+});
+
+test("writing the same choice twice changes nothing", (t) => {
+  const { dir, decisions } = setup(t, []);
+  allowRun("noctua", "r1", false, NOW, dir);
+  for (let i = 0; i < 2; i++) allowRun("noctua", "r1", true, NOW, dir);
   assert.equal(readFileSync(decisions, "utf8").trim().split("\n").length, 1);
 });

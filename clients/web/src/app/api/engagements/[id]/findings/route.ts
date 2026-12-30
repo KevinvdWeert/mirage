@@ -23,6 +23,7 @@ interface Finding {
   verificationStatus?: string;
   verificationRationale?: string;
   reportStatus?: string;
+  discoveredAt?: string;
 }
 
 function parseFindingMarkdown(content: string, filename: string): Finding {
@@ -125,6 +126,7 @@ function parseFindingMarkdown(content: string, filename: string): Finding {
     ...(metadata.verification_status && { verificationStatus: metadata.verification_status }),
     ...(metadata.verification_rationale && { verificationRationale: metadata.verification_rationale }),
     ...(metadata.report_status && { reportStatus: metadata.report_status }),
+    ...(metadata.discovered_at && { discoveredAt: metadata.discovered_at }),
   };
 }
 
