@@ -11,6 +11,8 @@ for tool in node npm docker; do
   command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }
 done
 
+# For the workspace and remote control; the lock file may name new packages.
+(cd "$REPO_ROOT" && npm ci --no-audit --no-fund)
 (cd "$APP_DIR" && npm ci --no-audit --no-fund && node node_modules/electron/install.js)
 
 # By full path in the menu entry: some icon themes ship an unrelated "mirage"
