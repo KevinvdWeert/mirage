@@ -50,6 +50,7 @@ export function Phone() {
 
   return (
     <div ref={root} className="ws m dark">
+      <div className="m-status" aria-hidden />
       {session?.state === "paired" ? <Remote phone={session.name} onUnpaired={unpaired} />
         : session?.state === "waiting" ? <Waiting problem={problem} />
           : session ? <Pairing notice={notice} onPaired={(next) => { setNotice(null); setSession(next); }} />

@@ -54,7 +54,7 @@ control is off.
 
 ### Remote control
 
-> In development. Everything below is built, but it has not been used with a real phone yet.
+> In development. It has been opened and paired on one iPhone. Steering a run from a real phone has not been tested yet.
 
 A small separate service, the gateway, stands between a phone and the workspace. It is off by default. Turn it on under
 **Mirage > Settings > Phone**, or with the command. While it is off, nothing listens on its port.
@@ -105,6 +105,11 @@ A small separate service, the gateway, stands between a phone and the workspace.
    `https://desk.tail1234.ts.net`. Never use `tailscale funnel`, which opens it to the whole internet.
 7. Run `mirage remote address` with that address, then `mirage remote on` and `mirage remote pair`.
 
+If the phone says that it cannot find the server, it does not ask Tailscale for the name. Turn Tailscale off and on in the app.
+If that does not help, add a nameserver on the DNS page of Tailscale and turn on **Override DNS servers**. The phone then uses
+that nameserver for everything while Tailscale is on. On the computer itself the address does not work with
+`--accept-dns=false`; use `http://localhost:3000` there.
+
 With the guard on, devices in your Tailscale network reach only port 443 of the computer. Tailscale does not start when the
 guard cannot be loaded. To undo everything: `mirage remote off`, `sudo tailscale serve reset`, and
 `sudo scripts/tailnet-guard.sh remove`.
@@ -112,7 +117,8 @@ guard cannot be loaded. To undo everything: `mirage remote off`, `sudo tailscale
 #### On the phone
 
 The phone opens the address and ends with `/m`. On an iPhone, first add it to the home screen, open it there and enter the code
-in that app: it does not share its login with Safari.
+in that app: it does not share its login with Safari. If the app leaves a bar empty at the bottom or blurs the name at the top
+after an update, remove it from the home screen, add it again and pair it again.
 
 - **Chat**, **Plan** and **Findings** are at the bottom. The name at the top opens the conversations, engagements and usage.
 - The top always shows whether the agent works, and **Stop**, which asks once more.

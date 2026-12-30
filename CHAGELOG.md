@@ -19,8 +19,8 @@ Keep proposed and unmerged changes out of released sections.
   read engagements, conversations, the plan, findings and usage, send an instruction in an existing conversation, answer a
   question, allow or deny an approval, and stop or resume a run. It refuses everything else. It is off by default. Turn it on,
   and pair or remove phones, in the desktop settings or with `mirage remote`.
-  The phone connects through Tailscale, which you install yourself. It has not been used with a real phone yet. Needs Node.js
-  22.18 or newer. New package: `qrcode-generator`, for the QR code.
+  The phone connects through Tailscale, which you install yourself. It has been opened and paired on one iPhone; steering a run from a
+  real phone has not been tested yet. Needs Node.js 22.18 or newer. New package: `qrcode-generator`, for the QR code.
 - Proposed guard for Tailscale ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `sudo scripts/tailnet-guard.sh install` keeps all containers off your Tailscale
   network, which Tailscale lets them use by default, and lets your other devices reach only port 443 of this computer.
 - Proposed fix for `mirage remote` ([#3](https://github.com/KevinvdWeert/mirage/pull/3)): it failed after an update until its packages were installed. `make install` and
@@ -28,6 +28,9 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
+- Proposed fixes for the phone page on an iPhone (no PR yet): it fills the whole screen, only the lists scroll, the top is no
+  longer blurred and the rounded sheet is gone. An app that is already on the home screen may have to be added again, and then
+  paired again.
 - Proposed notifications on the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): one when the agent needs an approval, asks a question, finishes or stops on an
   error, without naming an engagement, target or finding. They are off until you turn them on in the phone app.
 - Proposed passkey on the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): after you add one, sending an instruction, answering, resuming and allowing need a

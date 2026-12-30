@@ -4,7 +4,7 @@ export const metadata: Metadata = {
   title: "Mirage",
   description: "Follow and steer a run on your computer.",
   manifest: "/m/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Mirage", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Mirage", statusBarStyle: "default" },
   icons: { apple: "/m/icon-180.png" },
   formatDetection: { telephone: false, address: false, email: false },
 };

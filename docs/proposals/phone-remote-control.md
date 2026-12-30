@@ -1,6 +1,7 @@
 # Proposal: control Mirage from a phone
 
-**Status**: in development since 2026-12-29. Everything is built, but not used with a phone yet. The design below was decided on
+**Status**: in development since 2026-12-29. Everything is built. It has been opened and paired on one iPhone;
+steering a run from a real phone has not been tested yet. The design below was decided on
 2026-12-29 and replaces the first idea of 2026-12-28.
 
 ## Goal

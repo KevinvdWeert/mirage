@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { aboveKeyboard } from "@/lib/phone/keyboard";
 import { Live } from "@/lib/phone/live";
 import { Notify, type NotifyState, type Server, thisBrowser } from "@/lib/phone/notify";
 import { Passkey, type PasskeyInfo, type PasskeyState, thisDevice } from "@/lib/phone/passkey";
@@ -112,26 +113,46 @@ export function useRead<T>(path: string | null, onUnpaired: () => void, everyMs?
   return loaded?.path === path ? loaded : { data: null, failed: false };
 }
 
-/** The part of the screen above the keyboard. An iPhone does not make the page smaller for it. */
+const isTyping = () => document.activeElement?.matches("input, textarea") ?? false;
+
+/** Keep the page above the keyboard. An iPhone does not make the page smaller for it. */
 export function useKeyboard(root: React.RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const view = window.visualViewport;
     if (!view) return;
-    let full = 0;
+    let tallest = 0;
+    let open = false;
     const fit = () => {
       const page = root.current;
       if (!page || view.scale > 1.01) return; // Zoomed in by hand.
-      full = Math.max(full, view.height);
-      page.style.setProperty("--m-height", `${view.height}px`);
-      page.style.setProperty("--m-top", `${view.offsetTop}px`);
-      page.toggleAttribute("data-keyboard", full - view.height > 150);
+      tallest = Math.max(tallest, view.height);
+      const place = aboveKeyboard({ height: view.height, top: view.offsetTop, tallest, typing: isTyping() });
+      if (place) {
+        page.style.setProperty("--m-height", `${place.height}px`);
+        page.style.setProperty("--m-top", `${place.top}px`);
+      } else {
+        page.style.removeProperty("--m-height");
+        page.style.removeProperty("--m-top");
+        // An iPhone can leave the page shifted, and then taps land next to the buttons.
+        if (open) scrollTo(0, 0);
+      }
+      open = place !== null;
+      page.toggleAttribute("data-keyboard", open);
     };
-    const turned = () => { full = 0; fit(); };
+    const turned = () => { tallest = 0; fit(); };
+    // The next field may get the focus right after this one lost it.
+    const left = () => setTimeout(fit);
     fit();
     view.addEventListener("resize", fit);
     view.addEventListener("scroll", fit);
+    document.addEventListener("focusout", left);
     screen.orientation?.addEventListener("change", turned);
-    return () => { view.removeEventListener("resize", fit); view.removeEventListener("scroll", fit); screen.orientation?.removeEventListener("change", turned); };
+    return () => {
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+      document.removeEventListener("focusout", left);
+      screen.orientation?.removeEventListener("change", turned);
+    };
   }, [root]);
 }
 
