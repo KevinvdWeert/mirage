@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from langchain_core.messages import ToolMessage
+from langgraph.types import Command
 
 from mirage.middleware.event_logging import (
     EventLogMiddleware,
@@ -215,6 +216,26 @@ def test_finding_tool_command_result_does_not_write_finding_created(tmp_path: Pa
     types = [e.type for e in read_events(_events_path(tmp_path, "eng-3c"))]
     assert types == [EventType.TOOL_CALL.value, EventType.TOOL_RESULT.value]
     assert EventType.FINDING_CREATED.value not in types
+
+
+def test_a_refusal_in_a_command_is_visible_in_the_log(tmp_path: Path):
+    mw = EventLogMiddleware()
+    req = _tool_request(tmp_path, "eng-refused", tool="commit_opplan", args={}, agent="mirage")
+    refused = ToolMessage(content="Stale OPPLAN revision", tool_call_id="1", status="error")
+    saved = ToolMessage(content="Committed", tool_call_id="2")
+
+    for message in (refused, saved):
+        mw.wrap_tool_call(req, lambda _r, m=message: Command(update={"messages": [m]}))
+
+    results = [
+        event.payload
+        for event in read_events(_events_path(tmp_path, "eng-refused"))
+        if event.type == EventType.TOOL_RESULT.value
+    ]
+    assert results == [
+        {"tool": "commit_opplan", "status": "command", "result": "error"},
+        {"tool": "commit_opplan", "status": "command"},
+    ]
 
 
 def test_non_finding_tool_does_not_write_finding_created(tmp_path: Path):

@@ -49,13 +49,15 @@ def _objective_submission_schema() -> dict[str, Any]:
     """
     schema = dereference_refs(Objective.model_json_schema())
     schema.pop("$defs", None)
-    schema["required"] = [name for name in schema["required"] if name != "id"]
+    needed = [name for name in schema["required"] if name != "id"]
+    schema["required"] = []
     reference = {"anyOf": [{"type": "string"}, {"type": "integer", "minimum": 0}]}
     schema["properties"]["blocked_by"]["items"] = reference
     schema["properties"]["any_of"]["items"]["items"] = reference
     schema["properties"]["parent_id"]["anyOf"] = [*reference["anyOf"], {"type": "null"}]
     schema["description"] = (
-        "An OPPLAN objective. Omit id for a new node. phase uses its enum values; "
+        "An OPPLAN objective. To keep an existing node exactly as it is, send only its id. "
+        f"Omit id for a new node, which needs {', '.join(needed)}. phase uses its enum values; "
         "priority is an integer (1 = highest), never a severity label. Dependencies "
         "can reference existing IDs or zero-based new-node positions."
     )
@@ -116,6 +118,13 @@ def _graph_rejection(inspection: PlanInspection, tool_call_id: str) -> Command[A
             ]
         }
     )
+
+
+def _kept(row: Any, saved: dict[str, dict[str, Any]]) -> Any:
+    """The saved objective when a submission only names it."""
+    if isinstance(row, dict) and set(row) == {"id"} and isinstance(row["id"], str):
+        return saved.get(row["id"], row)
+    return row
 
 
 def _assign_objective_ids(
@@ -660,7 +669,8 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
             "Commit the complete OPPLAN objective DAG. Omit id for each new node; "
             "the server issues a UUID. Reference a new node by its zero-based position "
             "in objectives from blocked_by, any_of, parent_id, or a fact producer_id. "
-            "Existing nodes retain their IDs. expected_revision must match the "
+            "Existing nodes retain their IDs; to keep one exactly as it is, send only its id, "
+            "never a retyped copy. expected_revision must match the "
             "current plan. Running and terminal objectives cannot be rewritten or removed. "
             "Set workflow_stage on each leaf to its pinned WORKFLOW stage ID. "
             "Use this to create or replan a DAG, then dispatch only ready objectives."
@@ -683,8 +693,9 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
             )
         try:
             old = {row["id"]: Objective.model_validate(row) for row in state.get("objectives", [])}
+            saved = {row["id"]: row for row in state.get("objectives", [])}
             objective_rows, fact_rows, issued = _assign_objective_ids(
-                objectives,
+                [_kept(row, saved) for row in objectives],
                 facts if facts is not None else state.get("plan_facts", []),
                 set(old),
             )
@@ -729,7 +740,8 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
             ):
                 return _tool_error(
                     tool_call_id,
-                    f"Cannot rewrite or remove active/terminal objective {objective_id}.",
+                    f"Cannot rewrite or remove active/terminal objective {objective_id}. "
+                    "To keep it as it is, send only its id.",
                 )
         for objective in proposed:
             if objective.id not in old and objective.status != ObjectiveStatus.PENDING:
@@ -1130,7 +1142,9 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
             "Update a single objective. MUST call get_objective first. "
             "Can change: status, notes, owner, outcome, evidence_refs. "
             "Valid transitions: pending→in-progress, in-progress→completed/blocked, "
-            "blocked→in-progress (retry) or completed (abandon). "
+            "blocked→in-progress (retry) or cancelled (drop). "
+            "Nothing that waits for a cancelled objective can complete, so complete a step with "
+            "nothing to test as no-finding. Every saved change raises the OPPLAN revision. "
             "pending→blocked only for work that was provider-declined or scope-refused, or "
             "that waits for a blocked or cancelled objective. "
             "Include evidence when marking completed, failure reason when marking blocked. "
@@ -1221,7 +1235,8 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
             if unmet:
                 return _tool_error(
                     tool_call_id,
-                    f"Objective {objective_id} prerequisites are unmet: {', '.join(unmet)}.",
+                    f"Objective {objective_id} prerequisites are unmet: {', '.join(unmet)}."
+                    + _cancelled_hint(target, by_id),
                 )
         if versioned and status == "completed":
             if target.get("status") == "blocked":
@@ -1429,6 +1444,11 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
                         content=(
                             f"Updated {objective_id}: {', '.join(updated_fields)}. "
                             f"Progress: {completed_count}/{total} completed."
+                            + (
+                                f" OPPLAN revision is now {int(state['plan_revision']) + 1}."
+                                if versioned
+                                else ""
+                            )
                         ),
                         tool_call_id=tool_call_id,
                     )
@@ -1548,6 +1568,22 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
 def _is_valid_transition(current: str, new: str) -> bool:
     """Check if a status transition is allowed."""
     return new in _VALID_TRANSITIONS.get(current, set())
+
+
+def _cancelled_hint(target: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> str:
+    """How to go on when a step waits for work that was dropped for good."""
+    cancelled = [
+        item
+        for item in target.get("blocked_by") or []
+        if by_id.get(item, {}).get("status") == "cancelled"
+    ]
+    if not cancelled:
+        return ""
+    verb = "is" if len(cancelled) == 1 else "are"
+    return (
+        f" {', '.join(cancelled)} {verb} cancelled and will never complete: leave this objective "
+        "blocked with outcome invalidated, or use commit_opplan to let it wait for completed work."
+    )
 
 
 def _cannot_start(

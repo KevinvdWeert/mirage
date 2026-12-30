@@ -529,6 +529,10 @@ class EventLogMiddleware(AgentMiddleware):
             # A Command (graph control-flow) carries no tool output to size, and
             # is not a tool *result*, so it never emits a finding.
             payload = {"tool": tool_name, "status": "command"}
+            # Plan and document tools answer this way, also when they refuse.
+            messages = (getattr(response, "update", None) or {}).get("messages") or []
+            if any(isinstance(m, ToolMessage) and m.status == "error" for m in messages):
+                payload["result"] = "error"
             self._safe_append(event_log, EventType.TOOL_RESULT, payload, agent, sid)
 
     # ── research trajectory capture (reasoning corpus) ────────────────────

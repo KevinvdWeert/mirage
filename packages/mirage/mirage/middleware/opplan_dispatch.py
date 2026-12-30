@@ -98,6 +98,20 @@ def validate_task_plan(
     return None
 
 
+NOT_STARTED = "The specialist was not started"
+
+
+def never_started(result: ToolMessage | Command[Any]) -> bool:
+    """Whether the plan check refused a task call before a specialist ran."""
+    messages = (
+        (result.update or {}).get("messages", []) if isinstance(result, Command) else [result]
+    )
+    return any(
+        isinstance(message, ToolMessage) and message.additional_kwargs.get("mirage_not_started")
+        for message in messages
+    )
+
+
 def planned_task_tool(original: BaseTool, *, backend: BackendProtocol | None = None) -> BaseTool:
     """Wrap Deep Agents' task closure while retaining its streaming/state behavior."""
     if original.name != "task" or original.func is None or original.coroutine is None:
@@ -108,9 +122,10 @@ def planned_task_tool(original: BaseTool, *, backend: BackendProtocol | None = N
             update={
                 "messages": [
                     ToolMessage(
-                        content=f"OPPLAN dispatch rejected: {reason}",
+                        content=f"{NOT_STARTED}. OPPLAN dispatch rejected: {reason}",
                         tool_call_id=runtime.tool_call_id or "",
                         status="error",
+                        additional_kwargs={"mirage_not_started": True},
                     )
                 ]
             }
