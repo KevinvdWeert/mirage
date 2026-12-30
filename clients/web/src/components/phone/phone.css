@@ -115,6 +115,7 @@ html { --m-base: #0e1518; --m-screen: 100dvh; }
 .m .ws-conversations button { min-height: 52px; } .m-foot { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--ws-line); }
 
 .m .m-home { gap: 28px; } .m-home > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; } .m-home .ws-pill { justify-self: start; padding-inline: 18px; border-radius: 22px; }
+.m-allowed-line:hover { background: var(--ws-card); }
 .m-switch { justify-content: space-between; } .m-switch:disabled { opacity: 1; } .m-switch:disabled strong { color: var(--ws-soft); }
 .m-switch i { position: relative; flex: none; width: 50px; height: 30px; border-radius: 15px; background: rgb(255 255 255 / 0.2); transition: background 0.15s; }
 .m-switch i::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 24px; border-radius: 50%; background: #fff; transition: translate 0.15s; }

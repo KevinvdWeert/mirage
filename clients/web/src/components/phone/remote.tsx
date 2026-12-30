@@ -113,7 +113,7 @@ function Engagement({ phone, notifications, engagement, engagements, place, go, 
             <Chat key={conversation ?? "none"} live={live} state={state} items={shown} objectives={objectives} onSpecialist={(id) => show("specialist", id)} />
           </div>
           {!open && tab === "home" && <div className="m-tab m-scroll">
-            <Home engagement={engagement} engagements={engagements} active={status?.activeEngagement ?? null} asks={status?.asks ?? null} running={run !== null} allowed={allowed} busy={busy}
+            <Home engagement={engagement} engagements={engagements} active={status?.activeEngagement ?? null} asks={status && !status.blocked ? status.asks : null} running={run !== null} allowed={allowed} busy={busy}
               objectives={objectives} planKnown={feed !== null || saved !== null} findings={findings} findingsState={found ? "known" : findingsFailed ? "failed" : "loading"}
               onAllow={(allow) => { if (allow) setAllowing(run); else if (run) void live.allowRun(run, false); }} onUnpaired={onUnpaired}
               onFinding={(id) => show("finding", id)} onObjective={(id) => show("objective", id)} onFindings={() => go({ tab: "findings" })} onPlan={() => go({ tab: "plan" })}

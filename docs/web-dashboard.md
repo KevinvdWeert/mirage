@@ -147,7 +147,8 @@ show these requests: the container runs as another user, which cannot open the f
 
 On the phone you can also turn on **Allow everything in this run**, on Home or below a request. The agents, also the specialists,
 then stop asking until that run ends or you tap **Ask again**. A question of the agent does not end the run; stopping it does, so
-a resumed run asks again. The scope still counts. What was allowed this way stays on record in `~/.mirage/approvals`.
+a resumed run asks again. With **Ask me before risky actions** off there is nothing to switch, so Home says that everything is
+allowed. The scope still counts. What was allowed this way stays on record in `~/.mirage/approvals`.
 
 The agents recognise such an action by its place in the plan and by well-known commands, so an unusual command can go through
 without a question. A risky step can ask twice: once for the step, and once for the command. See
