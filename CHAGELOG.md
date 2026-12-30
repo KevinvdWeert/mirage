@@ -28,7 +28,7 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
-- Proposed fix for runs that spent most of their time on their own plan (no PR yet): a specialist that was not started no longer
+- Proposed fix for runs that spent most of their time on their own plan ([#7](https://github.com/KevinvdWeert/mirage/pull/7)): a specialist that was not started no longer
   counts as one that came back empty, an existing step of the plan is kept by sending only its id, and a refused step or closing
   says what has to change. The event log now marks refused plan and document calls with `"result": "error"`. Rebuild the agents
   with `scripts/install-backend.sh` to use this; existing engagements keep working.
