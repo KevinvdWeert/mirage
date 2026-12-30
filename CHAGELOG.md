@@ -28,9 +28,9 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed page for the phone ([#2](https://github.com/KevinvdWeert/mirage/pull/2)): `/m` in the workspace, which can be installed as an app. It follows a run live, shows
   the plan, findings and usage, puts questions and approvals above everything else, and says so when its content is old. It
   stores no data on the phone.
-- Proposed Home tab in the phone app (no PR yet): findings by severity, the progress of the plan, the usage limits and your
+- Proposed Home tab in the phone app ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): findings by severity, the progress of the plan, the usage limits and your
   other engagements. The app opens there.
-- Proposed switch "Allow everything in this run" in the phone app (no PR yet): the agents of that run no longer ask before a
+- Proposed switch "Allow everything in this run" in the phone app ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the agents of that run no longer ask before a
   risky action. It ends with the run, and can be turned off before that. It only matters with "Ask me before risky actions" on.
   Rebuild the agents to use it; older agents keep asking.
 - Proposed fixes for the phone page on an iPhone ([#4](https://github.com/KevinvdWeert/mirage/pull/4)): it fills the whole screen, only the lists scroll, the top is no
@@ -66,78 +66,78 @@ Keep proposed and unmerged changes out of released sections.
   type such as `ip-range`, `domain` or `application` excluded nothing. It now does, and an excluded URL also reaches the
   network boundary of the sandbox. Networks and wildcard domains with a type now also count in `in_scope`, so they allow
   the hosts they name.
-- Proposed fix for switching engagements (no PR yet): opening another engagement failed while the sandbox of the previous one
+- Proposed fix for switching engagements ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): opening another engagement failed while the sandbox of the previous one
   still existed. `mirage backend` and the desktop app now replace that sandbox, unless a run is active.
-- Proposed Blue mode (no PR yet): Blue can be chosen in the workspace. It turns the findings of Red into detection and
+- Proposed Blue mode ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): Blue can be chosen in the workspace. It turns the findings of Red into detection and
   fixes, and can watch a web service on the same computer through a sensor that you start and stop there. The agent and its
   sensor are part of Mirage again; the separate AutoBot package, the `mirage[blue]` extra and `MIRAGE_ENABLE_BLUE` are gone.
   `mirage stop` also stops the sensor.
-- Proposed Usage page (no PR yet): the used part of the 5-hour and weekly limits of the Claude plan, and tokens per day,
+- Proposed Usage page ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the used part of the 5-hour and weekly limits of the Claude plan, and tokens per day,
   model, engagement and agent. The model gateway saves the limits that Claude reports with every answer in
   `~/.mirage/usage`.
-- Proposed changes to the pages of an engagement (no PR yet): the overview shows the target itself, with its plan, findings,
+- Proposed changes to the pages of an engagement ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the overview shows the target itself, with its plan, findings,
   scope and test window, instead of a second dashboard. All nine plan documents can be opened, and the Plan agent can write
   the missing ones. The rules of engagement show the enforced scope. The graph is no longer empty: it draws hosts, tests and
   findings.
-- Proposed fix for runs that could not close (no PR yet): work that was declined before it started stayed pending, and
+- Proposed fix for runs that could not close ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): work that was declined before it started stayed pending, and
   pending work kept the run open. It can now be recorded as blocked, and so can work that waits for it. Other pending work
   still cannot be skipped this way.
-- Proposed fix for overwritten reports (no PR yet): publishing a document no longer replaces a file with other text, such as
+- Proposed fix for overwritten reports ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): publishing a document no longer replaces a file with other text, such as
   a complete report by its summary. The agent has to pass the complete text.
-- Proposed removal of the Claude 4 prompt rewriter (no PR yet): it was meant to replace words in agent prompts, but never
+- Proposed removal of the Claude 4 prompt rewriter ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): it was meant to replace words in agent prompts, but never
   found a model and so never changed one. The prompts of all agents stay the same. `MIRAGE_CLAUDE4_COMPAT` and
   `config/claude4_compat.yaml` are gone.
-- Proposed fix for runs that stop during long answers (no PR yet): Mirage waited 120 seconds for an answer of the model,
+- Proposed fix for runs that stop during long answers ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): Mirage waited 120 seconds for an answer of the model,
   while the documentation said 600. Longer answers, such as a report, failed three times and stopped the run, and resuming
   it failed again. The limit is now 600 seconds in the agents and in the LiteLLM proxy. The conversation also says why a
   run stopped.
-- Proposed PDF report (no PR yet): `Report as PDF` saves the summary, scope, work performed and findings as a document.
+- Proposed PDF report ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): `Report as PDF` saves the summary, scope, work performed and findings as a document.
   It says when objectives are still open or findings are not verified. Times in it are rounded to whole hours.
-- Proposed search (no PR yet): Ctrl+F searches the objectives, findings, files, specialists, conversations and messages of
+- Proposed search ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): Ctrl+F searches the objectives, findings, files, specialists, conversations and messages of
   a workspace. The command menu of the dashboard uses Ctrl+F as well, instead of Ctrl+K.
-- Proposed times and findings in the plan (no PR yet): the plan shows how long each objective took and which findings it
+- Proposed times and findings in the plan ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the plan shows how long each objective took and which findings it
   led to, and says so when a run has been quiet for more than five minutes. `plan/opplan.json` records when objectives were
   in progress under `work_periods`; work from before this change has no times.
-- Proposed plan graph (no PR yet): the plan fits its panel, draws the real dependencies and is listed in the order of the
+- Proposed plan graph ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the plan fits its panel, draws the real dependencies and is listed in the order of the
   work. Pointing at an objective shows what it waits for and what waits for it. Arrow keys follow the lines, dragging and
   Ctrl+scroll move and zoom, and an open objective links to the previous, next and dependent ones in the same tab.
-- Proposed export fix (no PR yet): the engagement export includes findings that are named after their severity; it only
+- Proposed export fix ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the engagement export includes findings that are named after their severity; it only
   had files named `FIND-*`. The Markdown export shows their title and severity, and Findings in the workspace links to it.
-- Proposed handling of declined work (no PR yet): when the model provider declines a request, the runtime records that
+- Proposed handling of declined work ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): when the model provider declines a request, the runtime records that
   objective as blocked with outcome `provider-declined` and goes on with the others. Declined work is not retried or
   reworded; only the operator can reopen it. The app and the Markdown export list it as not tested, and it no longer
   counts as progress.
-- Proposed account check in the desktop settings (no PR yet): the Claude subscription shows whether the stored token
+- Proposed account check in the desktop settings ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the Claude subscription shows whether the stored token
   belongs to the Claude Code login on this computer or to another account, and says when Anthropic no longer accepts it.
-- Proposed protection against other websites (no PR yet), **security**: approving a request and creating, changing or
+- Proposed protection against other websites ([#5](https://github.com/KevinvdWeert/mirage/pull/5)), **security**: approving a request and creating, changing or
   deleting an engagement now require a request from the workspace itself. The agent API on port 2024 accepted requests
   from any website open on the same computer and now refuses them; `MIRAGE_ALLOWED_ORIGINS` allows an exception.
-- Proposed fix for silent model refusals (no PR yet): when Anthropic declines a request or a stream fails halfway, the
+- Proposed fix for silent model refusals ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): when Anthropic declines a request or a stream fails halfway, the
   conversation now says so. Before, the answer was empty, the runtime asked the agent to continue three times and
   every resume failed. These runtime instructions are no longer shown as messages from the operator.
-- Proposed settings screen in the desktop app (no PR yet): turn the backend on and off, choose the models, and add, replace,
+- Proposed settings screen in the desktop app ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): turn the backend on and off, choose the models, and add, replace,
   reorder or remove accounts, tokens and API keys. It also works while the backend is off. Secrets stay on this computer,
   are never shown again and never pass through the web server. `mirage cli settings` offers the same to scripts.
-- Proposed change to `mirage stop` (no PR yet): it now stops the backend as well and refuses while a run is active.
+- Proposed change to `mirage stop` ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): it now stops the backend as well and refuses while a run is active.
   `mirage stop --workspace` keeps the old behaviour.
-- Proposed Mirage desktop app (no PR yet): `make install-desktop` installs an Electron app for Linux with a menu entry,
+- Proposed Mirage desktop app ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): `make install-desktop` installs an Electron app for Linux with a menu entry,
   notifications and an engagement chooser. `mirage` opens it, `mirage backend NAME` starts the agents without the terminal
   client and refuses while a run is active.
-- Proposed backend load fix (no PR yet): all windows share one connection per run instead of replaying it for each page,
+- Proposed backend load fix ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): all windows share one connection per run instead of replaying it for each page,
   the engagement pages no longer open a hidden connection, and the backend memory limit is raised to 4 GB. A thread left
   busy by a crashed backend is no longer polled without pause.
-- Proposed single style (no PR yet): the dashboard and all other pages use the workspace style. The embedded web terminal
+- Proposed single style ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the dashboard and all other pages use the workspace style. The embedded web terminal
   page and its agent canvas are removed; the workspace replaced them. Findings are recognised by document type, so
   drafts named after their severity are listed.
-- Proposed full rename to Mirage (no PR yet), **breaking**: packages, commands, containers, images, settings
+- Proposed full rename to Mirage ([#5](https://github.com/KevinvdWeert/mirage/pull/5)), **breaking**: packages, commands, containers, images, settings
   (`MIRAGE_*`), the home folder (`~/.mirage`), the main agent and the documentation carry the new name. `make install`
   builds the images and installs the backend, app and `mirage` command from this repository; the upstream installers,
   the GitHub star prompt and upstream artwork are removed, and a source install never updates itself from releases.
   Plugins must use the `mirage.*` entry-point groups. Existing Decepticon volumes, databases, saved conversations and
   settings need a one-time conversion. Licence notices, credits and released history keep the original name.
-- Proposed sandbox fix (no PR yet): install `nftables`, so the engagement's egress allowlist can be enforced.
-- Proposed Next.js security update (no PR yet): 16.4.3 to 16.5.3.
-- Proposed Linux web workspace (no PR yet): `make web-local` runs the web app on the
+- Proposed sandbox fix ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): install `nftables`, so the engagement's egress allowlist can be enforced.
+- Proposed Next.js security update ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): 16.4.3 to 16.5.3.
+- Proposed Linux web workspace ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): `make web-local` runs the web app on the
   host against an installed, running stack. `/` opens an agent workspace with a live conversation, specialist cards,
   the operation plan, real terminal output, findings and files. Runs can be started, answered, stopped and resumed from
   the browser, and conversations started in the CLI open in the same place. The server refuses a run when the backend
@@ -165,7 +165,7 @@ Keep proposed and unmerged changes out of released sections.
   background). Matches the engagement picker's selected-row styling. Regression
   test added. No version bump or release implied.
 - Released v2.2.0 — 2026-10-27: the conservative Minor publication of the qualified candidate (the 3.0.0 draft tag was superseded before publication; no announcement, no artifacts). Compare: v2.1.1...v2.2.0.
-- Proposed new GitHub page (no PR yet): the README shows the app with pictures of made-up data and is shorter. Mirage is no
+- Proposed new GitHub page ([#5](https://github.com/KevinvdWeert/mirage/pull/5)): the README shows the app with pictures of made-up data and is shorter. Mirage is no
   longer called private. The security policy, code of conduct and contribution guide name this repository instead of the
   contacts of Decepticon, and the sponsor button of its author is gone. The documentation no longer says
   `pip install mirage`, because that package on PyPI is an unrelated project; it explains how to install from a clone.
