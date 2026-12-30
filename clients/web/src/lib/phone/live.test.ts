@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { Live } from "./live";
 import { Refused, Unpaired, Unreachable } from "./send";
-import type { Snapshot } from "./types";
+import type { Snapshot, WaitingMessage } from "./types";
 
 const THREAD = "11111111-1111-4111-8111-111111111111";
 const QUESTION = { id: "q1", header: "", question: "Which?", options: [], multiSelect: false, allowOther: true };
@@ -18,6 +18,7 @@ function setup(t: TestContext) {
     asked: [] as string[],
     writes: [] as Array<{ path: string; body: Record<string, unknown> }>,
     refuse: null as Error | null,
+    waiting: [] as WaitingMessage[],
   };
   const streams: FakeStream[] = [];
   class FakeStream extends EventTarget {
@@ -32,7 +33,7 @@ function setup(t: TestContext) {
       if (server.fail) throw server.fail;
       if (path.endsWith("/approvals")) return { approvals: server.approvals, allowedRuns: server.allowedRuns };
       if (path.endsWith(THREAD)) return server.snapshot;
-      return { conversations: [{ id: THREAD, title: "x", mode: "red", status: server.listed, updatedAt: server.updatedAt }], scopeReady: true, blocked: null, activeEngagement: null, asks: true };
+      return { conversations: [{ id: THREAD, title: "x", mode: "red", status: server.listed, updatedAt: server.updatedAt }], scopeReady: true, blocked: null, activeEngagement: null, asks: true, waiting: server.waiting };
     },
     send: async (path, body) => { server.writes.push({ path, body }); if (server.refuse) throw server.refuse; return { ok: true, runId: "r2" }; },
     stream: (url) => new FakeStream(url),
@@ -276,4 +277,29 @@ test("a switch turned on elsewhere shows up by itself", async (t) => {
   server.allowedRuns = ["r1"];
   await wait(5000);
   assert.deepEqual(live.state.allowedRuns, ["r1"]);
+});
+
+test("while the agent works, a message is put in line and shows at once", async (t) => {
+  const { live, settle, server } = setup(t);
+  live.start();
+  await settle();
+  server.waiting = [{ id: "w1", conversation: THREAD, text: "Then this", at: 1, problem: null }];
+  assert.equal(await live.wait("Then this"), true);
+  await settle();
+  assert.deepEqual(server.writes, [{ path: `/m/api/engagements/e1/conversations/${THREAD}/waiting`, body: { text: "Then this" } }]);
+  assert.deepEqual(live.state.status?.waiting, server.waiting);
+  assert.equal(live.state.feed?.runId, "r1", "the run on screen goes on");
+});
+
+test("a waiting message can be taken back, unless it was just sent", async (t) => {
+  const { live, settle, server } = setup(t);
+  server.waiting = [{ id: "w1", conversation: THREAD, text: "Then this", at: 1, problem: null }];
+  live.start();
+  await settle();
+  assert.equal(await live.takeBack("w1"), true);
+  assert.deepEqual(server.writes, [{ path: `/m/api/engagements/e1/conversations/${THREAD}/waiting/back`, body: { waiting: "w1" } }]);
+  assert.deepEqual(live.state.status?.waiting, []);
+  server.refuse = new Refused("This message was already sent or deleted.", 409);
+  assert.equal(await live.takeBack("w1"), false);
+  assert.equal(live.state.error, "This message was already sent or deleted.");
 });

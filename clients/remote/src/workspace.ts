@@ -1,4 +1,5 @@
 import { Refusal } from "./refusal.ts";
+import { engagementStatus } from "./views.ts";
 
 const READ_MS = 30_000;
 const WRITE_MS = 60_000;
@@ -16,6 +17,9 @@ export type RunAction =
   | { action: "answer"; value: string | string[]; questionId: string }
   | { action: "resume" };
 
+/** The longest instruction that a phone may send. */
+export const TEXT_LENGTH = 20_000;
+
 /** The refusal reaches the phone; the workspace writes these for the operator. */
 async function refusalOf(response: Response): Promise<Refusal | null> {
   if (![400, 404, 409].includes(response.status)) return null;
@@ -32,8 +36,9 @@ const off = () => new Refusal(503, "Mirage is not running on the computer.");
  */
 export class Workspace {
   readonly #origin: string;
+  readonly #readMs: number;
 
-  constructor(origin: string) { this.#origin = origin; }
+  constructor(origin: string, readMs = READ_MS) { this.#origin = origin; this.#readMs = readMs; }
 
   engagements = () => this.#read("/api/engagements");
   usage = () => this.#read("/api/usage");
@@ -76,18 +81,20 @@ export class Workspace {
       response = await fetch(this.#origin + path, { redirect: "error", signal });
     } catch (error) {
       if (isOff(error)) throw off();
-      throw new Refusal(502, "The workspace did not answer.");
+      throw new Refusal(502, "Mirage on the computer does not answer.");
     }
     if (response.ok) return response;
+    // This is what the workspace says while the agents are off or start again after a crash.
+    if (response.status === 502) throw new Refusal(502, "The agents on the computer do not answer. After a crash they start again by themselves.");
     throw (await refusalOf(response)) ?? new Refusal(502, "The workspace could not do this. Try again in a moment.");
   }
 
   async #read(path: string): Promise<unknown> {
-    return (await this.#get(path, AbortSignal.timeout(READ_MS))).json();
+    return (await this.#get(path, AbortSignal.timeout(this.#readMs))).json();
   }
 
   async #file(path: string, type: string): Promise<{ type: string; body: Buffer }> {
-    const response = await this.#get(path, AbortSignal.timeout(READ_MS));
+    const response = await this.#get(path, AbortSignal.timeout(this.#readMs));
     return { type, body: Buffer.from(await response.arrayBuffer()) };
   }
 
@@ -105,4 +112,12 @@ export class Workspace {
     if (!response.ok) throw (await refusalOf(response)) ?? new Error(`HTTP ${response.status}`);
     return (await response.json()) as Record<string, unknown>;
   }
+}
+
+/** An existing conversation. Its mode never comes from the phone. */
+export async function conversationIn(workspace: Workspace, engagement: string, id: string): Promise<{ mode: string; status: string }> {
+  const { conversations } = engagementStatus(await workspace.conversations(engagement));
+  const { mode, status } = conversations.find((entry) => entry.id === id) ?? {};
+  if (typeof mode !== "string") throw new Refusal(404, "Conversation not found.");
+  return { mode, status: String(status) };
 }

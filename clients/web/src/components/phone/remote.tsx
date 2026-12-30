@@ -7,7 +7,7 @@ import { itemsOf } from "@/lib/phone/feed";
 import type { Live, LiveState } from "@/lib/phone/live";
 import { firstConversation, parsePlace, type Place, type Tab } from "@/lib/phone/place";
 import { read } from "@/lib/phone/send";
-import type { EngagementRow, EngagementStatus, SpecialistDetails, SpecialistLine } from "@/lib/phone/types";
+import type { EngagementRow, EngagementStatus, SpecialistDetails, SpecialistLine, WaitingMessage } from "@/lib/phone/types";
 import { currentActivity } from "@/lib/workspace-run/timeline";
 import type { Objective, SpecialistItem } from "@/lib/workspace-run/types";
 import { ChatLane, type LoadStep } from "../workspace/chat-lane";
@@ -17,6 +17,7 @@ import { clockTime, type Notifications, useLive, useNotify, usePasskey, usePlace
 import { Home } from "./home";
 import { Menu } from "./menu";
 import { ApprovalPanel, QuestionPanel } from "./requests";
+import { Waiting } from "./waiting";
 
 const REFRESH_MS = 15_000;
 const TABS: Array<{ tab: Tab; name: string; icon: LucideIcon }> = [
@@ -144,7 +145,7 @@ function Engagement({ phone, notifications, engagement, engagements, place, go, 
           : approvals[0] ? <ApprovalPanel key={approvals[0].id} approval={approvals[0]} waiting={approvals.length} busy={busy} onLater={() => setLater(request.id)} onDecide={(decision) => void live.decide(request.id, decision)} onAllowRun={run !== null && approvals[0].runId === run ? () => setAllowing(run) : undefined} />
             : feed?.question && <QuestionPanel key={feed.question.id} question={feed.question} busy={busy} onLater={() => setLater(request.id)} onAnswer={(answer) => void live.answer(request.id, answer)} />)}
       </div>
-      {stopping && <StopDialog onClose={() => setStopping(false)} onStop={() => { setStopping(false); void live.halt(); }} />}
+      {stopping && <StopDialog waiting={status?.waiting?.some((entry) => entry.conversation === conversation) ?? false} onClose={() => setStopping(false)} onStop={() => { setStopping(false); void live.halt(); }} />}
       {allowing !== null && <AllowDialog onClose={() => setAllowing(null)} onAllow={() => { setAllowing(null); void live.allowRun(allowing, true); }} />}
       {confirming && <ConfirmDialog onUnpaired={onUnpaired} onClose={live.confirmed} />}
     </>
@@ -201,17 +202,26 @@ function Dock({ live, state: { status, feed, busy, approvals } }: { live: Live; 
   async function send() {
     const value = text.trim();
     // Keep the draft when it was not sent.
-    if (value && await live.message(value)) setText("");
+    if (value && await (works ? live.wait(value) : live.message(value))) setText("");
   }
-  const canSend = !running && !busy && !blocked && !feed?.question && !approvals.length;
+  async function change(message: WaitingMessage) {
+    if (!await live.takeBack(message.id)) return;
+    setText((draft) => [message.text, draft.trim()].filter(Boolean).join("\n\n"));
+    input.current?.focus();
+  }
+  /** What is written now has to wait. */
+  const works = running || approvals.length > 0;
+  const canSend = !busy && !blocked && !feed?.question;
+  const waiting = status?.waiting?.filter((entry) => live.follows(entry.conversation)) ?? [];
   return (
     <div className="ws-dock">
       {feed?.failure && <div className="ws-notice"><span>{feed.failure}</span></div>}
       {feed?.canResume && !running && !blocked && <button type="button" className="m-big" disabled={busy} onClick={() => void live.resume()}><Play size={16} aria-hidden /> Resume run</button>}
+      <Waiting messages={waiting} busy={busy} onChange={(message) => void change(message)} onDelete={(message) => void live.takeBack(message.id)} />
       {blocked ? <p className="ws-empty m-blocked">{blocked}</p> : (
         <form className="ws-composer m-composer" onSubmit={(event) => { event.preventDefault(); if (canSend) void send(); }}>
-          <textarea ref={input} rows={1} value={text} onChange={(event) => setText(event.target.value)} aria-label="Instruction for the agent" placeholder={feed?.question ? "Answer the question first" : running ? "The agent is working" : "Give the agent an instruction"} />
-          <button type="submit" className="ws-send" aria-label="Send" disabled={!canSend || !text.trim()}><ArrowUp size={20} aria-hidden /></button>
+          <textarea ref={input} rows={1} value={text} onChange={(event) => setText(event.target.value)} aria-label="Instruction for the agent" placeholder={feed?.question ? "Answer the question first" : works ? "Write the next instruction" : "Give the agent an instruction"} />
+          <button type="submit" className="ws-send" aria-label={works ? "Send when the run ends" : "Send"} disabled={!canSend || !text.trim()}><ArrowUp size={20} aria-hidden /></button>
         </form>
       )}
     </div>
@@ -231,13 +241,13 @@ function Specialist({ live, line }: { live: Live; line: SpecialistLine }) {
   return <SpecialistView item={{ ...item as SpecialistItem, ...details }} load={load} />;
 }
 
-function StopDialog({ onStop, onClose }: { onStop: () => void; onClose: () => void }) {
+function StopDialog({ waiting, onStop, onClose }: { waiting: boolean; onStop: () => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   return (
     <dialog ref={dialog} className="m-dialog" aria-labelledby="m-stop-title" onClose={onClose}>
       <h2 id="m-stop-title">Stop the run?</h2>
-      <p>The agent stops where it is. You can resume the run later.</p>
+      <p>The agent stops where it is. {waiting ? "What you have waiting is then sent." : "You can resume the run later."}</p>
       <div className="m-request-actions">
         <button type="button" className="m-big" onClick={onClose}>Keep running</button>
         <button type="button" className="m-big" data-deny onClick={onStop}>Stop run</button>

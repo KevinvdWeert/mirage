@@ -5,15 +5,15 @@ import { noticePage, pagePolicy, scriptHashes } from "./page.ts";
 import { cleanName, type Pairing } from "./pairing.ts";
 import { Checks } from "./passkey.ts";
 import { parseSubscription } from "./push.ts";
+import type { Queue } from "./queue.ts";
 import { Refusal } from "./refusal.ts";
 import { type Device, SESSION_MS, type Store } from "./store.ts";
 import * as view from "./views.ts";
 import { UUID } from "./views.ts";
-import { APP_FILES, type AppFile, type RunAction, type Workspace } from "./workspace.ts";
+import { APP_FILES, type AppFile, conversationIn, type RunAction, TEXT_LENGTH, type Workspace } from "./workspace.ts";
 
 const COOKIE = "__Host-mirage_remote";
 const BODY_BYTES = 64 * 1024;
-const TEXT_LENGTH = 20_000;
 const HEARTBEAT_MS = 15_000;
 
 /** Plain characters only: no escapes, so an address has one meaning everywhere. */
@@ -29,7 +29,7 @@ const DATA_POLICY = "default-src 'none'; frame-ancestors 'none'";
 const WORKER_HEADERS = { "content-security-policy": "default-src 'none'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'", "service-worker-allowed": "/m" };
 
 type Body = Record<string, unknown>;
-interface Options { store: Store; pairing: Pairing; journal: Journal; workspace: Workspace; /** Phones check with this that a notification is ours. */ pushKey: string; now?: () => number }
+interface Options { store: Store; pairing: Pairing; queue: Queue; journal: Journal; workspace: Workspace; /** Phones check with this that a notification is ours. */ pushKey: string; now?: () => number }
 interface Call { phone: Device; token: string; ids: string[]; request: IncomingMessage; response: ServerResponse }
 interface Read { path: RegExp; /** The one query field this address takes. */ query?: string; required?: true; read: (call: Call, value: string | null) => Promise<unknown> }
 /** `steers` marks what makes the agent do something. That needs a recent passkey check, if the phone has one. */
@@ -43,10 +43,17 @@ function writeId(body: Body): string {
   return body.id;
 }
 
+function instruction(text: unknown): string {
+  if (typeof text !== "string" || !text.trim()) throw invalid("Write an instruction first.");
+  if (text.length > TEXT_LENGTH) throw invalid("This instruction is too long.");
+  return text;
+}
+
 /** The only door between a phone and the workspace. */
 export class Gateway {
   readonly #store: Store;
   readonly #pairing: Pairing;
+  readonly #queue: Queue;
   readonly #journal: Journal;
   readonly #workspace: Workspace;
   readonly #pushKey: string;
@@ -55,9 +62,10 @@ export class Gateway {
   readonly #server: Server;
   readonly #live = new Map<string, Set<AbortController>>();
 
-  constructor({ store, pairing, journal, workspace, pushKey, now = Date.now }: Options) {
+  constructor({ store, pairing, queue, journal, workspace, pushKey, now = Date.now }: Options) {
     this.#store = store;
     this.#pairing = pairing;
+    this.#queue = queue;
     this.#journal = journal;
     this.#workspace = workspace;
     this.#pushKey = pushKey;
@@ -94,6 +102,7 @@ export class Gateway {
     const name = this.#store.devices().find((device) => device.id === id)?.name;
     if (!this.#store.remove(id)) return false;
     this.#hangUp(id);
+    this.#queue.forget(id);
     if (name) this.#store.log(name, "removed");
     return true;
   }
@@ -110,7 +119,7 @@ export class Gateway {
     { path: exactly("/m/api/usage"), read: async () => view.usage(await this.#workspace.usage()) },
     { path: exactly("/m/api/notifications"), read: async ({ phone }) => ({ key: this.#pushKey, endpoint: phone.push?.endpoint ?? null }) },
     { path: exactly("/m/api/passkey"), read: async ({ phone }) => ({ credential: phone.passkey?.id ?? null, challenge: this.#checks.challenge(phone.id), phone: phone.id, name: phone.name }) },
-    { path: exactly(ENGAGEMENT), read: async ({ ids: [e] }) => view.engagementStatus(await this.#workspace.conversations(e!)) },
+    { path: exactly(ENGAGEMENT), read: async ({ ids: [e] }) => ({ ...view.engagementStatus(await this.#workspace.conversations(e!)), waiting: this.#queue.list(e!) }) },
     { path: exactly(`${ENGAGEMENT}/plan`), read: async ({ ids: [e] }) => view.plan(await this.#workspace.plan(e!)) },
     { path: exactly(`${ENGAGEMENT}/findings`), read: async ({ ids: [e] }) => view.findings(await this.#workspace.findings(e!)) },
     { path: exactly(`${ENGAGEMENT}/approvals`), read: async ({ ids: [e] }) => {
@@ -123,9 +132,16 @@ export class Gateway {
 
   readonly #writes: Write[] = [
     { path: exactly(`${THREAD}/message`), fields: ["id", "text"], write: ({ ids: [e, t] }, { text }) => {
-      if (typeof text !== "string" || !text.trim()) throw invalid("Write an instruction first.");
-      if (text.length > TEXT_LENGTH) throw invalid("This instruction is too long.");
-      return { action: "send instruction", steers: true, send: () => this.#run(e!, t!, { action: "message", value: text }) };
+      const value = instruction(text);
+      return { action: "send instruction", steers: true, send: () => this.#run(e!, t!, { action: "message", value }) };
+    } },
+    { path: exactly(`${THREAD}/waiting`), fields: ["id", "text"], write: ({ phone, ids: [e, t] }, body) => {
+      const id = writeId(body), text = instruction(body.text);
+      return { action: "queue instruction", steers: true, send: async () => { await this.#queue.add(phone, id, e!, t!, text); return { ok: true }; } };
+    } },
+    { path: exactly(`${THREAD}/waiting/back`), fields: ["id", "waiting"], write: ({ ids: [e, t] }, { waiting }) => {
+      if (typeof waiting !== "string" || !UUID.test(waiting)) throw invalid("Invalid request.");
+      return { action: "take instruction back", send: async () => { this.#queue.takeBack(e!, t!, waiting); return { ok: true }; } };
     } },
     { path: exactly(`${THREAD}/answer`), fields: ["id", "questionId", "answer"], write: ({ ids: [e, t] }, { questionId, answer }) => {
       const answers = Array.isArray(answer) ? answer as unknown[] : [answer];
@@ -166,9 +182,7 @@ export class Gateway {
   ];
 
   async #run(engagement: string, thread: string, action: RunAction): Promise<Body> {
-    const { conversations } = view.engagementStatus(await this.#workspace.conversations(engagement));
-    const mode = conversations.find((entry) => entry.id === thread)?.mode;
-    if (typeof mode !== "string") throw new Refusal(404, "Conversation not found.");
+    const { mode } = await conversationIn(this.#workspace, engagement, thread);
     const { runId } = await this.#workspace.run(engagement, thread, mode, action);
     return { ok: true, ...(typeof runId === "string" && { runId }) };
   }

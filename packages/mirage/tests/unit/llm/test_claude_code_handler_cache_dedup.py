@@ -105,3 +105,16 @@ def test_plain_blocks_in_middle_not_affected() -> None:
     _cap_cache_control(blocks)
     cc_count = sum(1 for b in blocks if "cache_control" in b)
     assert cc_count == 4
+
+
+def test_a_backup_model_does_not_get_the_output_limit_of_the_first_model() -> None:
+    limit = _module._max_output
+    # After a rate limit the router repeats the request for a smaller model.
+    assert limit("claude-haiku-4-5-20251001", 128000) == 64000
+    assert limit("claude-haiku-4-5", 128000) == 64000
+    assert limit("claude-opus-4-8", 128000) == 128000
+    assert limit("claude-haiku-4-5", 2000) == 2000
+    assert limit("claude-haiku-4-5", None) == 64000
+    # Nothing is known about a newer model, so the caller decides.
+    assert limit("claude-new", 128000) == 128000
+    assert limit("claude-new", None) == 64000

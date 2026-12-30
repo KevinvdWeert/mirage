@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from collections.abc import AsyncIterator, Iterable, Iterator
 from pathlib import Path
@@ -271,6 +272,18 @@ _MODEL_MAX_OUTPUT: dict[str, int] = {
 _FALLBACK_MAX_TOKENS = 64000  # <= every known model's cap, safe for unknowns
 
 
+def _max_output(model: str, asked: int | None) -> int:
+    """What the caller asked for, but never more than the model can write.
+
+    When the first model is over its limit, the router repeats the same request
+    for a backup model. Anthropic refuses a limit that is too high for that one.
+    """
+    most = _MODEL_MAX_OUTPUT.get(re.sub(r"-\d{8}$", "", model))
+    if not asked:
+        return most or _FALLBACK_MAX_TOKENS
+    return min(asked, most) if most else asked
+
+
 def _reasoning_params(actual_model: str, opts: dict[str, Any]) -> dict[str, Any]:
     """Anthropic ``thinking`` + ``output_config.effort`` for a request.
 
@@ -472,8 +485,6 @@ class ClaudeCodeCustomHandler(CustomLLM):
             elif role == "tool":
                 # OpenAI: {"role":"tool","content":"...","tool_call_id":"..."}
                 # Anthropic: {"role":"user","content":[{"type":"tool_result","tool_use_id":"...","content":"..."}]}
-                import re
-
                 raw_id = msg.get("tool_call_id", "") or "tool_result"
                 tool_use_id = re.sub(r"[^a-zA-Z0-9_-]", "_", raw_id)
                 tool_content = msg.get("content", "")
@@ -526,8 +537,6 @@ class ClaudeCodeCustomHandler(CustomLLM):
                         args_raw = getattr(tc, "args", {})
 
                     # Ensure id matches Anthropic pattern ^[a-zA-Z0-9_-]+$
-                    import re
-
                     tc_id = re.sub(r"[^a-zA-Z0-9_-]", "_", tc_id) if tc_id else f"tool_{tc_name}"
 
                     try:
@@ -565,8 +574,7 @@ class ClaudeCodeCustomHandler(CustomLLM):
             "model": actual_model,
             "messages": api_messages,
             "system": system_blocks,
-            "max_tokens": opts.get("max_tokens")
-            or _MODEL_MAX_OUTPUT.get(actual_model, _FALLBACK_MAX_TOKENS),
+            "max_tokens": _max_output(actual_model, opts.get("max_tokens")),
         }
         if "temperature" in opts:
             request_body["temperature"] = opts["temperature"]

@@ -239,6 +239,20 @@ export class Live {
   }
 
   message = (text: string) => this.#run("message", { text });
+  /** Puts a message in line for when the run ends. */
+  wait = (text: string) => this.#act(async () => {
+    await this.#net.send(`${this.#conversation}/waiting`, { text });
+    void this.#refresh();
+  });
+
+  takeBack = (id: string) => this.#act(async () => {
+    await this.#net.send(`${this.#conversation}/waiting/back`, { waiting: id });
+    this.#turn++;
+    const { status } = this.state;
+    if (status) this.#set({ status: { ...status, waiting: status.waiting?.filter((entry) => entry.id !== id) } });
+    this.#later(POLL_MS);
+  });
+
   answer = (questionId: string, answer: string | string[]) => this.#run("answer", { questionId, answer });
   resume = () => this.#run("resume", {});
 

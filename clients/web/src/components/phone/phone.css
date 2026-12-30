@@ -79,6 +79,13 @@ html { --m-base: #0e1518; --m-screen: 100dvh; }
 .m .m-composer textarea { flex: 1; min-width: 0; min-height: 44px; padding: 10px 6px 10px 14px; line-height: 24px; }
 .m .m-composer .ws-send { width: 44px; height: 44px; border-radius: 21px; }
 .m .m-composer .ws-send:enabled { background: var(--ws-mint); color: #14201f; }
+.m-queue { display: grid; gap: 8px; max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
+.m-queue li { display: flex; align-items: center; padding: 8px 4px 8px 15px; border: 1px dashed rgb(255 255 255 / 0.28); border-radius: 18px; background: rgb(44 47 49 / 0.88); }
+.m-queue li > div { flex: 1; min-width: 0; }
+.m-queue p { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 15px; line-height: 1.4; }
+.m-queue small { display: block; margin-top: 2px; color: var(--ws-soft); font-size: 13px; }
+.m-queue li[data-problem] { border-color: var(--ws-amber); } .m-queue li[data-problem] small { color: var(--ws-amber); }
+.m-queue button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--ws-soft); }
 .m-blocked { padding: 8px 0; text-align: center; }
 
 /* What the agent waits for lies over everything but the name, the state and Stop. */

@@ -57,6 +57,13 @@ and brings approvals. When it fails, the page says how old its content is. In th
 
 New buttons for a question or approval work after a short moment, so a tap meant for something else cannot answer them.
 
+### Waiting messages
+
+The agents take one instruction at a time. What a phone sends during a run is kept by the gateway in `queue.json`, readable only by
+the user, and goes out as one instruction when the run ends. The gateway saves that it is sending before it sends, so after a crash
+or an uncertain answer the message stays with a warning and is not repeated. Writing one needs the same passkey check as sending;
+taking one back does not start anything. A removed or expired phone loses its waiting messages.
+
 ### Notifications
 
 The gateway looks at the engagement that the agents work on every 10 seconds, or 30 without a run. The workspace says how the last

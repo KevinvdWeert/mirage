@@ -370,7 +370,7 @@ export function runFailure(state: unknown): string | null {
   if (!error) return null;
   if (/timeout|timed out|in time/i.test(error)) return "The run stopped because the model did not finish its answer in time. You can resume it.";
   if (/unreachable|connect/i.test(error)) return "The run stopped because the model could not be reached. Check the connection and resume it.";
-  if (/rate.?limit|\b429\b|overloaded|\b529\b/i.test(error)) return "The run stopped because the model provider is limiting requests. Wait a moment and resume it.";
+  if (/rate.?limit|\b429\b|overloaded|\b529\b/i.test(error)) return "The run stopped because the model provider is limiting requests. The usage limit of the account may be used up. Usage shows when it starts again; then resume the run.";
   if (/authentication|\b401\b/i.test(error)) return "The run stopped because the model provider did not accept the account. Check it in the settings.";
   return "The run stopped on an error in the agent backend. The log shows more: mirage cli logs langgraph";
 }

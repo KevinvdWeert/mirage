@@ -150,7 +150,9 @@ def _refused_message(decision: Decision, tool_name: str, tool_call_id: str | Non
     body = (
         f"[ROE_REFUSED] code={decision.reason_code} tool={tool_name}\n"
         f"reason: {decision.reason_detail}\n\n"
-        "The engagement's RoE blocked this call. If you believe this is a\n"
+        "The engagement's RoE blocked this call. If the reason names a file or a word\n"
+        "in your text, and not a host, this is a false positive: write the full path of\n"
+        "the file, or save the text with the file tools instead of bash. For any other\n"
         "false positive, ask the operator to update plan/roe.json "
         "(machine_enforcement block) and re-run the objective. Continuing\n"
         "with a different target / different technique is the expected\n"

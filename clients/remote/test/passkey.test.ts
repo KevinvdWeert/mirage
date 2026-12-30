@@ -49,6 +49,7 @@ test("what steers the agent needs the check; stopping and denying never do", asy
   workspace.conversation.question = QUESTION;
   const refused = [
     await send("POST", `${CONVERSATION}/message`, { id: uuid(), text: "x" }),
+    await send("POST", `${CONVERSATION}/waiting`, { id: uuid(), text: "x" }),
     await send("POST", `${CONVERSATION}/answer`, { id: uuid(), questionId: QUESTION.id, answer: "Web" }),
     await send("POST", `${CONVERSATION}/resume`, { id: uuid() }),
     await send("POST", DECISION, { id: uuid(), decision: "allow" }),
