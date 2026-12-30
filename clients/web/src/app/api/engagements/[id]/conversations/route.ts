@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "@/lib/workspace-run/gate";
+import { GateError, readRuntime, readScope, runtimeWorkspacePath } from "@/lib/workspace-run/gate";
 import { hasBlue, langGraph, requireEngagement, respond, settledStatus, threadMode } from "@/lib/workspace-run/server";
 import type { WorkspaceStatus } from "@/lib/workspace-run/types";
 
@@ -7,12 +7,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   return respond(async () => {
     const engagement = await requireEngagement((await params).id);
     const client = langGraph();
-    const [threads, binding, scope, blueAvailable] = await Promise.all([
+    const [threads, { binding, asks }, scope, blueAvailable] = await Promise.all([
       client.threads.search({
         metadata: { engagement_name: engagement.name }, sortBy: "updated_at", sortOrder: "desc", limit: 50,
         select: ["thread_id", "metadata", "status", "updated_at"],
       }),
-      readRuntimeBinding(),
+      readRuntime(),
       readScope(engagement.dir),
       hasBlue(client),
     ]);
@@ -38,6 +38,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       blueAvailable,
       blocked,
       activeEngagement: binding.kind === "bound" ? binding.engagement : null,
+      asks,
     };
     return NextResponse.json(status);
   });

@@ -54,7 +54,7 @@ control is off.
 
 ### Remote control
 
-> In development. It has been opened and paired on one iPhone. Steering a run from a real phone has not been tested yet.
+> In development. On one iPhone, sending an instruction, answering a question, allowing an action and stopping a run worked against a stand-in. Denying an action, resuming a run and the passkey have not been tried on a real phone yet.
 
 A small separate service, the gateway, stands between a phone and the workspace. It is off by default. Turn it on under
 **Mirage > Settings > Phone**, or with the command. While it is off, nothing listens on its port.
@@ -70,7 +70,7 @@ A small separate service, the gateway, stands between a phone and the workspace.
 | `mirage remote log` | Show what phones did and when, without the content |
 
 - A phone can read engagements, conversations, the plan, findings and usage. It can send an instruction in an existing
-  conversation, answer a question, allow or deny an approval, and stop or resume a run.
+  conversation, answer a question, allow or deny an approval, allow everything for the rest of a run, and stop or resume a run.
 - It cannot create engagements or conversations, change the scope, settings or accounts, start the Blue sensor, browse files,
   export, or change the arguments of an action. The gateway has no request for these.
 - The code works once, for 2 minutes and 5 attempts. After that you still have to allow the phone by name on the computer.
@@ -120,7 +120,8 @@ The phone opens the address and ends with `/m`. On an iPhone, first add it to th
 in that app: it does not share its login with Safari. If the app leaves a bar empty at the bottom or blurs the name at the top
 after an update, remove it from the home screen, add it again and pair it again.
 
-- **Chat**, **Plan** and **Findings** are at the bottom. The name at the top opens the conversations, engagements and usage.
+- **Home** shows the findings by severity, the progress of the plan, the usage limits and your other engagements.
+- **Home**, **Chat**, **Plan** and **Findings** are at the bottom. The name at the top opens the conversations, engagements and usage.
 - The top always shows whether the agent works, and **Stop**, which asks once more.
 - A question or an approval covers the rest until you answer it or put it aside to read the conversation first.
 - The latest messages load first, and the output of a step only when you open it.
@@ -132,8 +133,8 @@ on an error, each once, also with every window closed. A run that somebody stopp
 an engagement, target or finding. Notifications go through the push service of the phone (Apple, Google or Mozilla), encrypted so
 that this service cannot read them. It does see when one is sent, and the internet address of the computer.
 
-Add a passkey in the same place. Sending an instruction, answering a question, resuming a run and allowing an action then need your
-face or fingerprint when the last check was over 15 minutes ago, or when the gateway was started again since. **Stop** and
+Add a passkey in the same place. Sending an instruction, answering a question, resuming a run and allowing an action, or
+everything in a run, then need your face or fingerprint when the last check was over 15 minutes ago, or when the gateway was started again since. **Stop** and
 **Deny** never need it. A phone keeps its passkey until you remove the phone on the computer. If you lose the passkey, remove the
 phone there and pair it again.
 
@@ -143,6 +144,10 @@ Turn on **Ask me before risky actions** in the desktop settings and restart the 
 the workspace or on your phone before it steals credentials, deletes or encrypts data, or makes an implant. Without an answer within 30 minutes
 the answer is no, and the agent goes on with other work. The terminal client and the workspace in a container (`/web`) do not
 show these requests: the container runs as another user, which cannot open the folder with the decisions.
+
+On the phone you can also turn on **Allow everything in this run**, on Home or below a request. The agents, also the specialists,
+then stop asking until that run ends or you tap **Ask again**. A question of the agent does not end the run; stopping it does, so
+a resumed run asks again. The scope still counts. What was allowed this way stays on record in `~/.mirage/approvals`.
 
 The agents recognise such an action by its place in the plan and by well-known commands, so an unusual command can go through
 without a question. A risky step can ask twice: once for the step, and once for the command. See

@@ -2,13 +2,13 @@
 
 import type { EngagementRow, EngagementStatus } from "@/lib/phone/types";
 import type { Usage } from "@/lib/usage";
-import { clockTime, type Notifications, usePasskey, useRead } from "./hooks";
+import { Limits } from "./home";
+import { type Notifications, usePasskey, useRead } from "./hooks";
 import { isApple, isInstalled } from "./pairing";
 
 const count = (value: number) => value.toLocaleString("en", { notation: "compact", maximumFractionDigits: 1 });
 const STATUS: Record<string, string> = { busy: "running", interrupted: "waiting for you" };
 const day = (at: string | number) => new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
-const today = (at: number) => new Date(at).toDateString() === new Date().toDateString();
 
 function NotificationSetting({ notifications: { state, problem, busy, turnOn, turnOff } }: { notifications: Notifications }) {
   return (
@@ -70,16 +70,8 @@ export function Menu({ phone, notifications, engagement, conversation, engagemen
       <NotificationSetting notifications={notifications} />
       <PasskeySetting onUnpaired={onUnpaired} />
       <h2>Usage</h2>
-      {!usage ? <p className="ws-empty">{failed ? "The usage could not be loaded." : "Loading"}</p> : <>
-        {usage.limits?.windows.map((window) => (
-          <div key={window.key} className="m-limit">
-            <div><span>{window.name}</span><span>{Math.round(window.used * 100)}% used{window.resetsAt !== null && `, resets ${today(window.resetsAt) ? clockTime(window.resetsAt) : day(window.resetsAt)}`}</span></div>
-            <div className="ws-meter" data-level={window.used >= 1 ? "full" : window.used >= 0.8 ? "high" : undefined}><span style={{ width: `${Math.min(100, window.used * 100)}%` }} /></div>
-          </div>
-        ))}
-        {!usage.limits && <p className="ws-empty">The limits of the plan are not known yet.</p>}
-        {tokens && <p className="ws-empty">This engagement: {count(tokens.written)} tokens written, {count(tokens.read)} read.</p>}
-      </>}
+      <Limits usage={usage} failed={failed} />
+      {tokens && <p className="ws-empty">This engagement: {count(tokens.written)} tokens written, {count(tokens.read)} read.</p>}
       <p className="ws-empty m-foot">This phone is paired as {phone}. Remove it in the settings on the computer.</p>
     </div>
   );

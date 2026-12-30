@@ -113,7 +113,10 @@ export class Gateway {
     { path: exactly(ENGAGEMENT), read: async ({ ids: [e] }) => view.engagementStatus(await this.#workspace.conversations(e!)) },
     { path: exactly(`${ENGAGEMENT}/plan`), read: async ({ ids: [e] }) => view.plan(await this.#workspace.plan(e!)) },
     { path: exactly(`${ENGAGEMENT}/findings`), read: async ({ ids: [e] }) => view.findings(await this.#workspace.findings(e!)) },
-    { path: exactly(`${ENGAGEMENT}/approvals`), read: async ({ ids: [e] }) => ({ approvals: await this.#openApprovals(e!) }) },
+    { path: exactly(`${ENGAGEMENT}/approvals`), read: async ({ ids: [e] }) => {
+      const [approvals, allowedRuns] = await Promise.all([this.#openApprovals(e!), this.#workspace.allowedRuns(e!)]);
+      return { approvals, allowedRuns: view.allowedRuns(allowedRuns) };
+    } },
     { path: exactly(THREAD), query: "before", read: async ({ ids: [e, t] }, before) => view.conversation(await this.#workspace.conversation(e!, t!), before) },
     { path: exactly(`${THREAD}/step`), query: "id", required: true, read: async ({ ids: [e, t] }, id) => view.step(await this.#workspace.conversation(e!, t!), id!) },
   ];
@@ -134,6 +137,10 @@ export class Gateway {
     { path: exactly(`${THREAD}/stop`), fields: ["id", "runId"], write: ({ ids: [e, t] }, { runId }) => {
       if (typeof runId !== "string" || !UUID.test(runId)) throw invalid("Invalid request.");
       return { action: "stop run", send: () => this.#stop(e!, t!, runId) };
+    } },
+    { path: exactly(`${THREAD}/allow-run`), fields: ["id", "runId", "allow"], write: ({ ids: [e, t] }, { runId, allow }) => {
+      if (typeof runId !== "string" || !UUID.test(runId) || typeof allow !== "boolean") throw invalid("Invalid request.");
+      return { action: allow ? "allow everything in this run" : "ask again in this run", steers: allow, send: async () => { await this.#workspace.allowRun(e!, t!, runId, allow); return { ok: true }; } };
     } },
     { path: exactly(`${ENGAGEMENT}/approvals/([0-9a-f-]{36})`), fields: ["id", "decision"], write: ({ ids: [e, request] }, { decision }) => {
       if (decision !== "allow" && decision !== "deny") throw invalid("Choose allow or deny.");

@@ -43,25 +43,32 @@ function toBinding(value: string): RuntimeBinding {
   return value ? { kind: "bound", engagement: value } : { kind: "shared" };
 }
 
+/** What the running backend says about itself. */
+export interface Runtime { binding: RuntimeBinding; /** Whether its agents ask before a risky action. */ asks: boolean }
+
+/** The agents read this setting the same way; see _make_hitl in middleware_slots.py. */
+const isOn = (value: string) => !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase());
+
 /** Read fresh on every call: the launcher can switch engagement at any time. */
-export async function readRuntimeBinding(
-  env: Env = process.env,
-  inspect: Inspect = inspectContainer,
-): Promise<RuntimeBinding> {
+export async function readRuntime(env: Env = process.env, inspect: Inspect = inspectContainer): Promise<Runtime> {
   const container = env.MIRAGE_LANGGRAPH_CONTAINER;
   if (container) {
     try {
-      const line = (await inspect(container)).split("\n").find((entry) => entry.startsWith(`${VARIABLE}=`));
-      if (line === undefined) return { kind: "unknown", reason: "The agent backend does not report its engagement." };
-      return toBinding(line.slice(VARIABLE.length + 1).trim());
+      const lines = (await inspect(container)).split("\n");
+      const valueOf = (name: string) => lines.find((entry) => entry.startsWith(`${name}=`))?.slice(name.length + 1);
+      const engagement = valueOf(VARIABLE);
+      const binding: RuntimeBinding = engagement === undefined ? { kind: "unknown", reason: "The agent backend does not report its engagement." } : toBinding(engagement.trim());
+      return { binding, asks: isOn(valueOf("MIRAGE_HITL__ENABLED") ?? "") };
     } catch {
-      return { kind: "unknown", reason: "The agent backend is not running." };
+      return { binding: { kind: "unknown", reason: "The agent backend is not running." }, asks: false };
     }
   }
   const value = env[VARIABLE];
-  if (value === undefined) return { kind: "unknown", reason: "The active engagement of the agent backend is not configured." };
-  return toBinding(value.trim());
+  // This workspace runs in a container, which cannot answer the requests either.
+  return { binding: value === undefined ? { kind: "unknown", reason: "The active engagement of the agent backend is not configured." } : toBinding(value.trim()), asks: false };
 }
+
+export const readRuntimeBinding = async (env?: Env, inspect?: Inspect): Promise<RuntimeBinding> => (await readRuntime(env, inspect)).binding;
 
 /** The engagement's path inside the backend, or a refusal when it is not mounted. */
 export function runtimeWorkspacePath(binding: RuntimeBinding, slug: string): string {

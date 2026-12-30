@@ -115,6 +115,21 @@ test("a decision for a request that is gone or too old is refused and shows what
   assert.deepEqual(workspace.writes(), []);
 });
 
+test("the switch covers one run, in both directions, and nothing else", async (t) => {
+  const { send, workspace, store } = await setup(t);
+  const url = `${THREAD_URL}/allow-run`;
+  for (const body of [{ runId: RUN }, { runId: RUN, allow: "true" }, { runId: RUN, allow: 1 }, { runId: "x", allow: true }, { allow: true }, { runId: RUN, allow: true, forever: true }]) {
+    assert.equal((await send("POST", url, { id: uuid(), ...body })).status, 400, JSON.stringify(body));
+  }
+  assert.deepEqual(workspace.writes(), []);
+  for (const allow of [true, false]) assert.equal((await send("POST", url, { id: uuid(), runId: RUN, allow })).status, 200);
+  assert.deepEqual(workspace.writes().map(({ method, url: to, body }) => [method, to, body]), [true, false].map((allow) => ["POST", "/api/engagements/e1/approvals/run", { threadId: THREAD, runId: RUN, allow }]));
+  assert.deepEqual(store.readLog().map(({ action }) => action), ["allow everything in this run", "ask again in this run"]);
+  workspace.write = (response) => { response.writeHead(409, { "content-type": "application/json" }); response.end('{"error":"This run is over."}'); };
+  const late = await send("POST", url, { id: uuid(), runId: RUN, allow: true });
+  assert.deepEqual([late.status, late.json.error], [409, "This run is over."]);
+});
+
 test("stop ends exactly the run on screen, and works when it already ended", async (t) => {
   const { send, workspace, store } = await setup(t);
   assert.equal((await send("POST", `${THREAD_URL}/stop`, { id: uuid(), runId: "x" })).status, 400);

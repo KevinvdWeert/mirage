@@ -25,7 +25,7 @@ export const engagements = (rows: unknown) => ({
 });
 
 export const engagementStatus = (raw: unknown) => ({
-  ...pick(dict(raw), ["scopeReady", "blocked", "activeEngagement"]),
+  ...pick(dict(raw), ["scopeReady", "blocked", "activeEngagement", "asks"]),
   conversations: dicts(dict(raw).conversations).map((entry) => pick(entry, ["id", "title", "mode", "status", "updatedAt"])),
 });
 
@@ -43,7 +43,7 @@ export const plan = (raw: unknown) => ({ objectives: objectives(dict(raw).object
 
 export const findings = (raw: unknown) => ({
   findings: dicts(raw).map((entry) => pick(entry,
-    ["id", "title", "severity", "description", "evidence", "attackVector", "cvssScore", "cvssVector", "remediation", "resultKind", "verificationStatus", "verificationRationale", "reportStatus"],
+    ["id", "title", "severity", "description", "evidence", "attackVector", "cvssScore", "cvssVector", "remediation", "resultKind", "verificationStatus", "verificationRationale", "reportStatus", "discoveredAt"],
     ["affectedAssets", "cwe", "mitre"])),
 });
 
@@ -183,6 +183,14 @@ function argumentList(args: unknown): Array<{ name: string; value: string }> {
   });
 }
 
+const uuidOrNull = (value: unknown) => (typeof value === "string" && UUID.test(value) ? value : null);
+
+/** The runs that may do everything without asking. One is added at a time, so the last ones are enough. */
+export function allowedRuns(raw: unknown): string[] {
+  const { runs } = dict(raw);
+  return (Array.isArray(runs) ? runs : []).flatMap((run) => uuidOrNull(run) ?? []).slice(-50);
+}
+
 /** Requests that can still be answered. The file also keeps the ones that timed out. */
 export function approvals(raw: unknown, now: number) {
   return dicts(raw).flatMap((entry) => {
@@ -191,7 +199,7 @@ export function approvals(raw: unknown, now: number) {
     const expiresAt = (entry.created_at + seconds) * 1000 - MARGIN_MS;
     if (now >= expiresAt) return [];
     return [{
-      id: entry.request_id, tool: String(entry.tool_name ?? ""), agent: String(entry.agent_name ?? ""), reason: String(entry.reason ?? ""),
+      id: entry.request_id, runId: uuidOrNull(entry.run_id), tool: String(entry.tool_name ?? ""), agent: String(entry.agent_name ?? ""), reason: String(entry.reason ?? ""),
       createdAt: entry.created_at * 1000, expiresAt, args: argumentList(entry.tool_args_redacted),
     }];
   });

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { assertOpenQuestion, assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "./gate";
+import { assertOpenQuestion, assertWriteRequest, GateError, readRuntime, readRuntimeBinding, readScope, runtimeWorkspacePath } from "./gate";
 
 const refused = (status: number) => (error: unknown) => error instanceof GateError && error.status === status;
 
@@ -80,4 +80,12 @@ test("an answer is refused when another question is open", () => {
   assert.throws(() => assertOpenQuestion(question, 5), GateError);
   assert.throws(() => assertOpenQuestion(null, "call-2"), GateError);
   assert.throws(() => assertOpenQuestion(null, undefined), GateError);
+});
+
+test("the backend says whether its agents ask before a risky action", async () => {
+  const asks = async (value: string) => (await readRuntime({ MIRAGE_LANGGRAPH_CONTAINER: "langgraph" }, async () => `MIRAGE_RUNTIME_ENGAGEMENT=alpha\n${value}\n`)).asks;
+  for (const on of ["1", "true", " Yes "]) assert.equal(await asks(`MIRAGE_HITL__ENABLED=${on}`), true, on);
+  for (const off of ["", "0", "False", "no", "off"]) assert.equal(await asks(`MIRAGE_HITL__ENABLED=${off}`), false, off);
+  assert.equal(await asks("PATH=/bin"), false);
+  assert.equal((await readRuntime({})).asks, false);
 });

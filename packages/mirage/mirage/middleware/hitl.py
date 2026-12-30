@@ -53,6 +53,11 @@ On a matching tool call, the middleware:
 An action that nobody can be asked about, for example because the queue cannot
 be written, is refused too.
 
+The operator can also allow everything for the rest of one run. That is an
+``approval_run`` line with the id of the run in the file with the decisions.
+Such an action is still written down as a request, and closed at once. The next
+run has another id, so it asks again.
+
 Stack ordering
 --------------
 Place above SafeCommand so RoE refusals still fire after operator
@@ -68,6 +73,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -115,6 +121,8 @@ class ApprovalRequest:
     reason: str
     created_at: float
     metadata: dict[str, Any] = field(default_factory=dict)
+    run_id: str | None = None
+    """The run of the coordinator, also for a request of one of its specialists."""
 
     def to_jsonl(self) -> str:
         return json.dumps(
@@ -133,6 +141,7 @@ class ApprovalRequest:
                 },
                 "reason": self.reason,
                 "created_at": self.created_at,
+                "run_id": self.run_id,
                 "metadata": self.metadata,
             },
             default=str,
@@ -221,13 +230,20 @@ class FileBackedApprovalTransport:
         self._decisions_offset = 0
         self._consumed_ids: set[str] = set()
         self._pending_decisions: dict[str, ApprovalDecision] = {}
+        self._run_of: dict[str, str] = {}
+        self._allowed_runs: set[str] = set()
+        # Every request waits in a thread of its own, and they share the offset.
+        self._scan_lock = threading.Lock()
 
     def submit(self, request: ApprovalRequest) -> None:
+        if request.run_id:
+            self._run_of[request.request_id] = request.run_id
         with self._requests_path.open("a", encoding="utf-8") as fh:
             fh.write(request.to_jsonl() + "\n")
 
     def close(self, request_id: str) -> None:
-        """Take a request back, so nobody is asked about a run that stopped."""
+        """Take a request back, so nobody is asked about it any more."""
+        self._run_of.pop(request_id, None)
         with self._requests_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps({"kind": "approval_closed", "request_id": request_id}) + "\n")
 
@@ -250,6 +266,12 @@ class FileBackedApprovalTransport:
                 except json.JSONDecodeError:
                     log.warning("malformed decision line skipped")
                     continue
+                if obj.get("kind") == "approval_run":
+                    if obj.get("allow") is True:
+                        self._allowed_runs.add(obj.get("run_id"))
+                    else:
+                        self._allowed_runs.discard(obj.get("run_id"))
+                    continue
                 if obj.get("kind") != "approval_decision":
                     continue
                 rid = obj.get("request_id")
@@ -269,12 +291,19 @@ class FileBackedApprovalTransport:
     def wait_for_decision(self, request_id: str, timeout: float) -> ApprovalDecision | None:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            for decision in self._scan_decisions():
-                self._pending_decisions.setdefault(decision.request_id, decision)
-            decision = self._pending_decisions.pop(request_id, None)
+            with self._scan_lock:
+                for decision in self._scan_decisions():
+                    self._pending_decisions.setdefault(decision.request_id, decision)
+                decision = self._pending_decisions.pop(request_id, None)
+                run_id = self._run_of.get(request_id)
+                run_is_allowed = run_id is not None and run_id in self._allowed_runs
             if decision is not None:
+                self._run_of.pop(request_id, None)
                 self._consumed_ids.add(request_id)
                 return decision
+            if run_is_allowed:
+                self.close(request_id)
+                return ApprovalDecision(request_id, "allow", "everything in this run is allowed")
             time.sleep(self._poll_interval)
         return None
 
@@ -321,6 +350,13 @@ def approvals_dir() -> Path:
 def _state_value(request: Any, key: str) -> Any:
     state = getattr(request, "state", None)
     return state.get(key) if isinstance(state, dict) else None
+
+
+def _run_id(request: Any) -> str | None:
+    """The run that this call belongs to. The server sets it; a specialist inherits it."""
+    config = getattr(getattr(request, "runtime", None), "config", None) or {}
+    run_id = (config.get("configurable") or {}).get("run_id")
+    return str(run_id) if run_id else None
 
 
 def _texts(value: Any) -> list[str]:
@@ -419,6 +455,7 @@ class HITLApprovalMiddleware(AgentMiddleware):
             matched_rule=rule,
             reason=rule.reason or "policy match",
             created_at=time.time(),
+            run_id=_run_id(request),
         )
         try:
             transport = self._resolve_transport(request)

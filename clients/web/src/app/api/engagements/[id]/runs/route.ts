@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { STREAM_OPTIONS } from "@mirage/streaming";
+import { allowedRuns, allowRun } from "@/lib/approvals";
 import { assertOpenQuestion, assertWriteRequest, GateError, readRuntimeBinding, readScope, runtimeWorkspacePath } from "@/lib/workspace-run/gate";
 import { hasBlue, langGraph, MODE_ASSISTANT, readConversation, requireEngagement, requireThread, respond } from "@/lib/workspace-run/server";
 
@@ -32,6 +33,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     const now = new Date().toISOString();
     let target: string;
     let modelOverride: unknown = "";
+    /** The run that asked the question which this answers. */
+    let asked: string | undefined;
     let payload: { input: Record<string, unknown> } | { command: { resume: unknown; update: Record<string, unknown> } };
 
     if (typeof threadId === "string") {
@@ -42,7 +45,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
       const conversation = await readConversation(client, thread.id);
       if (conversation.running) throw new GateError(409, "The agent is still working. Stop it first or wait.");
-      if (action === "answer") assertOpenQuestion(conversation.question, questionId);
+      if (action === "answer") {
+        assertOpenQuestion(conversation.question, questionId);
+        asked = conversation.lastRun?.id;
+      }
       if (action === "resume" && !conversation.canResume) throw new GateError(409, "There is nothing to resume.");
       const { values } = conversation.state as { values?: { model_override?: unknown } };
       modelOverride = values?.model_override ?? "";
@@ -90,6 +96,14 @@ export async function POST(req: NextRequest, { params }: Params) {
       ...STREAM_OPTIONS,
       multitaskStrategy: "reject",
     });
+    // For the operator a question is a pause, but the backend goes on in a new run.
+    if (asked) {
+      try {
+        if (allowedRuns(engagement.name).includes(asked)) allowRun(engagement.name, run.run_id, true);
+      } catch (error) {
+        console.error("[workspace] the run asks again:", error instanceof Error ? error.message : error);
+      }
+    }
     return NextResponse.json({ threadId: target, runId: run.run_id }, { status: 201 });
   });
 }

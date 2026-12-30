@@ -109,6 +109,14 @@ On a matching tool call the middleware:
    - no response within the timeout → fall back to the rule's
      `default_on_timeout` (deny in every default rule).
 
+The operator can also allow everything for the rest of one run, on the phone.
+The decisions file then gets an `approval_run` record with the `run_id` and
+`allow: true`; `allow: false` ends it early. Every request carries the
+`run_id` of the coordinator, also when a specialist makes it. A request of
+such a run is written down, allowed and closed at once, so there is a record
+of it. A `deny` for one request wins. The next run has another id and asks
+again.
+
 When the run stops while it waits, the middleware withdraws the request, so
 nobody is asked about it any more. The workspace and the phone show requests;
 the terminal client and the workspace in a container do not.

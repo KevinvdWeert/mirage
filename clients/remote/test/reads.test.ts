@@ -21,7 +21,7 @@ test("a paired phone reads everything it may, without fields it does not need", 
   assert.deepEqual((status.conversations as Items).map(({ id, mode }) => [id, mode])[0], [THREAD, "red"]);
   assert.equal(status.activeEngagement, "noctua");
   assert.deepEqual(((await read("/m/api/engagements/e1/plan")).objectives as Items).map(({ title }) => title), ["Look around"]);
-  assert.deepEqual(((await read("/m/api/engagements/e1/findings")).findings as Items).map(({ title, severity }) => [title, severity]), [["Open door", "high"]]);
+  assert.deepEqual(((await read("/m/api/engagements/e1/findings")).findings as Items).map(({ title, severity, discoveredAt }) => [title, severity, discoveredAt]), [["Open door", "high", "2026-12-29T00:00:00Z"]]);
   const usage = await read("/m/api/usage");
   assert.deepEqual(usage.engagements, [{ id: "e1", name: "noctua", answers: 1, written: 2, read: 3 }]);
   assert.deepEqual(new Set(workspace.seen.map(({ method }) => method)), new Set(["GET"]));
@@ -87,6 +87,19 @@ test("approvals show the tool, reason and redacted arguments, and only while the
   assert.deepEqual(await list(), [], "too late to reach the agent in time");
   workspace.approvals = [approval({ created_at: "x" }), approval({ request_id: "../x" })];
   assert.deepEqual(await list(), [], "a request without a valid time or id");
+});
+
+test("a phone sees which run may do everything, and whether the agents ask at all", async (t) => {
+  const { send, workspace } = await setup(t);
+  assert.equal((await send("GET", "/m/api/engagements/e1")).json.asks, true);
+  const list = async () => (await send("GET", "/m/api/engagements/e1/approvals")).json;
+  assert.deepEqual((await list()).allowedRuns, []);
+  assert.equal(((await list()).approvals as Items)[0]?.runId, RUN);
+  workspace.allowedRuns = [RUN, SECRET, 4];
+  workspace.approvals = [approval({ run_id: SECRET }), approval({ run_id: undefined })];
+  const shown = await list();
+  assert.deepEqual(shown.allowedRuns, [RUN]);
+  assert.deepEqual((shown.approvals as Items).map(({ runId }) => runId), [null, null]);
 });
 
 test("a question is passed on without extra fields", async (t) => {

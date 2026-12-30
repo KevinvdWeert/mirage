@@ -38,7 +38,7 @@ export const QUESTION = {
 
 export const approval = (change: Record<string, unknown> = {}) => ({
   kind: "approval_request", request_id: APPROVAL, engagement_name: "noctua", agent_name: "exploit", tool_name: "sliver_generate",
-  tool_args_redacted: { os: "linux", token: "***REDACTED***", nested: { a: 1 } }, reason: "C2 implant deployment", created_at: Date.now() / 1000,
+  tool_args_redacted: { os: "linux", token: "***REDACTED***", nested: { a: 1 } }, reason: "C2 implant deployment", run_id: RUN, created_at: Date.now() / 1000,
   matched_rule: { technique_tag: null, tool_pattern: "x", timeout_seconds: 300, default_on_timeout: "deny" }, metadata: { secret: SECRET }, ...change,
 });
 
@@ -48,11 +48,12 @@ export async function standIn(t: TestContext) {
     seen: [] as Seen[],
     conversation: conversation(),
     approvals: [approval()] as unknown[],
+    allowedRuns: [] as unknown[],
     status: {
       conversations: [
         { id: THREAD, title: "First", mode: "red", status: "busy", updatedAt: "2026-12-29T00:00:00Z", metadata: SECRET },
         { id: BLUE_THREAD, title: "Second", mode: "blue", status: "idle", updatedAt: "2026-12-29T00:00:00Z", metadata: SECRET },
-      ], scopeReady: true, blueAvailable: true, blocked: null as string | null, activeEngagement: "noctua" as string | null, secret: SECRET,
+      ], scopeReady: true, blueAvailable: true, blocked: null as string | null, activeEngagement: "noctua" as string | null, asks: true, secret: SECRET,
     },
     /** Replaces the answer to a write. */
     write: null as null | ((response: ServerResponse) => void),
@@ -70,8 +71,9 @@ export async function standIn(t: TestContext) {
     "/api/engagements/e1/conversations": () => state.status,
     [`/api/engagements/e1/conversations/${THREAD}`]: () => state.conversation,
     "/api/engagements/e1/opplan": () => ({ objectives: state.conversation.objectives, secret: SECRET }),
-    "/api/engagements/e1/findings": () => [{ id: "FIND-001", title: "Open door", severity: "high", description: "It is open", evidence: "seen", attackVector: "Network", affectedAssets: ["web"], secret: SECRET }],
+    "/api/engagements/e1/findings": () => [{ id: "FIND-001", title: "Open door", severity: "high", description: "It is open", evidence: "seen", attackVector: "Network", affectedAssets: ["web"], discoveredAt: "2026-12-29T00:00:00Z", secret: SECRET }],
     "/api/engagements/e1/approvals": () => state.approvals,
+    "/api/engagements/e1/approvals/run": () => ({ runs: state.allowedRuns, secret: SECRET }),
     "/api/usage": () => ({
       limits: { at: 1, windows: [{ key: "5h", name: "5 hours", used: 0.4, resetsAt: 2, secret: SECRET }] },
       gateway: { days: [{ day: "2026-12-29", answers: 1, written: 2, read: 3, secret: SECRET }], models: [{ model: "m", answers: 1, written: 2, read: 3 }] },

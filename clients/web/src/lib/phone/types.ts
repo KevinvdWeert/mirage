@@ -19,8 +19,9 @@ export interface Page { items: Line[]; more: boolean }
 export interface Snapshot extends Page { objectives: Objective[]; question: Question | null; canResume: boolean; failure: string | null; running: boolean; runId: string | null }
 export interface Update extends Page { order: string[]; objectives?: Objective[] }
 
-export interface Approval { id: string; tool: string; agent: string; reason: string; createdAt: number; expiresAt: number; args: Array<{ name: string; value: string }> }
-export interface EngagementStatus { conversations: ConversationSummary[]; scopeReady: boolean; blocked: string | null; activeEngagement: string | null }
+/** `runId` is null when its agents do not know the switch for a whole run. */
+export interface Approval { id: string; runId: string | null; tool: string; agent: string; reason: string; createdAt: number; expiresAt: number; args: Array<{ name: string; value: string }> }
+export interface EngagementStatus { conversations: ConversationSummary[]; scopeReady: boolean; blocked: string | null; activeEngagement: string | null; asks: boolean }
 export interface EngagementRow { id: string; name: string; status: string; target: string; updatedAt: string }
 export type Session = { state: "none" | "waiting" } | { state: "paired"; name: string };
 

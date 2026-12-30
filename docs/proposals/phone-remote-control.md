@@ -1,7 +1,8 @@
 # Proposal: control Mirage from a phone
 
-**Status**: in development since 2026-12-29. Everything is built. It has been opened and paired on one iPhone;
-steering a run from a real phone has not been tested yet. The design below was decided on
+**Status**: in development since 2026-12-29. Everything is built. On one iPhone, sending an instruction, answering a question, allowing an action and stopping a run worked against a stand-in.
+Denying an action, resuming a run and the passkey have not been tried on a real phone yet.
+The design below was decided on
 2026-12-29 and replaces the first idea of 2026-12-28.
 
 ## Goal
@@ -44,6 +45,9 @@ question and a decision names its request; both are refused when that is no long
 
 ### Phone page
 
+The app opens on Home: the switch for this run, the findings by severity with the three worst (the newest first when equal), the progress of the plan, the usage
+limits and the other engagements. A notification opens the chat it is about.
+
 The page is one shell without data, so an unpaired phone learns nothing from it. All data comes from the gateway afterwards. The
 gateway allows the inline scripts of that shell by their hash and no others. The service worker stores nothing at all: it
 shows notifications, and a clear page when the computer is out of reach.
@@ -80,6 +84,11 @@ agent process sees the decisions read-only, so only the operator can make one. A
 
 The rules are the steps of the plan with a risky technique, a few tools, and patterns for well-known commands. They are a stop for
 an agent that means well, not a boundary. An agent that hides a command in a script is not noticed.
+
+A phone can allow everything for the rest of one run. The workspace writes the id of the run in the file with the decisions, and
+only for the run that is on now. Specialists inherit that id from the coordinator, and the next run has another one, so nothing has
+to be cleaned up. An answer to a question starts a new run in the backend; the workspace passes the switch on to that one only.
+Turning it on needs the passkey check, turning it off does not. The phone shows it above every screen as long as it is on.
 
 ### Staying available
 
