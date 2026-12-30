@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
     const { userId } = await requireAuth();
 
     const body = await req.json();
-    const { name, targetType, targetValue, authorizationConfirmed, initialMode } = body;
+    const { name, targetType, targetValue, authorizationConfirmed, initialMode, client, startDate, endDate, testingHours, authorizationReference } = body;
 
     if (!name || !targetType || !targetValue) {
       return NextResponse.json(
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     let normalizedTarget: string;
     try {
       normalizedTarget = validateDirectTarget(targetType, targetValue);
-      roeBytes = Buffer.from(`${JSON.stringify(directRoe(name, targetType, normalizedTarget), null, 2)}\n`);
+      roeBytes = Buffer.from(`${JSON.stringify(directRoe(name, targetType, normalizedTarget, { client, startDate, endDate, testingHours, authorizationReference }), null, 2)}\n`);
     } catch (error) {
       return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid direct scope" }, { status: 400 });
     }

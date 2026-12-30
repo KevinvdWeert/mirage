@@ -17,7 +17,8 @@ export default function NewEngagementPage() {
   const [targetValue, setTargetValue] = useState("");
   const [initialMode, setInitialMode] = useState<"plan" | "red" | "blue">("red");
   const [authorizationConfirmed, setAuthorizationConfirmed] = useState(false);
-  const [authorizationReference, setAuthorizationReference] = useState("");
+  const [permission, setPermission] = useState({ client: "", authorizationReference: "", startDate: "", endDate: "", testingHours: "" });
+  const fill = (field: keyof typeof permission) => (event: React.ChangeEvent<HTMLInputElement>) => setPermission({ ...permission, [field]: event.target.value });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,12 +28,11 @@ export default function NewEngagementPage() {
       ? "Name must be 3-64 chars, lowercase letters / digits with internal hyphens only"
       : null;
 
-  async function handleSubmit() {
-    if (!nameValid || !targetValue.trim() || !authorizationConfirmed || !authorizationReference.trim()) {
-      setError("Enter one target and authorization reference, then confirm authorization");
-      return;
-    }
+  const datesWrong = Boolean(permission.startDate && permission.endDate) && permission.endDate < permission.startDate;
+  const complete = nameValid && targetValue.trim() && permission.client.trim() && permission.authorizationReference.trim()
+    && permission.startDate && permission.endDate && !datesWrong && authorizationConfirmed;
 
+  async function handleSubmit() {
     setSubmitting(true);
     setError(null);
 
@@ -40,7 +40,7 @@ export default function NewEngagementPage() {
       const res = await fetch("/api/engagements", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, targetType, targetValue, authorizationConfirmed, authorizationReference, initialMode }),
+        body: JSON.stringify({ name, targetType, targetValue, authorizationConfirmed, ...permission, initialMode }),
       });
 
       if (!res.ok) {
@@ -171,9 +171,31 @@ export default function NewEngagementPage() {
           <CardTitle className="text-base">Authorization</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="mb-4 space-y-2">
-            <Label htmlFor="authorization-reference">Authorization reference</Label>
-            <Input id="authorization-reference" value={authorizationReference} onChange={(event) => setAuthorizationReference(event.target.value)} placeholder="e.g., signed engagement agreement ID" />
+          <div className="mb-5 grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="client">Client</Label>
+              <Input id="client" value={permission.client} onChange={fill("client")} maxLength={200} placeholder="Who owns the target" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="authorization-reference">Authorization reference</Label>
+              <Input id="authorization-reference" value={permission.authorizationReference} onChange={fill("authorizationReference")} maxLength={200} placeholder="e.g., signed engagement agreement ID" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="start-date">Start date</Label>
+              <Input id="start-date" type="date" className="dark:[color-scheme:dark]" value={permission.startDate} onChange={fill("startDate")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="end-date">End date</Label>
+              <Input id="end-date" type="date" className="dark:[color-scheme:dark]" value={permission.endDate} onChange={fill("endDate")} min={permission.startDate} aria-invalid={datesWrong || undefined} />
+            </div>
+            <p className={`text-xs sm:col-span-2 ${datesWrong ? "text-destructive" : "text-muted-foreground"}`}>
+              {datesWrong ? "The end date is before the start date" : "Take these from your permission. Mirage refuses actions outside these dates, and you can't change them here afterwards."}
+            </p>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="testing-hours">Testing hours (optional)</Label>
+              <Input id="testing-hours" value={permission.testingHours} onChange={fill("testingHours")} maxLength={200} placeholder="Any time" />
+              <p className="text-xs text-muted-foreground">For example Mon-Fri 09:00-18:00. The agents read this; Mirage only enforces the dates.</p>
+            </div>
           </div>
           <label className="flex cursor-pointer items-start gap-3 text-sm">
             <input
@@ -195,7 +217,7 @@ export default function NewEngagementPage() {
         <Button variant="outline" onClick={() => router.back()}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={submitting || !nameValid || !authorizationConfirmed || !authorizationReference.trim()}>
+        <Button onClick={handleSubmit} disabled={submitting || !complete}>
           {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Create Engagement
         </Button>

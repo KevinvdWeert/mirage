@@ -169,7 +169,9 @@ runs the Next.js server on the host, and `make dev` the full stack with hot relo
 
 ### Engagement Setup
 
-Create an engagement with one target and authorization reference. Choose Red
+Create an engagement with one target and the details of your permission: the client, the authorization reference, the start
+and end date, and optional testing hours. They are saved in `plan/roe.json`, which the agents can read but not change. Mirage
+refuses actions outside the dates; the hours are only for the agents to read. Choose Red
 for direct execution, Plan for optional Soundwave planning, or Blue for detection
 and fixes. The current direct-scope form accepts:
 
